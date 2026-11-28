@@ -1,0 +1,61 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireSession } from "@/lib/session";
+
+export async function createCategory(name: string) {
+  const session = await requireSession();
+  const count = await prisma.menuCategory.count({
+    where: { restaurantId: session.user.restaurantId },
+  });
+  await prisma.menuCategory.create({
+    data: { name, order: count, restaurantId: session.user.restaurantId },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
+export async function createMenuItem(data: {
+  categoryId: string;
+  name: string;
+  description: string;
+  priceEuros: string;
+}) {
+  const session = await requireSession();
+  const category = await prisma.menuCategory.findFirst({
+    where: { id: data.categoryId, restaurantId: session.user.restaurantId },
+  });
+  if (!category) throw new Error("Categoria inválida");
+
+  const priceCents = Math.round(parseFloat(data.priceEuros.replace(",", ".")) * 100);
+  const count = await prisma.menuItem.count({ where: { categoryId: data.categoryId } });
+
+  await prisma.menuItem.create({
+    data: {
+      name: data.name,
+      description: data.description || null,
+      priceCents,
+      categoryId: data.categoryId,
+      restaurantId: session.user.restaurantId,
+      order: count,
+    },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
+export async function toggleItemAvailability(itemId: string, isAvailable: boolean) {
+  const session = await requireSession();
+  await prisma.menuItem.updateMany({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+    data: { isAvailable },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
+export async function deleteMenuItem(itemId: string) {
+  const session = await requireSession();
+  await prisma.menuItem.deleteMany({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+  });
+  revalidatePath("/admin/cardapio");
+}

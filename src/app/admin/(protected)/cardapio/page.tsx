@@ -1,0 +1,40 @@
+import { prisma } from "@/lib/prisma";
+import { requireSession } from "@/lib/session";
+import { AddCategoryForm } from "./AddCategoryForm";
+import { AddItemForm } from "./AddItemForm";
+import { ItemRow } from "./ItemRow";
+
+export default async function CardapioPage() {
+  const session = await requireSession();
+
+  const categories = await prisma.menuCategory.findMany({
+    where: { restaurantId: session.user.restaurantId },
+    orderBy: { order: "asc" },
+    include: { items: { orderBy: { order: "asc" } } },
+  });
+
+  return (
+    <div className="space-y-6">
+      <AddCategoryForm />
+
+      {categories.length === 0 && (
+        <p className="text-sm text-neutral-500">Crie uma categoria pra começar a adicionar pratos.</p>
+      )}
+
+      {categories.map((category) => (
+        <div key={category.id} className="rounded-xl border bg-white p-4">
+          <h2 className="mb-3 font-medium">{category.name}</h2>
+          <div className="space-y-2">
+            {category.items.map((item) => (
+              <ItemRow key={item.id} item={item} />
+            ))}
+            {category.items.length === 0 && (
+              <p className="text-sm text-neutral-400">Sem pratos nesta categoria ainda.</p>
+            )}
+          </div>
+          <AddItemForm categoryId={category.id} />
+        </div>
+      ))}
+    </div>
+  );
+}

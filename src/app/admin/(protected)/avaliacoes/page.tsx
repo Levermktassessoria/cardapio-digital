@@ -1,0 +1,39 @@
+import { prisma } from "@/lib/prisma";
+import { requireSession } from "@/lib/session";
+
+export default async function AvaliacoesPage() {
+  const session = await requireSession();
+  const reviews = await prisma.review.findMany({
+    where: { restaurantId: session.user.restaurantId },
+    orderBy: { createdAt: "desc" },
+  });
+
+  const average =
+    reviews.length > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : null;
+
+  return (
+    <div className="max-w-xl space-y-4">
+      {average !== null && (
+        <div className="rounded-xl border bg-white p-4">
+          <p className="text-sm text-neutral-500">Média das avaliações internas</p>
+          <p className="text-2xl font-semibold">{average.toFixed(1)} ★ ({reviews.length})</p>
+        </div>
+      )}
+      <div className="space-y-2">
+        {reviews.map((review) => (
+          <div key={review.id} className="rounded-xl border bg-white p-4">
+            <div className="flex items-center justify-between">
+              <span>{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</span>
+              <span className="text-xs text-neutral-400">
+                {new Date(review.createdAt).toLocaleDateString("pt-PT")}
+              </span>
+            </div>
+            {review.customerName && <p className="mt-1 text-sm font-medium">{review.customerName}</p>}
+            {review.comment && <p className="text-sm text-neutral-600">{review.comment}</p>}
+          </div>
+        ))}
+        {reviews.length === 0 && <p className="text-sm text-neutral-500">Ainda sem avaliações.</p>}
+      </div>
+    </div>
+  );
+}
