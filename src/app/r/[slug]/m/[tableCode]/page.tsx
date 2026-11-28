@@ -28,6 +28,7 @@ export default async function MenuPage({
         priceCents: item.priceCents,
         finalPriceCents: discountedPriceCents(item.priceCents, discount),
         promotionTitle: discount?.title ?? null,
+        isFeatured: item.isFeatured,
       };
     }),
   }));

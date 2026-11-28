@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatCents } from "@/lib/money";
 import { trackAddToCart, trackOrderPlaced, trackViewContent } from "@/lib/track";
 
@@ -12,11 +12,18 @@ type MenuItemView = {
   priceCents: number;
   finalPriceCents: number;
   promotionTitle: string | null;
+  isFeatured: boolean;
 };
 
 type Category = { id: string; name: string; items: MenuItemView[] };
 
-type CartLine = { menuItemId: string; name: string; unitPriceCents: number; quantity: number };
+type CartItemView = {
+  id: string;
+  menuItemId: string;
+  quantity: number;
+  unitPriceCents: number;
+  menuItem: { name: string };
+};
 
 type OrderStatusView = {
   id: string;
@@ -52,58 +59,86 @@ export function MenuView({
   categories: Category[];
 }) {
   const [tab, setTab] = useState<"menu" | "pedidos">("menu");
-  const [cart, setCart] = useState<CartLine[]>([]);
+  const [cartItems, setCartItems] = useState<CartItemView[]>([]);
+  const [activeCategory, setActiveCategory] = useState(categories[0]?.id);
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const [orders, setOrders] = useState<OrderStatusView[]>([]);
+  const trackedView = useRef(false);
 
   useEffect(() => {
     trackViewContent({ restaurant: restaurantSlug });
+    if (!trackedView.current) {
+      trackedView.current = true;
+      const itemIds = categories.flatMap((c) => c.items.map((i) => i.id));
+      if (itemIds.length > 0) {
+        fetch("/api/menu-items/view", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ itemIds }),
+        }).catch(() => null);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantSlug]);
 
   const cartTotalCents = useMemo(
-    () => cart.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0),
-    [cart]
+    () => cartItems.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0),
+    [cartItems]
   );
-  const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
+  const cartCount = cartItems.reduce((sum, line) => sum + line.quantity, 0);
 
-  function addToCart(item: MenuItemView) {
-    setCart((prev) => {
-      const existing = prev.find((l) => l.menuItemId === item.id);
-      if (existing) {
-        return prev.map((l) =>
-          l.menuItemId === item.id ? { ...l, quantity: l.quantity + 1 } : l
-        );
-      }
-      return [...prev, { menuItemId: item.id, name: item.name, unitPriceCents: item.finalPriceCents, quantity: 1 }];
-    });
-    trackAddToCart({ item_id: item.id, item_name: item.name, value: item.finalPriceCents / 100 });
+  async function loadCart() {
+    const res = await fetch(`/api/cart?tableCode=${tableCode}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    setCartItems(data.cart?.items ?? []);
   }
 
-  function changeQuantity(menuItemId: string, delta: number) {
-    setCart((prev) =>
-      prev
-        .map((l) => (l.menuItemId === menuItemId ? { ...l, quantity: l.quantity + delta } : l))
-        .filter((l) => l.quantity > 0)
+  useEffect(() => {
+    loadCart();
+    const interval = setInterval(loadCart, 3000);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function addToCart(item: MenuItemView) {
+    await fetch("/api/cart/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tableCode, menuItemId: item.id, quantity: 1 }),
+    });
+    trackAddToCart({ item_id: item.id, item_name: item.name, value: item.finalPriceCents / 100 });
+    loadCart();
+  }
+
+  async function changeQuantity(cartItemId: string, newQuantity: number) {
+    setCartItems((prev) =>
+      newQuantity <= 0
+        ? prev.filter((l) => l.id !== cartItemId)
+        : prev.map((l) => (l.id === cartItemId ? { ...l, quantity: newQuantity } : l))
     );
+    await fetch(`/api/cart/items/${cartItemId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ quantity: newQuantity }),
+    });
+    loadCart();
   }
 
   async function submitOrder() {
-    if (cart.length === 0) return;
+    if (cartItems.length === 0) return;
     setSubmitting(true);
     try {
-      const res = await fetch("/api/orders", {
+      const res = await fetch("/api/cart/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          tableCode,
-          items: cart.map((l) => ({ menuItemId: l.menuItemId, quantity: l.quantity })),
-        }),
+        body: JSON.stringify({ tableCode }),
       });
       if (!res.ok) throw new Error("Falha ao enviar pedido");
       trackOrderPlaced({ value: cartTotalCents / 100, currency: "EUR" });
       setConfirmation("Pedido enviado! Acompanhe em \"Meus pedidos\".");
-      setCart([]);
+      setCartItems([]);
       setTab("pedidos");
       await loadOrders();
     } catch {
@@ -130,17 +165,19 @@ export function MenuView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
+  function scrollToCategory(id: string) {
+    setActiveCategory(id);
+    document.getElementById(`cat-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   return (
     <div className="min-h-screen bg-neutral-50 pb-28">
-      <header
-        className="px-4 py-5 text-white"
-        style={{ backgroundColor: brandColor }}
-      >
+      <header className="px-4 py-5 text-white" style={{ backgroundColor: brandColor }}>
         <h1 className="text-xl font-semibold">{restaurantName}</h1>
         <p className="text-sm opacity-80">Mesa: {tableCode}</p>
       </header>
 
-      <nav className="sticky top-0 z-10 flex border-b bg-white">
+      <nav className="sticky top-0 z-20 flex border-b bg-white">
         <button
           className={`flex-1 py-3 text-sm font-medium ${tab === "menu" ? "border-b-2" : "text-neutral-500"}`}
           style={tab === "menu" ? { borderColor: brandColor, color: brandColor } : undefined}
@@ -158,59 +195,85 @@ export function MenuView({
       </nav>
 
       {tab === "menu" && (
-        <main className="space-y-8 p-4">
-          {categories.map((category) => (
-            <section key={category.id}>
-              <h2 className="mb-3 text-lg font-semibold text-neutral-900">{category.name}</h2>
-              <div className="space-y-3">
-                {category.items.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border bg-white p-3"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium text-neutral-900">{item.name}</p>
-                      {item.description && (
-                        <p className="truncate text-sm text-neutral-500">{item.description}</p>
-                      )}
-                      {item.promotionTitle && (
-                        <span className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
-                          {item.promotionTitle}
-                        </span>
-                      )}
-                      <div className="mt-1 flex items-baseline gap-2">
-                        <span className="font-semibold" style={{ color: brandColor }}>
-                          {formatCents(item.finalPriceCents)}
-                        </span>
-                        {item.finalPriceCents !== item.priceCents && (
-                          <span className="text-xs text-neutral-400 line-through">
-                            {formatCents(item.priceCents)}
+        <>
+          <div className="sticky top-[45px] z-10 flex gap-2 overflow-x-auto border-b bg-white px-4 py-2">
+            {categories.map((category) => (
+              <button
+                key={category.id}
+                onClick={() => scrollToCategory(category.id)}
+                className="shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium"
+                style={
+                  activeCategory === category.id
+                    ? { backgroundColor: brandColor, borderColor: brandColor, color: "white" }
+                    : { borderColor: "#e5e5e5", color: "#525252" }
+                }
+              >
+                {category.name}
+              </button>
+            ))}
+          </div>
+
+          <main className="space-y-8 p-4">
+            {categories.map((category) => (
+              <section key={category.id} id={`cat-${category.id}`} className="scroll-mt-28">
+                <h2 className="mb-3 text-lg font-semibold text-neutral-900">{category.name}</h2>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {category.items.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => addToCart(item)}
+                      className="flex flex-col overflow-hidden rounded-2xl border bg-white text-left shadow-sm transition active:scale-[0.98]"
+                    >
+                      <div className="relative aspect-square w-full bg-neutral-100">
+                        {item.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-3xl text-neutral-300">
+                            🍽️
+                          </div>
+                        )}
+                        {(item.isFeatured || item.promotionTitle) && (
+                          <span
+                            className="absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-semibold text-white shadow"
+                            style={{ backgroundColor: item.promotionTitle ? "#d97706" : brandColor }}
+                          >
+                            {item.promotionTitle ?? "Mais pedido"}
                           </span>
                         )}
                       </div>
-                    </div>
-                    <button
-                      onClick={() => addToCart(item)}
-                      className="shrink-0 rounded-full px-4 py-2 text-sm font-medium text-white"
-                      style={{ backgroundColor: brandColor }}
-                    >
-                      Adicionar
+                      <div className="flex flex-1 flex-col gap-1 p-3">
+                        <p className="line-clamp-1 text-sm font-medium text-neutral-900">{item.name}</p>
+                        {item.description && (
+                          <p className="line-clamp-2 text-xs text-neutral-500">{item.description}</p>
+                        )}
+                        <div className="mt-auto flex items-baseline gap-1.5 pt-1">
+                          <span className="font-semibold" style={{ color: brandColor }}>
+                            {formatCents(item.finalPriceCents)}
+                          </span>
+                          {item.finalPriceCents !== item.priceCents && (
+                            <span className="text-xs text-neutral-400 line-through">
+                              {formatCents(item.priceCents)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </button>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ))}
+                  ))}
+                </div>
+              </section>
+            ))}
 
-          {googleReviewUrl && (
-            <a
-              href={`/r/${restaurantSlug}/avaliar`}
-              className="block rounded-xl border border-dashed p-4 text-center text-sm text-neutral-600"
-            >
-              ⭐ Gostou? Deixe a sua avaliação
-            </a>
-          )}
-        </main>
+            {googleReviewUrl && (
+              <a
+                href={`/r/${restaurantSlug}/avaliar`}
+                className="block rounded-xl border border-dashed p-4 text-center text-sm text-neutral-600"
+              >
+                ⭐ Gostou? Deixe a sua avaliação
+              </a>
+            )}
+          </main>
+        </>
       )}
 
       {tab === "pedidos" && (
@@ -221,9 +284,7 @@ export function MenuView({
           {orders.map((order) => (
             <div key={order.id} className="rounded-xl border bg-white p-4">
               <div className="flex items-center justify-between">
-                <span className="font-medium">
-                  Pedido #{order.id.slice(-5).toUpperCase()}
-                </span>
+                <span className="font-medium">Pedido #{order.id.slice(-5).toUpperCase()}</span>
                 <span
                   className="rounded-full px-2 py-1 text-xs font-medium text-white"
                   style={{ backgroundColor: brandColor }}
@@ -247,6 +308,9 @@ export function MenuView({
       {tab === "menu" && cartCount > 0 && (
         <div className="fixed inset-x-0 bottom-0 border-t bg-white p-4 shadow-lg">
           {confirmation && <p className="mb-2 text-center text-sm">{confirmation}</p>}
+          <p className="mb-2 text-center text-xs text-neutral-400">
+            Carrinho da mesa — visível pra todos que escanearam este QR code
+          </p>
           <button
             onClick={submitOrder}
             disabled={submitting}
@@ -258,13 +322,13 @@ export function MenuView({
               : `Enviar pedido · ${cartCount} ${cartCount === 1 ? "item" : "itens"} · ${formatCents(cartTotalCents)}`}
           </button>
           <div className="mt-2 flex flex-wrap gap-2">
-            {cart.map((line) => (
-              <span key={line.menuItemId} className="flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-1 text-xs">
-                {line.quantity}x {line.name}
-                <button onClick={() => changeQuantity(line.menuItemId, -1)} className="px-1 text-neutral-500">
+            {cartItems.map((line) => (
+              <span key={line.id} className="flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-1 text-xs">
+                {line.quantity}x {line.menuItem.name}
+                <button onClick={() => changeQuantity(line.id, line.quantity - 1)} className="px-1 text-neutral-500">
                   −
                 </button>
-                <button onClick={() => changeQuantity(line.menuItemId, 1)} className="px-1 text-neutral-500">
+                <button onClick={() => changeQuantity(line.id, line.quantity + 1)} className="px-1 text-neutral-500">
                   +
                 </button>
               </span>

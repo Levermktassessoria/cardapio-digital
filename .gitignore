@@ -38,3 +38,9 @@ next-env.d.ts
 
 # banco de dados local (sqlite)
 /prisma/dev.db
+
+# config local do preview (caminhos específicos desta máquina)
+/.claude/
+
+# fotos enviadas pelo painel (em produção isto vai pra um storage externo, não pro filesystem)
+/public/uploads/

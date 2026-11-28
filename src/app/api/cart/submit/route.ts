@@ -1,0 +1,72 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { discountedPriceCents, getActivePromotionDiscountMap } from "@/lib/restaurant-data";
+
+const submitSchema = z.object({
+  tableCode: z.string().min(1),
+  notes: z.string().optional(),
+  destination: z.enum(["KITCHEN", "COUNTER"]).default("KITCHEN"),
+});
+
+export async function POST(req: NextRequest) {
+  const body = await req.json();
+  const parsed = submitSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  }
+  const { tableCode, notes, destination } = parsed.data;
+
+  const table = await prisma.table.findUnique({ where: { code: tableCode } });
+  if (!table) {
+    return NextResponse.json({ error: "Mesa não encontrada" }, { status: 404 });
+  }
+
+  const cart = await prisma.tableCart.findUnique({
+    where: { tableId: table.id },
+    include: { items: { include: { menuItem: true } } },
+  });
+
+  if (!cart || cart.items.length === 0) {
+    return NextResponse.json({ error: "O carrinho da mesa está vazio" }, { status: 400 });
+  }
+
+  for (const item of cart.items) {
+    if (!item.menuItem.isAvailable) {
+      return NextResponse.json(
+        { error: `Item indisponível: ${item.menuItem.name}` },
+        { status: 400 }
+      );
+    }
+  }
+
+  const discountMap = await getActivePromotionDiscountMap(table.restaurantId);
+  const unitPrice = (item: (typeof cart.items)[number]) =>
+    discountedPriceCents(item.menuItem.priceCents, discountMap.get(item.menuItemId));
+
+  const totalCents = cart.items.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0);
+
+  const order = await prisma.order.create({
+    data: {
+      tableId: table.id,
+      restaurantId: table.restaurantId,
+      destination,
+      notes,
+      totalCents,
+      items: {
+        create: cart.items.map((item) => ({
+          menuItemId: item.menuItemId,
+          quantity: item.quantity,
+          notes: item.notes,
+          nameSnapshot: item.menuItem.name,
+          priceCentsSnapshot: unitPrice(item),
+        })),
+      },
+    },
+    include: { items: true, table: true },
+  });
+
+  await prisma.tableCart.delete({ where: { id: cart.id } });
+
+  return NextResponse.json({ order });
+}

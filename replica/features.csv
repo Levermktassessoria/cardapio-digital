@@ -1,0 +1,14 @@
+feature,area,priority,original,clone,notes
+Cardápio com foto grande por prato (card foto-primeiro),cardápio visual,must,yes,yes,grid de cards com foto/placeholder + preço + descrição
+Navegação por categorias em abas horizontais,cardápio visual,must,yes,yes,abas sticky que rolam até a seção
+Badge de destaque no prato (ex: Mais Pedido / Sazonal),cardápio visual,must,yes,yes,toggle "Destacar" no painel + badge de promoção reaproveitado
+Página de boas-vindas da mesa com logo + 2 CTAs (cardápio / avaliar),cardápio visual,must,yes,partial,já temos página de avaliação separada; falta a tela de boas-vindas antes do cardápio
+Upload de foto do prato pelo painel,cardápio visual,must,no,yes,upload direto no admin, JPG/PNG/WebP, guardado local em dev (trocar por storage externo em produção)
+Vídeo curto do prato (hover/tap pra reproduzir),cardápio visual,should,yes,no,
+Contagem de visualizações por prato,analytics,should,yes,yes,incrementado uma vez por carregamento do cardápio
+Tabela "mais vistos" com visualizações/pedidos/conversão,analytics,should,yes,yes,no dashboard do admin; conversão real (temos pedidos de verdade)
+Sugestão automática de ação (destacar prato parado),analytics,should,no,no,fica pra uma fase depois; precisa de volume de dados primeiro
+Gráfico de "toques por horário" / movimento por hora,analytics,could,yes,no,
+Cartões físicos NFC na mesa (em vez de só QR code),hardware,could,yes,no,decisão de produto separada, não é só software
+Vídeos/fotos profissionais produzidos sob encomenda,serviço,could,yes,skip,serviço de produção de conteúdo de terceiros, não é funcionalidade de software
+Setup único cobrado + 25 cartões NFC inclusos,modelo comercial,could,yes,skip,modelo de precificação do SipFlow, não uma feature de produto

@@ -59,3 +59,21 @@ export async function deleteMenuItem(itemId: string) {
   });
   revalidatePath("/admin/cardapio");
 }
+
+export async function toggleItemFeatured(itemId: string, isFeatured: boolean) {
+  const session = await requireSession();
+  await prisma.menuItem.updateMany({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+    data: { isFeatured },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
+export async function setItemImage(itemId: string, imageUrl: string) {
+  const session = await requireSession();
+  await prisma.menuItem.updateMany({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+    data: { imageUrl },
+  });
+  revalidatePath("/admin/cardapio");
+}

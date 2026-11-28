@@ -1,5 +1,35 @@
 import { prisma } from "@/lib/prisma";
 
+export type DiscountInfo = { title: string; discountType: string; discountValue: number };
+
+export async function getActivePromotionDiscountMap(
+  restaurantId: string
+): Promise<Map<string, DiscountInfo>> {
+  const promotions = await prisma.promotion.findMany({
+    where: { restaurantId, isActive: true },
+    include: { items: true },
+  });
+
+  const now = new Date();
+  const activePromotions = promotions.filter((p) => {
+    if (p.startsAt && p.startsAt > now) return false;
+    if (p.endsAt && p.endsAt < now) return false;
+    return true;
+  });
+
+  const discountByMenuItemId = new Map<string, DiscountInfo>();
+  for (const promo of activePromotions) {
+    for (const link of promo.items) {
+      discountByMenuItemId.set(link.menuItemId, {
+        title: promo.title,
+        discountType: promo.discountType,
+        discountValue: promo.discountValue,
+      });
+    }
+  }
+  return discountByMenuItemId;
+}
+
 export async function getRestaurantMenuBySlug(slug: string) {
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug },
@@ -13,31 +43,11 @@ export async function getRestaurantMenuBySlug(slug: string) {
           },
         },
       },
-      promotions: {
-        where: { isActive: true },
-        include: { items: true },
-      },
     },
   });
   if (!restaurant) return null;
 
-  const now = new Date();
-  const activePromotions = restaurant.promotions.filter((p) => {
-    if (p.startsAt && p.startsAt > now) return false;
-    if (p.endsAt && p.endsAt < now) return false;
-    return true;
-  });
-
-  const discountByMenuItemId = new Map<string, { title: string; discountType: string; discountValue: number }>();
-  for (const promo of activePromotions) {
-    for (const link of promo.items) {
-      discountByMenuItemId.set(link.menuItemId, {
-        title: promo.title,
-        discountType: promo.discountType,
-        discountValue: promo.discountValue,
-      });
-    }
-  }
+  const discountByMenuItemId = await getActivePromotionDiscountMap(restaurant.id);
 
   return { restaurant, discountByMenuItemId };
 }
