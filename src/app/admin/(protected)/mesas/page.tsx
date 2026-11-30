@@ -23,7 +23,17 @@ export default async function MesasPage() {
 
   return (
     <div className="space-y-6">
-      <AddTableForm />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <AddTableForm />
+        {tablesWithQr.length > 0 && (
+          <a
+            href="/api/mesas/qr-pdf?all=true"
+            className="shrink-0 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
+          >
+            Baixar todas em PDF
+          </a>
+        )}
+      </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {tablesWithQr.map((table) => (
           <div key={table.id} className="rounded-xl border bg-white p-4 text-center">
@@ -32,6 +42,12 @@ export default async function MesasPage() {
             <img src={table.qrDataUrl} alt={`QR code ${table.label}`} className="mx-auto" />
             <a href={table.url} target="_blank" rel="noreferrer" className="mt-2 block break-all text-xs text-blue-600">
               {table.url}
+            </a>
+            <a
+              href={`/api/mesas/qr-pdf?tableId=${table.id}`}
+              className="mt-2 block w-full rounded-lg border px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+            >
+              Baixar PDF pra imprimir
             </a>
             <DeleteTableButton tableId={table.id} />
           </div>
