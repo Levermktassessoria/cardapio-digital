@@ -12,3 +12,9 @@ Gráfico de "toques por horário" / movimento por hora,analytics,could,yes,no,
 Cartões físicos NFC na mesa (em vez de só QR code),hardware,could,yes,no,decisão de produto separada, não é só software
 Vídeos/fotos profissionais produzidos sob encomenda,serviço,could,yes,skip,serviço de produção de conteúdo de terceiros, não é funcionalidade de software
 Setup único cobrado + 25 cartões NFC inclusos,modelo comercial,could,yes,skip,modelo de precificação do SipFlow, não uma feature de produto
+Busca por nome/descrição do prato (ref. Banoffi),cardápio visual,must,yes,yes,input de busca no topo do cardápio
+Filtros por tag dietética — vegetariano/sem lactose/etc (ref. Banoffi),cardápio visual,must,yes,yes,tags livres por prato no painel, chips geradas automaticamente
+Cardápio inteligente por horário (café da manhã/almoço/jantar reordenam sozinhos),estratégia de venda,must,no,yes,pedido explícito do usuário — não existe nem no SipFlow nem no Banoffi; horário configurável por categoria
+Programa de fidelidade com carimbos (ref. Banoffi "Cartão Cantina"),fidelização,could,yes,no,
+Reels do Instagram incorporados ("toque para assistir") (ref. Banoffi),conteúdo,could,yes,no,
+Cardápio em vários idiomas (ref. Banoffi: PT/EN/ES/IT/JA),i18n,could,yes,no,
