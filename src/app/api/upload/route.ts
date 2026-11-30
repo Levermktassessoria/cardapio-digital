@@ -3,12 +3,12 @@ import { getServerSession } from "next-auth";
 import { randomUUID } from "crypto";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
+import { put } from "@vercel/blob";
 import { authOptions } from "@/lib/auth";
 
-// Guarda no filesystem local — ótimo pra dev, mas o filesystem da Vercel é
-// read-only/efémero em produção. Antes de ir pra produção, trocar por um
-// storage externo (ex.: Vercel Blob: `put()` do pacote `@vercel/blob`) mantendo
-// a mesma assinatura (recebe o ficheiro, devolve uma URL pública).
+// Em produção (com BLOB_READ_WRITE_TOKEN definido), guarda no Vercel Blob —
+// é o que sobrevive a deploys. Sem o token (dev local), cai pro filesystem
+// local em public/uploads, que é mais simples pra testar sem configurar nada.
 
 const ALLOWED_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -37,13 +37,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Imagem muito grande (máximo 5MB)." }, { status: 400 });
   }
 
+  const filename = `${randomUUID()}.${extension}`;
+  const pathname = `uploads/${session.user.restaurantId}/${filename}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const blob = await put(pathname, buffer, {
+      access: "public",
+      contentType: file.type,
+    });
+    return NextResponse.json({ url: blob.url });
+  }
+
   const dir = path.join(process.cwd(), "public", "uploads", session.user.restaurantId);
   await mkdir(dir, { recursive: true });
-
-  const filename = `${randomUUID()}.${extension}`;
-  const buffer = Buffer.from(await file.arrayBuffer());
   await writeFile(path.join(dir, filename), buffer);
-
-  const url = `/uploads/${session.user.restaurantId}/${filename}`;
-  return NextResponse.json({ url });
+  return NextResponse.json({ url: `/${pathname}` });
 }

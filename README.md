@@ -17,10 +17,11 @@ restaurante é só um registo `Restaurant` na mesma base, identificado por um `s
 - Avaliações: `/r/<slug>/avaliar`
 - Painel do cliente: `/admin` (login por email/password, vê só o seu restaurante)
 
-Para dar vida a um cliente novo: criar o `Restaurant` + um `User` (dono/staff) na
-base — pode ser manualmente via Prisma Studio (`npx prisma studio`) ou copiando o
-`prisma/seed.ts` para um script de onboarding. Todos os dados (mesas, cardápio,
-pedidos, promoções, avaliações) já ficam isolados por `restaurantId`.
+Para dar vida a um cliente novo: acesse `/onboarding` (protegido pela senha em
+`AGENCY_SECRET`), preencha o nome do restaurante e o email/password do dono — a
+conta é criada na hora. Tudo o resto (mesas/QR codes, cardápio, fotos,
+promoções) o próprio cliente cadastra sozinho no painel dele. Todos os dados já
+ficam isolados por `restaurantId`.
 
 ## Desenvolvimento local
 
@@ -40,15 +41,20 @@ promoção. Credenciais do painel ficam no `.env` (`SEED_ADMIN_EMAIL`/`SEED_ADMI
 
 1. **Base de dados**: troque o `provider` em `prisma/schema.prisma` de `sqlite`
    para `postgresql` e crie uma base Postgres (Vercel Postgres, Neon ou Supabase).
-2. **Repositório**: crie um repositório no GitHub com este código e importe-o na
+2. **Storage das fotos**: no painel da Vercel, Storage → Create → Blob. Copie o
+   token gerado pra variável `BLOB_READ_WRITE_TOKEN`. Sem isto, as fotos
+   enviadas pelo painel desaparecem a cada novo deploy.
+3. **Repositório**: crie um repositório no GitHub com este código e importe-o na
    Vercel (New Project → Import Git Repository).
-3. **Variáveis de ambiente** (copiando de `.env.example`): `DATABASE_URL`,
-   `NEXTAUTH_SECRET` (gere com `openssl rand -base64 32`), `NEXTAUTH_URL` e
-   `NEXT_PUBLIC_SITE_URL` (o domínio final).
-4. O `npm run build` já corre `prisma generate` e `prisma db push` antes do build
+4. **Variáveis de ambiente** (copiando de `.env.example`): `DATABASE_URL`,
+   `BLOB_READ_WRITE_TOKEN`, `NEXTAUTH_SECRET` (gere com `openssl rand -base64 32`),
+   `NEXTAUTH_URL`, `NEXT_PUBLIC_SITE_URL` (o domínio final) e `AGENCY_SECRET`
+   (gere com `openssl rand -base64 18`).
+5. O `npm run build` já corre `prisma generate` e `prisma db push` antes do build
    do Next.js, então o esquema fica sincronizado automaticamente no deploy.
-5. Crie o primeiro restaurante/admin a partir do seu computador, com a
-   `DATABASE_URL` de produção definida localmente: `npm run db:seed`.
+6. Depois do primeiro deploy, acesse `https://seu-dominio/onboarding` pra
+   cadastrar o primeiro restaurante — não precisa de acesso ao banco nem ao
+   terminal.
 
 ## Estrutura
 
