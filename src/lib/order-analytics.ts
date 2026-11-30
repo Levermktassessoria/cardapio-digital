@@ -1,30 +1,33 @@
 // Regras de negócio compartilhadas entre Dashboard, Pedidos e as telas de
-// cozinha/balcão: o que conta como "atrasado" (agora por prato, não um
-// número fixo pra todo mundo) e como interpretar o período (?from=&to=).
+// cozinha/balcão. Atraso é medido por PRATO, não pelo pedido inteiro —
+// entrada, prato principal e sobremesa têm tempos de preparo diferentes.
+// O relógio de um prato só começa quando a cozinha/balcão clica em
+// "iniciar preparo" NESSE prato (não quando o cliente fez o pedido).
 
-export const DEFAULT_PREP_TIME_MINUTES = 15;
+export type ItemTiming = {
+  status: string;
+  startedAt: Date | null;
+  readyAt: Date | null;
+  prepTimeMinutesSnapshot: number;
+};
 
-// O prazo de um pedido é o maior tempo de preparo entre os pratos dele —
-// a cozinha só termina o pedido quando o prato mais demorado sai.
-export function orderDeadlineMinutes(items: { prepTimeMinutesSnapshot: number }[]): number {
-  if (items.length === 0) return DEFAULT_PREP_TIME_MINUTES;
-  return Math.max(...items.map((i) => i.prepTimeMinutesSnapshot));
+export function isItemLate(item: ItemTiming): boolean {
+  // ainda não começou a preparar — não conta atraso (a ideia é medir o
+  // tempo de preparo, não o tempo de espera até a cozinha aceitar)
+  if (!item.startedAt) return false;
+
+  const thresholdMs = item.prepTimeMinutesSnapshot * 60 * 1000;
+  if (item.readyAt) {
+    return item.readyAt.getTime() - item.startedAt.getTime() > thresholdMs;
+  }
+  return Date.now() - item.startedAt.getTime() > thresholdMs;
 }
 
-export function isOrderLate(order: {
-  status: string;
-  createdAt: Date;
-  readyAt: Date | null;
-  items: { prepTimeMinutesSnapshot: number }[];
-}): boolean {
-  const thresholdMs = orderDeadlineMinutes(order.items) * 60 * 1000;
-  if (order.readyAt) {
-    return order.readyAt.getTime() - order.createdAt.getTime() > thresholdMs;
-  }
-  if (order.status === "RECEIVED" || order.status === "PREPARING") {
-    return Date.now() - order.createdAt.getTime() > thresholdMs;
-  }
-  return false;
+// Um pedido "teve atraso" se pelo menos um dos pratos dele atrasou — usado
+// nas visões por pedido (Pedidos, taxa de atraso do dashboard). A tela de
+// cozinha/balcão usa isItemLate diretamente, prato a prato.
+export function isOrderLate(order: { items: ItemTiming[] }): boolean {
+  return order.items.some(isItemLate);
 }
 
 export function parseDateRangeParams(from?: string, to?: string) {

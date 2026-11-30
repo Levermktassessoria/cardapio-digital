@@ -248,6 +248,15 @@ model OrderItem {
   priceCentsSnapshot     Int
   prepTimeMinutesSnapshot Int @default(15)
 
+  // cada prato tem seu próprio relógio — entrada, prato principal e
+  // sobremesa têm tempos de preparo diferentes, então o atraso é medido
+  // por prato, não pelo pedido inteiro. O relógio só começa quando a
+  // cozinha/balcão clica em "iniciar preparo" NESTE prato.
+  // "RECEIVED" | "PREPARING" | "READY"
+  status    String    @default("RECEIVED")
+  startedAt DateTime?
+  readyAt   DateTime?
+
   orderId String
   order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 

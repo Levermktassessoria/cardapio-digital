@@ -22,5 +22,5 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     include: { items: true, table: true },
   });
 
-  return NextResponse.json({ order });
+  return NextResponse.json({ order }, { headers: { "Cache-Control": "no-store, max-age=0" } });
 }

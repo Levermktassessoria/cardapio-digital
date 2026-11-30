@@ -24,9 +24,7 @@ export default async function DashboardPage({
       select: {
         status: true,
         totalCents: true,
-        createdAt: true,
-        readyAt: true,
-        items: { select: { prepTimeMinutesSnapshot: true } },
+        items: { select: { status: true, startedAt: true, readyAt: true, prepTimeMinutesSnapshot: true } },
       },
     }),
     prisma.orderItem.groupBy({
@@ -47,7 +45,9 @@ export default async function DashboardPage({
         nameSnapshot: true,
         quantity: true,
         prepTimeMinutesSnapshot: true,
-        order: { select: { createdAt: true, readyAt: true } },
+        startedAt: true,
+        readyAt: true,
+        order: { select: { createdAt: true } },
       },
     }),
   ]);
@@ -62,11 +62,12 @@ export default async function DashboardPage({
   const lateCount = validOrders.filter(isOrderLate).length;
   const lateRate = totalOrders > 0 ? (lateCount / totalOrders) * 100 : 0;
   const cancelRate = ordersInRange.length > 0 ? (cancelledCount / ordersInRange.length) * 100 : 0;
-  const withPrepTime = validOrders.filter((o) => o.readyAt);
+
+  const itemsWithPrepTime = orderItemsWithOrder.filter((i) => i.startedAt && i.readyAt);
   const avgPrepMinutes =
-    withPrepTime.length > 0
-      ? withPrepTime.reduce((sum, o) => sum + (o.readyAt!.getTime() - o.createdAt.getTime()), 0) /
-        withPrepTime.length /
+    itemsWithPrepTime.length > 0
+      ? itemsWithPrepTime.reduce((sum, i) => sum + (i.readyAt!.getTime() - i.startedAt!.getTime()), 0) /
+        itemsWithPrepTime.length /
         60000
       : null;
 
@@ -96,12 +97,12 @@ export default async function DashboardPage({
     hourBuckets[hour].qty += item.quantity;
   }
 
-  // pontualidade por prato: das vezes que o pedido já terminou, quantas vezes
-  // esse prato específico saiu dentro do próprio tempo de preparo dele
+  // pontualidade por prato: de quantas vezes esse prato já foi preparado até
+  // o fim, quantas saíram dentro do próprio tempo de preparo (contado a
+  // partir de quando a cozinha/balcão clicou em "iniciar preparo" nele)
   const punctualityByItem = new Map<string, { name: string; total: number; onTime: number }>();
-  for (const item of orderItemsWithOrder) {
-    if (!item.order.readyAt) continue;
-    const durationMinutes = (item.order.readyAt.getTime() - item.order.createdAt.getTime()) / 60000;
+  for (const item of itemsWithPrepTime) {
+    const durationMinutes = (item.readyAt!.getTime() - item.startedAt!.getTime()) / 60000;
     const entry = punctualityByItem.get(item.menuItemId) ?? {
       name: item.nameSnapshot,
       total: 0,
@@ -217,17 +218,18 @@ export default async function DashboardPage({
       <div className="rounded-xl border bg-white p-4">
         <h2 className="font-medium">Pontualidade por prato</h2>
         <p className="mb-3 text-xs text-neutral-400">
-          Dos pedidos já concluídos com esse prato, quantos saíram dentro do tempo de preparo configurado
+          Dos pedidos já concluídos com esse prato, quantos saíram dentro do tempo de preparo
+          configurado — contado a partir de quando a cozinha/balcão iniciou o preparo dele
         </p>
         {punctualityRows.length === 0 && (
-          <p className="text-sm text-neutral-500">Ainda sem pedidos concluídos nesse período.</p>
+          <p className="text-sm text-neutral-500">Ainda sem pratos concluídos nesse período.</p>
         )}
         {punctualityRows.length > 0 && (
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-neutral-400">
                 <th className="pb-2 font-normal">Prato</th>
-                <th className="pb-2 font-normal">Pedidos concluídos</th>
+                <th className="pb-2 font-normal">Pratos concluídos</th>
                 <th className="pb-2 font-normal">No prazo</th>
               </tr>
             </thead>

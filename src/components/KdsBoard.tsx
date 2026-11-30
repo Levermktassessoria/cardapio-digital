@@ -2,7 +2,19 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { formatCents } from "@/lib/money";
-import { isOrderLate } from "@/lib/order-analytics";
+import { isItemLate } from "@/lib/order-analytics";
+
+type ItemView = {
+  id: string;
+  nameSnapshot: string;
+  quantity: number;
+  notes: string | null;
+  priceCentsSnapshot: number;
+  prepTimeMinutesSnapshot: number;
+  status: string;
+  startedAt: string | null;
+  readyAt: string | null;
+};
 
 type OrderView = {
   id: string;
@@ -10,18 +22,17 @@ type OrderView = {
   notes: string | null;
   totalCents: number;
   createdAt: string;
-  readyAt: string | null;
   table: { label: string };
-  items: { nameSnapshot: string; quantity: number; notes: string | null; prepTimeMinutesSnapshot: number }[];
+  items: ItemView[];
 };
 
-function computeLate(order: OrderView) {
-  return isOrderLate({
-    status: order.status,
-    createdAt: new Date(order.createdAt),
-    readyAt: order.readyAt ? new Date(order.readyAt) : null,
-    items: order.items,
-  });
+function toItemTiming(item: ItemView) {
+  return {
+    status: item.status,
+    startedAt: item.startedAt ? new Date(item.startedAt) : null,
+    readyAt: item.readyAt ? new Date(item.readyAt) : null,
+    prepTimeMinutesSnapshot: item.prepTimeMinutesSnapshot,
+  };
 }
 
 const COLUMNS: { status: string; title: string }[] = [
@@ -30,17 +41,40 @@ const COLUMNS: { status: string; title: string }[] = [
   { status: "READY", title: "Prontos" },
 ];
 
-const NEXT_STATUS: Record<string, string> = {
-  RECEIVED: "PREPARING",
-  PREPARING: "READY",
-  READY: "DELIVERED",
+type Tile = {
+  key: string;
+  orderId: string;
+  tableLabel: string;
+  createdAt: string;
+  status: string;
+  items: ItemView[];
+  allOrderItemsReady: boolean;
 };
 
-const NEXT_LABEL: Record<string, string> = {
-  RECEIVED: "Iniciar preparo",
-  PREPARING: "Marcar pronto",
-  READY: "Marcar entregue",
-};
+function buildTiles(orders: OrderView[]): Tile[] {
+  const tiles: Tile[] = [];
+  for (const order of orders) {
+    const byStatus = new Map<string, ItemView[]>();
+    for (const item of order.items) {
+      const list = byStatus.get(item.status) ?? [];
+      list.push(item);
+      byStatus.set(item.status, list);
+    }
+    const allOrderItemsReady = order.items.every((i) => i.status === "READY");
+    for (const [status, items] of Array.from(byStatus)) {
+      tiles.push({
+        key: `${order.id}-${status}`,
+        orderId: order.id,
+        tableLabel: order.table.label,
+        createdAt: order.createdAt,
+        status,
+        items,
+        allOrderItemsReady,
+      });
+    }
+  }
+  return tiles;
+}
 
 export function KdsBoard({
   restaurantId,
@@ -75,16 +109,34 @@ export function KdsBoard({
     return () => clearInterval(interval);
   }, [load]);
 
-  async function advance(order: OrderView) {
-    const next = NEXT_STATUS[order.status];
-    if (!next) return;
-    await fetch(`/api/orders/${order.id}`, {
+  async function startItem(itemId: string) {
+    await fetch(`/api/order-items/${itemId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: next }),
+      body: JSON.stringify({ status: "PREPARING" }),
     });
     load();
   }
+
+  async function finishItem(itemId: string) {
+    await fetch(`/api/order-items/${itemId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "READY" }),
+    });
+    load();
+  }
+
+  async function markDelivered(orderId: string) {
+    await fetch(`/api/orders/${orderId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "DELIVERED" }),
+    });
+    load();
+  }
+
+  const tiles = buildTiles(orders);
 
   return (
     <div className="min-h-screen bg-neutral-100 p-4">
@@ -99,71 +151,92 @@ export function KdsBoard({
         )}
       </div>
       <div className="grid gap-4 md:grid-cols-3">
-        {COLUMNS.map((column) => (
-          <div key={column.status} className="rounded-xl bg-white p-3">
-            <h2 className="mb-3 font-medium text-neutral-700">{column.title}</h2>
-            <div className="space-y-3">
-              {orders
-                .filter((o) => o.status === column.status)
-                .map((order) => {
-                  const ready = column.status === "READY";
-                  const late = !ready && computeLate(order);
-                  const cardStyle = ready
-                    ? "border-green-400 bg-green-50"
-                    : late
-                      ? "border-red-400 bg-red-50"
-                      : "border-neutral-200";
-                  return (
-                    <div key={order.id} className={`rounded-lg border-2 p-3 transition-colors ${cardStyle}`}>
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold">{order.table.label}</span>
-                        <span className="flex items-center gap-1.5 text-xs text-neutral-400">
-                          {late && (
-                            <span className="rounded-full bg-red-600 px-1.5 py-0.5 font-medium text-white">
-                              Atrasado
-                            </span>
-                          )}
-                          {ready && (
-                            <span className="rounded-full bg-green-600 px-1.5 py-0.5 font-medium text-white">
-                              Pronto
-                            </span>
-                          )}
-                          {new Date(order.createdAt).toLocaleTimeString("pt-PT", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </span>
-                      </div>
-                      <ul className="mt-2 text-sm">
-                        {order.items.map((item, i) => (
-                          <li key={i}>
-                            <strong>{item.quantity}x</strong> {item.nameSnapshot}
-                            {item.notes && <span className="text-neutral-500"> — {item.notes}</span>}
-                          </li>
-                        ))}
-                      </ul>
-                      {order.notes && (
-                        <p className="mt-1 text-xs italic text-neutral-500">Obs: {order.notes}</p>
-                      )}
-                      <p className="mt-2 text-sm font-semibold">{formatCents(order.totalCents)}</p>
-                      {NEXT_STATUS[order.status] && (
-                        <button
-                          onClick={() => advance(order)}
-                          className="mt-2 w-full rounded-lg py-2 text-sm font-medium text-white"
-                          style={{ backgroundColor: brandColor }}
-                        >
-                          {NEXT_LABEL[order.status]}
-                        </button>
-                      )}
+        {COLUMNS.map((column) => {
+          const columnTiles = tiles.filter((t) => t.status === column.status);
+          return (
+            <div key={column.status} className="rounded-xl bg-white p-3">
+              <h2 className="mb-3 font-medium text-neutral-700">{column.title}</h2>
+              <div className="space-y-3">
+                {columnTiles.map((tile) => (
+                  <div key={tile.key} className="rounded-lg border-2 border-neutral-200 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold">{tile.tableLabel}</span>
+                      <span className="text-xs text-neutral-400">
+                        {new Date(tile.createdAt).toLocaleTimeString("pt-PT", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
                     </div>
-                  );
-                })}
-              {orders.filter((o) => o.status === column.status).length === 0 && (
-                <p className="text-sm text-neutral-400">Nada aqui.</p>
-              )}
+                    <ul className="mt-2 space-y-2 text-sm">
+                      {tile.items.map((item) => {
+                        const late = isItemLate(toItemTiming(item));
+                        return (
+                          <li key={item.id} className="rounded-md border border-neutral-100 p-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span>
+                                <strong>{item.quantity}x</strong> {item.nameSnapshot}
+                              </span>
+                              <span className="flex shrink-0 items-center gap-1">
+                                {late && (
+                                  <span className="animate-pulse rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                                    Atrasado
+                                  </span>
+                                )}
+                                {item.status === "PREPARING" && (
+                                  <span className="animate-pulse rounded-full bg-green-600 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                                    Em preparação
+                                  </span>
+                                )}
+                                {item.status === "READY" && (
+                                  <span className="rounded-full bg-green-600 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                                    Concluído
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                            {item.notes && <p className="text-xs text-neutral-500">— {item.notes}</p>}
+                            {item.status === "RECEIVED" && (
+                              <button
+                                onClick={() => startItem(item.id)}
+                                className="mt-2 w-full rounded-lg py-1.5 text-xs font-medium text-white"
+                                style={{ backgroundColor: brandColor }}
+                              >
+                                Iniciar preparo
+                              </button>
+                            )}
+                            {item.status === "PREPARING" && (
+                              <button
+                                onClick={() => finishItem(item.id)}
+                                className="mt-2 w-full rounded-lg py-1.5 text-xs font-medium text-white"
+                                style={{ backgroundColor: brandColor }}
+                              >
+                                Marcar pronto
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <p className="mt-2 text-right text-sm font-semibold">
+                      {formatCents(tile.items.reduce((sum, i) => sum + i.priceCentsSnapshot * i.quantity, 0))}
+                    </p>
+                    {tile.status === "READY" && tile.allOrderItemsReady && (
+                      <button
+                        onClick={() => markDelivered(tile.orderId)}
+                        className="mt-2 w-full rounded-lg py-2 text-sm font-medium text-white"
+                        style={{ backgroundColor: brandColor }}
+                      >
+                        Marcar entregue
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {columnTiles.length === 0 && <p className="text-sm text-neutral-400">Nada aqui.</p>}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
