@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { discountedPriceCents, getActivePromotionDiscountMap } from "@/lib/restaurant-data";
 
+// Pollado pelo cliente a cada poucos segundos — nunca pode vir de cache.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const tableCode = searchParams.get("tableCode");
@@ -20,7 +24,7 @@ export async function GET(req: NextRequest) {
   });
 
   if (!cart) {
-    return NextResponse.json({ cart: null });
+    return NextResponse.json({ cart: null }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   }
 
   const discountMap = await getActivePromotionDiscountMap(table.restaurantId);
@@ -30,5 +34,8 @@ export async function GET(req: NextRequest) {
   }));
   const totalCents = items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
 
-  return NextResponse.json({ cart: { ...cart, items, totalCents } });
+  return NextResponse.json(
+    { cart: { ...cart, items, totalCents } },
+    { headers: { "Cache-Control": "no-store, max-age=0" } }
+  );
 }

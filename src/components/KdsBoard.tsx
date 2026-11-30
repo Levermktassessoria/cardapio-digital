@@ -61,7 +61,8 @@ export function KdsBoard({
 
   const load = useCallback(async () => {
     const res = await fetch(
-      `/api/orders?restaurantId=${restaurantId}&destination=${destination}&activeOnly=true`
+      `/api/orders?restaurantId=${restaurantId}&destination=${destination}&activeOnly=true`,
+      { cache: "no-store" }
     );
     if (!res.ok) return;
     const data = await res.json();

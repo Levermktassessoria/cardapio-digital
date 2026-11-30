@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
+// A cozinha/balcão e o cliente fazem polling nesta rota — nunca pode vir de
+// cache (nem do Next, nem da CDN da Vercel), senão pedido novo não aparece
+// sem recarregar a página.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 const createOrderSchema = z.object({
   tableCode: z.string().min(1),
   notes: z.string().optional(),
@@ -99,5 +105,8 @@ export async function GET(req: NextRequest) {
     orderBy: { createdAt: "asc" },
   });
 
-  return NextResponse.json({ orders });
+  return NextResponse.json(
+    { orders },
+    { headers: { "Cache-Control": "no-store, max-age=0" } }
+  );
 }

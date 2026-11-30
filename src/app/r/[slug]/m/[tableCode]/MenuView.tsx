@@ -134,7 +134,7 @@ export function MenuView({
   const cartCount = cartItems.reduce((sum, line) => sum + line.quantity, 0);
 
   async function loadCart() {
-    const res = await fetch(`/api/cart?tableCode=${tableCode}`);
+    const res = await fetch(`/api/cart?tableCode=${tableCode}`, { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
     setCartItems(data.cart?.items ?? []);
@@ -206,7 +206,8 @@ export function MenuView({
 
   async function loadOrders() {
     const res = await fetch(
-      `/api/orders?restaurantId=${restaurantId}&tableCode=${tableCode}&activeOnly=false`
+      `/api/orders?restaurantId=${restaurantId}&tableCode=${tableCode}&activeOnly=false`,
+      { cache: "no-store" }
     );
     if (!res.ok) return;
     const data = await res.json();
