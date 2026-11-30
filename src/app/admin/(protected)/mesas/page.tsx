@@ -27,10 +27,12 @@ export default async function MesasPage() {
         <AddTableForm />
         {tablesWithQr.length > 0 && (
           <a
-            href="/api/mesas/qr-pdf?all=true"
+            href="/admin/mesas-imprimir?all=true"
+            target="_blank"
+            rel="noreferrer"
             className="shrink-0 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
           >
-            Baixar todas em PDF
+            Imprimir / Baixar todas em PDF
           </a>
         )}
       </div>
@@ -44,10 +46,12 @@ export default async function MesasPage() {
               {table.url}
             </a>
             <a
-              href={`/api/mesas/qr-pdf?tableId=${table.id}`}
+              href={`/admin/mesas-imprimir?tableId=${table.id}`}
+              target="_blank"
+              rel="noreferrer"
               className="mt-2 block w-full rounded-lg border px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
             >
-              Baixar PDF pra imprimir
+              Imprimir / Baixar PDF
             </a>
             <DeleteTableButton tableId={table.id} />
           </div>
