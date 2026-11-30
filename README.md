@@ -25,7 +25,10 @@ ficam isolados por `restaurantId`.
 
 ## Desenvolvimento local
 
-Não precisa de instalar Postgres nem Docker — o dev usa SQLite (ficheiro local).
+O esquema usa Postgres. Pra desenvolver localmente, aponte `DATABASE_URL` no
+`.env` pra um Postgres (o mais simples: crie o banco na Vercel primeiro — ver
+abaixo — e copie a `DATABASE_URL` de lá, ou rode `vercel env pull .env` depois
+de linkar o projeto).
 
 ```bash
 npm install
@@ -39,8 +42,7 @@ promoção. Credenciais do painel ficam no `.env` (`SEED_ADMIN_EMAIL`/`SEED_ADMI
 
 ## Hospedar na Vercel
 
-1. **Base de dados**: troque o `provider` em `prisma/schema.prisma` de `sqlite`
-   para `postgresql` e crie uma base Postgres (Vercel Postgres, Neon ou Supabase).
+1. **Base de dados**: Storage → Create → Postgres no painel da Vercel.
 2. **Storage das fotos**: no painel da Vercel, Storage → Create → Blob. Copie o
    token gerado pra variável `BLOB_READ_WRITE_TOKEN`. Sem isto, as fotos
    enviadas pelo painel desaparecem a cada novo deploy.

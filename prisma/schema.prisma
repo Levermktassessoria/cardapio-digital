@@ -1,14 +1,15 @@
 // Esquema do banco — cardápio digital multi-restaurante (SaaS).
-// Dev local usa SQLite (zero setup). Pra produção, troque o provider
-// pra "postgresql" e aponte DATABASE_URL pra um Postgres hospedado
-// (Neon, Supabase ou Vercel Postgres), igual ao lever-crm-app.
+// Produção: Postgres hospedado (Vercel Postgres, Neon ou Supabase), igual
+// ao lever-crm-app. Pra voltar a desenvolver 100% local sem depender de um
+// Postgres hospedado, copie DATABASE_URL do painel da Vercel (Storage →
+// o banco → tab ".env.local") pro seu `.env`, ou rode `vercel env pull`.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
