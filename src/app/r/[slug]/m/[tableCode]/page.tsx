@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getRestaurantMenuBySlug, getTableByCode, discountedPriceCents } from "@/lib/restaurant-data";
+import { sortCategoriesBySchedule } from "@/lib/menu-schedule";
 import { Pixels } from "@/components/Pixels";
 import { MenuView } from "./MenuView";
 
@@ -15,9 +16,12 @@ export default async function MenuPage({
   const table = await getTableByCode(params.tableCode);
   if (!table || table.restaurantId !== restaurant.id) notFound();
 
-  const categories = restaurant.categories.map((category) => ({
+  const sorted = sortCategoriesBySchedule(restaurant.categories, restaurant.timezone);
+
+  const categories = sorted.map((category) => ({
     id: category.id,
     name: category.name,
+    isActiveNow: category.isActiveNow,
     items: category.items.map((item) => {
       const discount = discountByMenuItemId.get(item.id);
       return {
@@ -29,6 +33,9 @@ export default async function MenuPage({
         finalPriceCents: discountedPriceCents(item.priceCents, discount),
         promotionTitle: discount?.title ?? null,
         isFeatured: item.isFeatured,
+        dietaryTags: item.dietaryTags
+          ? item.dietaryTags.split(",").map((t) => t.trim()).filter(Boolean)
+          : [],
       };
     }),
   }));

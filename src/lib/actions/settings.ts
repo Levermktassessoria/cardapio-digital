@@ -7,6 +7,7 @@ import { requireSession } from "@/lib/session";
 export async function updateSettings(data: {
   name: string;
   brandColor: string;
+  timezone: string;
   metaPixelId: string;
   gaMeasurementId: string;
   googleReviewUrl: string;
@@ -17,6 +18,7 @@ export async function updateSettings(data: {
     data: {
       name: data.name,
       brandColor: data.brandColor,
+      timezone: data.timezone || "Europe/Lisbon",
       metaPixelId: data.metaPixelId || null,
       gaMeasurementId: data.gaMeasurementId || null,
       googleReviewUrl: data.googleReviewUrl || null,

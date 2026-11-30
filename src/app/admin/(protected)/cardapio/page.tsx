@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/session";
 import { AddCategoryForm } from "./AddCategoryForm";
 import { AddItemForm } from "./AddItemForm";
 import { ItemRow } from "./ItemRow";
+import { CategoryScheduleForm } from "./CategoryScheduleForm";
 
 export default async function CardapioPage() {
   const session = await requireSession();
@@ -23,7 +24,12 @@ export default async function CardapioPage() {
 
       {categories.map((category) => (
         <div key={category.id} className="rounded-xl border bg-white p-4">
-          <h2 className="mb-3 font-medium">{category.name}</h2>
+          <h2 className="mb-1 font-medium">{category.name}</h2>
+          <CategoryScheduleForm
+            categoryId={category.id}
+            startTime={category.startTime}
+            endTime={category.endTime}
+          />
           <div className="space-y-2">
             {category.items.map((item) => (
               <ItemRow key={item.id} item={item} />

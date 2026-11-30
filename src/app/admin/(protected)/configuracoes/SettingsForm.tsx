@@ -7,6 +7,7 @@ import { updateSettings } from "@/lib/actions/settings";
 export function SettingsForm({ restaurant }: { restaurant: Restaurant }) {
   const [name, setName] = useState(restaurant.name);
   const [brandColor, setBrandColor] = useState(restaurant.brandColor);
+  const [timezone, setTimezone] = useState(restaurant.timezone);
   const [metaPixelId, setMetaPixelId] = useState(restaurant.metaPixelId ?? "");
   const [gaMeasurementId, setGaMeasurementId] = useState(restaurant.gaMeasurementId ?? "");
   const [googleReviewUrl, setGoogleReviewUrl] = useState(restaurant.googleReviewUrl ?? "");
@@ -17,7 +18,7 @@ export function SettingsForm({ restaurant }: { restaurant: Restaurant }) {
     e.preventDefault();
     setPending(true);
     setSaved(false);
-    await updateSettings({ name, brandColor, metaPixelId, gaMeasurementId, googleReviewUrl });
+    await updateSettings({ name, brandColor, timezone, metaPixelId, gaMeasurementId, googleReviewUrl });
     setPending(false);
     setSaved(true);
   }
@@ -31,6 +32,21 @@ export function SettingsForm({ restaurant }: { restaurant: Restaurant }) {
       <div>
         <label className="mb-1 block text-sm text-neutral-600">Cor da marca</label>
         <input type="color" value={brandColor} onChange={(e) => setBrandColor(e.target.value)} className="h-10 w-20 rounded-lg border" />
+      </div>
+      <div>
+        <label className="mb-1 block text-sm text-neutral-600">Fuso horário (pro cardápio inteligente por horário)</label>
+        <select
+          value={timezone}
+          onChange={(e) => setTimezone(e.target.value)}
+          className="w-full rounded-lg border px-3 py-2 text-sm"
+        >
+          <option value="Europe/Lisbon">Lisboa (Portugal)</option>
+          <option value="Atlantic/Azores">Açores</option>
+          <option value="America/Sao_Paulo">São Paulo / Brasília</option>
+          <option value="America/Manaus">Manaus</option>
+          <option value="America/Fortaleza">Fortaleza / Recife</option>
+          <option value="Europe/Madrid">Madrid</option>
+        </select>
       </div>
       <div>
         <label className="mb-1 block text-sm text-neutral-600">Meta Pixel ID (Facebook/Instagram Ads)</label>

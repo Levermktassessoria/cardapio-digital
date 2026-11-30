@@ -3,13 +3,24 @@
 import { useRef, useState } from "react";
 import type { MenuItem } from "@prisma/client";
 import { formatCents } from "@/lib/money";
-import { deleteMenuItem, setItemImage, toggleItemAvailability, toggleItemFeatured } from "@/lib/actions/menu";
+import {
+  deleteMenuItem,
+  setItemImage,
+  setItemTags,
+  toggleItemAvailability,
+  toggleItemFeatured,
+} from "@/lib/actions/menu";
 
 export function ItemRow({ item }: { item: MenuItem }) {
   const [pending, setPending] = useState(false);
   const [imageUrl, setImageUrl] = useState(item.imageUrl);
+  const [tags, setTags] = useState(item.dietaryTags ?? "");
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  async function saveTags() {
+    await setItemTags(item.id, tags);
+  }
 
   async function toggle() {
     setPending(true);
@@ -72,6 +83,21 @@ export function ItemRow({ item }: { item: MenuItem }) {
           {item.name}
         </p>
         <p className="text-xs text-neutral-500">{formatCents(item.priceCents)}</p>
+        <div className="mt-1 flex gap-1">
+          <input
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && saveTags()}
+            placeholder="tags: vegetariano, sem lactose..."
+            className="w-full rounded border px-1.5 py-0.5 text-xs text-neutral-500"
+          />
+          <button
+            onClick={saveTags}
+            className="shrink-0 rounded border px-1.5 text-xs text-neutral-500"
+          >
+            Salvar
+          </button>
+        </div>
         {uploadError && <p className="text-xs text-red-600">{uploadError}</p>}
       </div>
       <button

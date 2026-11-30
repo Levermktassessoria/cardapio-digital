@@ -77,3 +77,30 @@ export async function setItemImage(itemId: string, imageUrl: string) {
   });
   revalidatePath("/admin/cardapio");
 }
+
+export async function setItemTags(itemId: string, tags: string) {
+  const session = await requireSession();
+  const normalized = tags
+    .split(",")
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean)
+    .join(",");
+  await prisma.menuItem.updateMany({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+    data: { dietaryTags: normalized || null },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
+export async function setCategorySchedule(categoryId: string, startTime: string, endTime: string) {
+  const session = await requireSession();
+  const hasWindow = startTime.trim().length > 0 && endTime.trim().length > 0;
+  await prisma.menuCategory.updateMany({
+    where: { id: categoryId, restaurantId: session.user.restaurantId },
+    data: {
+      startTime: hasWindow ? startTime : null,
+      endTime: hasWindow ? endTime : null,
+    },
+  });
+  revalidatePath("/admin/cardapio");
+}

@@ -13,9 +13,10 @@ type MenuItemView = {
   finalPriceCents: number;
   promotionTitle: string | null;
   isFeatured: boolean;
+  dietaryTags: string[];
 };
 
-type Category = { id: string; name: string; items: MenuItemView[] };
+type Category = { id: string; name: string; isActiveNow: boolean; items: MenuItemView[] };
 
 type CartItemView = {
   id: string;
@@ -61,6 +62,8 @@ export function MenuView({
   const [tab, setTab] = useState<"menu" | "pedidos">("menu");
   const [cartItems, setCartItems] = useState<CartItemView[]>([]);
   const [activeCategory, setActiveCategory] = useState(categories[0]?.id);
+  const [search, setSearch] = useState("");
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const [orders, setOrders] = useState<OrderStatusView[]>([]);
@@ -81,6 +84,46 @@ export function MenuView({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantSlug]);
+
+  const allTags = useMemo(() => {
+    const set = new Set<string>();
+    categories.forEach((c) => c.items.forEach((i) => i.dietaryTags.forEach((t) => set.add(t))));
+    return Array.from(set);
+  }, [categories]);
+
+  const highlightItems = useMemo(() => {
+    const seen = new Set<string>();
+    const items: MenuItemView[] = [];
+    for (const category of categories) {
+      for (const item of category.items) {
+        if ((item.isFeatured || item.promotionTitle) && !seen.has(item.id)) {
+          seen.add(item.id);
+          items.push(item);
+        }
+      }
+    }
+    return items.slice(0, 8);
+  }, [categories]);
+
+  const isFiltering = search.trim().length > 0 || selectedTags.length > 0;
+
+  const filteredCategories = useMemo(() => {
+    if (!isFiltering) return categories;
+    const query = search.trim().toLowerCase();
+    return categories
+      .map((category) => ({
+        ...category,
+        items: category.items.filter((item) => {
+          const matchesQuery =
+            query.length === 0 ||
+            item.name.toLowerCase().includes(query) ||
+            (item.description ?? "").toLowerCase().includes(query);
+          const matchesTags = selectedTags.every((tag) => item.dietaryTags.includes(tag));
+          return matchesQuery && matchesTags;
+        }),
+      }))
+      .filter((category) => category.items.length > 0);
+  }, [categories, isFiltering, search, selectedTags]);
 
   const cartTotalCents = useMemo(
     () => cartItems.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0),
@@ -170,6 +213,54 @@ export function MenuView({
     document.getElementById(`cat-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  function toggleTag(tag: string) {
+    setSelectedTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
+  }
+
+  function ItemCard({ item }: { item: MenuItemView }) {
+    return (
+      <button
+        onClick={() => addToCart(item)}
+        className="flex flex-col overflow-hidden rounded-2xl border bg-white text-left shadow-sm transition active:scale-[0.98]"
+      >
+        <div className="relative aspect-square w-full bg-neutral-100">
+          {item.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-3xl text-neutral-300">
+              🍽️
+            </div>
+          )}
+          {(item.isFeatured || item.promotionTitle) && (
+            <span
+              className="absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-semibold text-white shadow"
+              style={{ backgroundColor: item.promotionTitle ? "#d97706" : brandColor }}
+            >
+              {item.promotionTitle ?? "Mais pedido"}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-1 flex-col gap-1 p-3">
+          <p className="line-clamp-1 text-sm font-medium text-neutral-900">{item.name}</p>
+          {item.description && (
+            <p className="line-clamp-2 text-xs text-neutral-500">{item.description}</p>
+          )}
+          <div className="mt-auto flex items-baseline gap-1.5 pt-1">
+            <span className="font-semibold" style={{ color: brandColor }}>
+              {formatCents(item.finalPriceCents)}
+            </span>
+            {item.finalPriceCents !== item.priceCents && (
+              <span className="text-xs text-neutral-400 line-through">
+                {formatCents(item.priceCents)}
+              </span>
+            )}
+          </div>
+        </div>
+      </button>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-neutral-50 pb-28">
       <header className="px-4 py-5 text-white" style={{ backgroundColor: brandColor }}>
@@ -196,73 +287,89 @@ export function MenuView({
 
       {tab === "menu" && (
         <>
-          <div className="sticky top-[45px] z-10 flex gap-2 overflow-x-auto border-b bg-white px-4 py-2">
-            {categories.map((category) => (
-              <button
-                key={category.id}
-                onClick={() => scrollToCategory(category.id)}
-                className="shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium"
-                style={
-                  activeCategory === category.id
-                    ? { backgroundColor: brandColor, borderColor: brandColor, color: "white" }
-                    : { borderColor: "#e5e5e5", color: "#525252" }
-                }
-              >
-                {category.name}
-              </button>
-            ))}
+          <div className="space-y-2 border-b bg-white p-4">
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar no cardápio..."
+              className="w-full rounded-full border px-4 py-2 text-sm"
+            />
+            {allTags.length > 0 && (
+              <div className="flex gap-2 overflow-x-auto">
+                {allTags.map((tag) => (
+                  <button
+                    key={tag}
+                    onClick={() => toggleTag(tag)}
+                    className="shrink-0 rounded-full border px-3 py-1 text-xs font-medium capitalize"
+                    style={
+                      selectedTags.includes(tag)
+                        ? { backgroundColor: brandColor, borderColor: brandColor, color: "white" }
+                        : { borderColor: "#e5e5e5", color: "#525252" }
+                    }
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
+          {!isFiltering && highlightItems.length > 0 && (
+            <div className="border-b bg-white p-4">
+              <h2 className="text-lg font-semibold text-neutral-900">Sugestões da casa</h2>
+              <p className="mb-3 text-xs text-neutral-500">O que a gente mais recomenda</p>
+              <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+                {highlightItems.map((item) => (
+                  <div key={item.id} className="w-40 shrink-0">
+                    <ItemCard item={item} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!isFiltering && (
+            <div className="sticky top-[45px] z-10 flex gap-2 overflow-x-auto border-b bg-white px-4 py-2">
+              {categories.map((category) => (
+                <button
+                  key={category.id}
+                  onClick={() => scrollToCategory(category.id)}
+                  className="shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium"
+                  style={
+                    activeCategory === category.id
+                      ? { backgroundColor: brandColor, borderColor: brandColor, color: "white" }
+                      : { borderColor: "#e5e5e5", color: "#525252" }
+                  }
+                >
+                  {category.name}
+                  {category.isActiveNow && (
+                    <span
+                      className="ml-1.5 text-[10px] font-semibold"
+                      style={{ color: activeCategory === category.id ? "white" : brandColor }}
+                    >
+                      • agora
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
           <main className="space-y-8 p-4">
-            {categories.map((category) => (
+            {filteredCategories.map((category) => (
               <section key={category.id} id={`cat-${category.id}`} className="scroll-mt-28">
                 <h2 className="mb-3 text-lg font-semibold text-neutral-900">{category.name}</h2>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {category.items.map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() => addToCart(item)}
-                      className="flex flex-col overflow-hidden rounded-2xl border bg-white text-left shadow-sm transition active:scale-[0.98]"
-                    >
-                      <div className="relative aspect-square w-full bg-neutral-100">
-                        {item.imageUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-3xl text-neutral-300">
-                            🍽️
-                          </div>
-                        )}
-                        {(item.isFeatured || item.promotionTitle) && (
-                          <span
-                            className="absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-semibold text-white shadow"
-                            style={{ backgroundColor: item.promotionTitle ? "#d97706" : brandColor }}
-                          >
-                            {item.promotionTitle ?? "Mais pedido"}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-1 flex-col gap-1 p-3">
-                        <p className="line-clamp-1 text-sm font-medium text-neutral-900">{item.name}</p>
-                        {item.description && (
-                          <p className="line-clamp-2 text-xs text-neutral-500">{item.description}</p>
-                        )}
-                        <div className="mt-auto flex items-baseline gap-1.5 pt-1">
-                          <span className="font-semibold" style={{ color: brandColor }}>
-                            {formatCents(item.finalPriceCents)}
-                          </span>
-                          {item.finalPriceCents !== item.priceCents && (
-                            <span className="text-xs text-neutral-400 line-through">
-                              {formatCents(item.priceCents)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </button>
+                    <ItemCard key={item.id} item={item} />
                   ))}
                 </div>
               </section>
             ))}
+
+            {isFiltering && filteredCategories.length === 0 && (
+              <p className="text-center text-sm text-neutral-500">Nada encontrado com esses filtros.</p>
+            )}
 
             {googleReviewUrl && (
               <a
