@@ -5,6 +5,7 @@ import type { MenuItem } from "@prisma/client";
 import { formatCents } from "@/lib/money";
 import {
   deleteMenuItem,
+  setItemDestination,
   setItemImage,
   setItemPrepTime,
   setItemTags,
@@ -17,6 +18,7 @@ export function ItemRow({ item }: { item: MenuItem }) {
   const [imageUrl, setImageUrl] = useState(item.imageUrl);
   const [tags, setTags] = useState(item.dietaryTags ?? "");
   const [prepTime, setPrepTime] = useState(String(item.prepTimeMinutes));
+  const [destination, setDestination] = useState(item.destination);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -26,6 +28,11 @@ export function ItemRow({ item }: { item: MenuItem }) {
 
   async function savePrepTime() {
     await setItemPrepTime(item.id, prepTime);
+  }
+
+  async function changeDestination(value: string) {
+    setDestination(value);
+    await setItemDestination(item.id, value);
   }
 
   async function toggle() {
@@ -92,16 +99,24 @@ export function ItemRow({ item }: { item: MenuItem }) {
         <div className="mt-1 flex items-center gap-1">
           <input
             type="number"
-            min={1}
+            min={0}
             value={prepTime}
             onChange={(e) => setPrepTime(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && savePrepTime()}
             className="w-14 rounded border px-1.5 py-0.5 text-xs text-neutral-500"
           />
-          <span className="text-xs text-neutral-400">min. preparo</span>
+          <span className="text-xs text-neutral-400">min. preparo (0=bebida)</span>
           <button onClick={savePrepTime} className="shrink-0 rounded border px-1.5 text-xs text-neutral-500">
             Salvar
           </button>
+          <select
+            value={destination}
+            onChange={(e) => changeDestination(e.target.value)}
+            className="rounded border px-1 py-0.5 text-xs text-neutral-500"
+          >
+            <option value="KITCHEN">Cozinha</option>
+            <option value="COUNTER">Balcão</option>
+          </select>
         </div>
         <div className="mt-1 flex gap-1">
           <input

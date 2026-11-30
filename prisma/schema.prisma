@@ -144,8 +144,12 @@ model MenuItem {
   dietaryTags String?
   // tempo esperado de preparo (minutos) — base pra saber se um pedido com
   // este prato atrasou (fica vermelho na cozinha/balcão) e pra taxa de
-  // pontualidade por prato no dashboard
+  // pontualidade por prato no dashboard. Zero = sem controle de tempo (uso
+  // típico: bebidas) — não mostra botão de "iniciar preparo", só "pronto".
   prepTimeMinutes Int @default(15)
+  // "KITCHEN" | "COUNTER" — pra onde este prato vai quando pedido (bebidas
+  // tipicamente vão pro balcão, comida pra cozinha)
+  destination String @default("KITCHEN")
   order       Int     @default(0)
 
   categoryId String
@@ -244,9 +248,11 @@ model OrderItem {
 
   // snapshot do nome/preço/tempo de preparo no momento do pedido (podem
   // mudar depois no cardápio sem afetar pedidos já feitos)
-  nameSnapshot           String
-  priceCentsSnapshot     Int
-  prepTimeMinutesSnapshot Int @default(15)
+  nameSnapshot            String
+  priceCentsSnapshot      Int
+  prepTimeMinutesSnapshot Int    @default(15)
+  // "KITCHEN" | "COUNTER" — pra qual tela (cozinha ou balcão) este prato vai
+  destinationSnapshot     String @default("KITCHEN")
 
   // cada prato tem seu próprio relógio — entrada, prato principal e
   // sobremesa têm tempos de preparo diferentes, então o atraso é medido

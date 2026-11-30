@@ -11,6 +11,7 @@ type ItemView = {
   notes: string | null;
   priceCentsSnapshot: number;
   prepTimeMinutesSnapshot: number;
+  destinationSnapshot: string;
   status: string;
   startedAt: string | null;
   readyAt: string | null;
@@ -51,11 +52,14 @@ type Tile = {
   allOrderItemsReady: boolean;
 };
 
-function buildTiles(orders: OrderView[]): Tile[] {
+function buildTiles(orders: OrderView[], destination: "KITCHEN" | "COUNTER"): Tile[] {
   const tiles: Tile[] = [];
   for (const order of orders) {
+    const relevantItems = order.items.filter((i) => i.destinationSnapshot === destination);
+    if (relevantItems.length === 0) continue;
+
     const byStatus = new Map<string, ItemView[]>();
-    for (const item of order.items) {
+    for (const item of relevantItems) {
       const list = byStatus.get(item.status) ?? [];
       list.push(item);
       byStatus.set(item.status, list);
@@ -94,14 +98,13 @@ export function KdsBoard({
   const [orders, setOrders] = useState<OrderView[]>([]);
 
   const load = useCallback(async () => {
-    const res = await fetch(
-      `/api/orders?restaurantId=${restaurantId}&destination=${destination}&activeOnly=true`,
-      { cache: "no-store" }
-    );
+    const res = await fetch(`/api/orders?restaurantId=${restaurantId}&activeOnly=true`, {
+      cache: "no-store",
+    });
     if (!res.ok) return;
     const data = await res.json();
     setOrders(data.orders);
-  }, [restaurantId, destination]);
+  }, [restaurantId]);
 
   useEffect(() => {
     load();
@@ -136,16 +139,16 @@ export function KdsBoard({
     load();
   }
 
-  const tiles = buildTiles(orders);
+  const tiles = buildTiles(orders, destination);
 
   return (
     <div className="min-h-screen bg-neutral-100 p-4">
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold" style={{ color: brandColor }}>
+        <h1 className="text-2xl font-bold" style={{ color: brandColor }}>
           {title}
         </h1>
         {otherScreenUrl && (
-          <a href={otherScreenUrl} className="text-sm underline" style={{ color: brandColor }}>
+          <a href={otherScreenUrl} className="text-base font-medium underline" style={{ color: brandColor }}>
             Ir pra {otherScreenLabel} →
           </a>
         )}
@@ -155,76 +158,80 @@ export function KdsBoard({
           const columnTiles = tiles.filter((t) => t.status === column.status);
           return (
             <div key={column.status} className="rounded-xl bg-white p-3">
-              <h2 className="mb-3 font-medium text-neutral-700">{column.title}</h2>
+              <h2 className="mb-3 text-xl font-semibold text-neutral-700">{column.title}</h2>
               <div className="space-y-3">
                 {columnTiles.map((tile) => (
                   <div key={tile.key} className="rounded-lg border-2 border-neutral-200 p-3">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold">{tile.tableLabel}</span>
-                      <span className="text-xs text-neutral-400">
+                      <span className="text-xl font-bold">{tile.tableLabel}</span>
+                      <span className="text-base text-neutral-400">
                         {new Date(tile.createdAt).toLocaleTimeString("pt-PT", {
                           hour: "2-digit",
                           minute: "2-digit",
                         })}
                       </span>
                     </div>
-                    <ul className="mt-2 space-y-2 text-sm">
+                    <ul className="mt-2 space-y-2">
                       {tile.items.map((item) => {
                         const late = isItemLate(toItemTiming(item));
+                        const noPrep = item.prepTimeMinutesSnapshot <= 0;
                         return (
-                          <li key={item.id} className="rounded-md border border-neutral-100 p-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span>
+                          <li
+                            key={item.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-100 p-2.5"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-lg font-medium leading-snug">
                                 <strong>{item.quantity}x</strong> {item.nameSnapshot}
-                              </span>
-                              <span className="flex shrink-0 items-center gap-1">
-                                {late && (
-                                  <span className="animate-pulse rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-medium text-white">
-                                    Atrasado
-                                  </span>
-                                )}
-                                {item.status === "PREPARING" && (
-                                  <span className="animate-pulse rounded-full bg-green-600 px-1.5 py-0.5 text-[10px] font-medium text-white">
-                                    Em preparação
-                                  </span>
-                                )}
-                                {item.status === "READY" && (
-                                  <span className="rounded-full bg-green-600 px-1.5 py-0.5 text-[10px] font-medium text-white">
-                                    Concluído
-                                  </span>
-                                )}
-                              </span>
+                              </p>
+                              {item.notes && <p className="text-base text-neutral-500">— {item.notes}</p>}
                             </div>
-                            {item.notes && <p className="text-xs text-neutral-500">— {item.notes}</p>}
-                            {item.status === "RECEIVED" && (
-                              <button
-                                onClick={() => startItem(item.id)}
-                                className="mt-2 w-full rounded-lg py-1.5 text-xs font-medium text-white"
-                                style={{ backgroundColor: brandColor }}
-                              >
-                                Iniciar preparo
-                              </button>
-                            )}
-                            {item.status === "PREPARING" && (
-                              <button
-                                onClick={() => finishItem(item.id)}
-                                className="mt-2 w-full rounded-lg py-1.5 text-xs font-medium text-white"
-                                style={{ backgroundColor: brandColor }}
-                              >
-                                Marcar pronto
-                              </button>
-                            )}
+                            <div className="flex shrink-0 flex-wrap items-center gap-2">
+                              {late && (
+                                <span className="animate-pulse rounded-full bg-red-600 px-3 py-1.5 text-sm font-semibold text-white">
+                                  Atrasado
+                                </span>
+                              )}
+                              {item.status === "PREPARING" && (
+                                <span className="animate-pulse rounded-full bg-green-600 px-3 py-1.5 text-sm font-semibold text-white">
+                                  Em preparação
+                                </span>
+                              )}
+                              {item.status === "READY" && (
+                                <span className="rounded-full bg-green-600 px-3 py-1.5 text-sm font-semibold text-white">
+                                  Concluído
+                                </span>
+                              )}
+                              {item.status === "RECEIVED" && !noPrep && (
+                                <button
+                                  onClick={() => startItem(item.id)}
+                                  className="rounded-full px-4 py-2 text-base font-semibold text-white"
+                                  style={{ backgroundColor: brandColor }}
+                                >
+                                  Iniciar preparo
+                                </button>
+                              )}
+                              {(item.status === "PREPARING" || (item.status === "RECEIVED" && noPrep)) && (
+                                <button
+                                  onClick={() => finishItem(item.id)}
+                                  className="rounded-full px-4 py-2 text-base font-semibold text-white"
+                                  style={{ backgroundColor: brandColor }}
+                                >
+                                  Marcar pronto
+                                </button>
+                              )}
+                            </div>
                           </li>
                         );
                       })}
                     </ul>
-                    <p className="mt-2 text-right text-sm font-semibold">
+                    <p className="mt-2 text-right text-lg font-bold">
                       {formatCents(tile.items.reduce((sum, i) => sum + i.priceCentsSnapshot * i.quantity, 0))}
                     </p>
                     {tile.status === "READY" && tile.allOrderItemsReady && (
                       <button
                         onClick={() => markDelivered(tile.orderId)}
-                        className="mt-2 w-full rounded-lg py-2 text-sm font-medium text-white"
+                        className="mt-2 w-full rounded-lg py-3 text-lg font-semibold text-white"
                         style={{ backgroundColor: brandColor }}
                       >
                         Marcar entregue
@@ -232,7 +239,7 @@ export function KdsBoard({
                     )}
                   </div>
                 ))}
-                {columnTiles.length === 0 && <p className="text-sm text-neutral-400">Nada aqui.</p>}
+                {columnTiles.length === 0 && <p className="text-base text-neutral-400">Nada aqui.</p>}
               </div>
             </div>
           );

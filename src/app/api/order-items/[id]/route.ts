@@ -26,7 +26,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     where: { id: params.id },
     data: {
       status: parsed.data.status,
-      ...(parsed.data.status === "PREPARING" && !current.startedAt ? { startedAt: now } : {}),
+      // bebidas (0 min de preparo) podem ir direto pra "pronto" sem passar
+      // por "iniciar preparo" — garante que startedAt também fica registado
+      ...((parsed.data.status === "PREPARING" || parsed.data.status === "READY") && !current.startedAt
+        ? { startedAt: now }
+        : {}),
       ...(parsed.data.status === "READY" ? { readyAt: now } : {}),
     },
   });

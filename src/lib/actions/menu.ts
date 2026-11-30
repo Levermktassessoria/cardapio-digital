@@ -15,12 +15,18 @@ export async function createCategory(name: string) {
   revalidatePath("/admin/cardapio");
 }
 
+function parsePrepTime(value: string): number {
+  const parsed = parseInt(value, 10);
+  return Number.isNaN(parsed) ? 15 : Math.max(0, parsed);
+}
+
 export async function createMenuItem(data: {
   categoryId: string;
   name: string;
   description: string;
   priceEuros: string;
   prepTimeMinutes: string;
+  destination: string;
 }) {
   const session = await requireSession();
   const category = await prisma.menuCategory.findFirst({
@@ -29,7 +35,8 @@ export async function createMenuItem(data: {
   if (!category) throw new Error("Categoria inválida");
 
   const priceCents = Math.round(parseFloat(data.priceEuros.replace(",", ".")) * 100);
-  const prepTimeMinutes = Math.max(1, parseInt(data.prepTimeMinutes, 10) || 15);
+  const prepTimeMinutes = parsePrepTime(data.prepTimeMinutes);
+  const destination = data.destination === "COUNTER" ? "COUNTER" : "KITCHEN";
   const count = await prisma.menuItem.count({ where: { categoryId: data.categoryId } });
 
   await prisma.menuItem.create({
@@ -38,6 +45,7 @@ export async function createMenuItem(data: {
       description: data.description || null,
       priceCents,
       prepTimeMinutes,
+      destination,
       categoryId: data.categoryId,
       restaurantId: session.user.restaurantId,
       order: count,
@@ -97,10 +105,19 @@ export async function setItemTags(itemId: string, tags: string) {
 
 export async function setItemPrepTime(itemId: string, minutes: string) {
   const session = await requireSession();
-  const prepTimeMinutes = Math.max(1, parseInt(minutes, 10) || 15);
+  const prepTimeMinutes = parsePrepTime(minutes);
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
     data: { prepTimeMinutes },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
+export async function setItemDestination(itemId: string, destination: string) {
+  const session = await requireSession();
+  await prisma.menuItem.updateMany({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+    data: { destination: destination === "COUNTER" ? "COUNTER" : "KITCHEN" },
   });
   revalidatePath("/admin/cardapio");
 }

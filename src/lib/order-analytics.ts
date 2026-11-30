@@ -12,6 +12,9 @@ export type ItemTiming = {
 };
 
 export function isItemLate(item: ItemTiming): boolean {
+  // 0 min = sem controle de tempo (bebidas) — nunca conta atraso
+  if (item.prepTimeMinutesSnapshot <= 0) return false;
+
   // ainda não começou a preparar — não conta atraso (a ideia é medir o
   // tempo de preparo, não o tempo de espera até a cozinha aceitar)
   if (!item.startedAt) return false;

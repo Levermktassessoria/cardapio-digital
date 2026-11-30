@@ -8,17 +8,19 @@ export function AddItemForm({ categoryId }: { categoryId: string }) {
   const [description, setDescription] = useState("");
   const [priceEuros, setPriceEuros] = useState("");
   const [prepTimeMinutes, setPrepTimeMinutes] = useState("15");
+  const [destination, setDestination] = useState("KITCHEN");
   const [pending, setPending] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !priceEuros.trim()) return;
     setPending(true);
-    await createMenuItem({ categoryId, name: name.trim(), description, priceEuros, prepTimeMinutes });
+    await createMenuItem({ categoryId, name: name.trim(), description, priceEuros, prepTimeMinutes, destination });
     setName("");
     setDescription("");
     setPriceEuros("");
     setPrepTimeMinutes("15");
+    setDestination("KITCHEN");
     setPending(false);
   }
 
@@ -45,13 +47,24 @@ export function AddItemForm({ categoryId }: { categoryId: string }) {
       <div className="flex flex-col">
         <input
           type="number"
-          min={1}
+          min={0}
           value={prepTimeMinutes}
           onChange={(e) => setPrepTimeMinutes(e.target.value)}
-          title="Tempo de preparo em minutos"
+          title="Tempo de preparo em minutos (0 = sem controle, ex: bebidas)"
           className="w-24 rounded-lg border px-3 py-2 text-sm"
         />
-        <span className="mt-0.5 text-[10px] text-neutral-400">min. de preparo</span>
+        <span className="mt-0.5 text-[10px] text-neutral-400">min. preparo (0 = bebida)</span>
+      </div>
+      <div className="flex flex-col">
+        <select
+          value={destination}
+          onChange={(e) => setDestination(e.target.value)}
+          className="rounded-lg border px-3 py-2 text-sm"
+        >
+          <option value="KITCHEN">Cozinha</option>
+          <option value="COUNTER">Balcão</option>
+        </select>
+        <span className="mt-0.5 text-[10px] text-neutral-400">vai pra</span>
       </div>
       <button
         disabled={pending}
