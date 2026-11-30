@@ -7,16 +7,18 @@ export function AddItemForm({ categoryId }: { categoryId: string }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [priceEuros, setPriceEuros] = useState("");
+  const [prepTimeMinutes, setPrepTimeMinutes] = useState("15");
   const [pending, setPending] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !priceEuros.trim()) return;
     setPending(true);
-    await createMenuItem({ categoryId, name: name.trim(), description, priceEuros });
+    await createMenuItem({ categoryId, name: name.trim(), description, priceEuros, prepTimeMinutes });
     setName("");
     setDescription("");
     setPriceEuros("");
+    setPrepTimeMinutes("15");
     setPending(false);
   }
 
@@ -40,6 +42,17 @@ export function AddItemForm({ categoryId }: { categoryId: string }) {
         placeholder="Preço (€)"
         className="w-24 rounded-lg border px-3 py-2 text-sm"
       />
+      <div className="flex flex-col">
+        <input
+          type="number"
+          min={1}
+          value={prepTimeMinutes}
+          onChange={(e) => setPrepTimeMinutes(e.target.value)}
+          title="Tempo de preparo em minutos"
+          className="w-24 rounded-lg border px-3 py-2 text-sm"
+        />
+        <span className="mt-0.5 text-[10px] text-neutral-400">min. de preparo</span>
+      </div>
       <button
         disabled={pending}
         className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"

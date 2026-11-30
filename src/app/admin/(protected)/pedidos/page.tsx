@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import { formatCents } from "@/lib/money";
-import { parseDateRangeParams, isOrderLate, LATE_THRESHOLD_MINUTES } from "@/lib/order-analytics";
+import { parseDateRangeParams, isOrderLate } from "@/lib/order-analytics";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { StatusFilterChips } from "./StatusFilterChips";
 
@@ -24,12 +24,9 @@ export default async function PedidosPage({
   const brandColor = restaurant?.brandColor ?? "#171717";
   const { fromDate, toDate } = parseDateRangeParams(searchParams.from, searchParams.to);
 
-  let effectiveToDate = toDate;
   let statusFilter: Record<string, unknown> = {};
   if (searchParams.status === "late") {
     statusFilter = { status: { in: ["RECEIVED", "PREPARING"] } };
-    const lateThreshold = new Date(Date.now() - LATE_THRESHOLD_MINUTES * 60 * 1000);
-    effectiveToDate = lateThreshold < toDate ? lateThreshold : toDate;
   } else if (searchParams.status === "ready") {
     statusFilter = { status: "READY" };
   } else if (searchParams.status === "delivered") {
@@ -38,16 +35,22 @@ export default async function PedidosPage({
     statusFilter = { status: "CANCELLED" };
   }
 
-  const orders = await prisma.order.findMany({
+  let orders = await prisma.order.findMany({
     where: {
       restaurantId,
-      createdAt: { gte: fromDate, lte: effectiveToDate },
+      createdAt: { gte: fromDate, lte: toDate },
       ...statusFilter,
     },
     include: { items: true, table: true },
     orderBy: { createdAt: "desc" },
-    take: 200,
+    take: searchParams.status === "late" ? 1000 : 200,
   });
+
+  // "atrasado" depende do tempo de preparo de cada prato do pedido, não dá
+  // pra filtrar isso direto no banco — filtra aqui depois de buscar.
+  if (searchParams.status === "late") {
+    orders = orders.filter(isOrderLate).slice(0, 200);
+  }
 
   return (
     <div className="space-y-4">

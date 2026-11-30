@@ -6,6 +6,7 @@ import { formatCents } from "@/lib/money";
 import {
   deleteMenuItem,
   setItemImage,
+  setItemPrepTime,
   setItemTags,
   toggleItemAvailability,
   toggleItemFeatured,
@@ -15,11 +16,16 @@ export function ItemRow({ item }: { item: MenuItem }) {
   const [pending, setPending] = useState(false);
   const [imageUrl, setImageUrl] = useState(item.imageUrl);
   const [tags, setTags] = useState(item.dietaryTags ?? "");
+  const [prepTime, setPrepTime] = useState(String(item.prepTimeMinutes));
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function saveTags() {
     await setItemTags(item.id, tags);
+  }
+
+  async function savePrepTime() {
+    await setItemPrepTime(item.id, prepTime);
   }
 
   async function toggle() {
@@ -83,6 +89,20 @@ export function ItemRow({ item }: { item: MenuItem }) {
           {item.name}
         </p>
         <p className="text-xs text-neutral-500">{formatCents(item.priceCents)}</p>
+        <div className="mt-1 flex items-center gap-1">
+          <input
+            type="number"
+            min={1}
+            value={prepTime}
+            onChange={(e) => setPrepTime(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && savePrepTime()}
+            className="w-14 rounded border px-1.5 py-0.5 text-xs text-neutral-500"
+          />
+          <span className="text-xs text-neutral-400">min. preparo</span>
+          <button onClick={savePrepTime} className="shrink-0 rounded border px-1.5 text-xs text-neutral-500">
+            Salvar
+          </button>
+        </div>
         <div className="mt-1 flex gap-1">
           <input
             value={tags}

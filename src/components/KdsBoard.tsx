@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { formatCents } from "@/lib/money";
+import { isOrderLate } from "@/lib/order-analytics";
 
 type OrderView = {
   id: string;
@@ -11,13 +12,16 @@ type OrderView = {
   createdAt: string;
   readyAt: string | null;
   table: { label: string };
-  items: { nameSnapshot: string; quantity: number; notes: string | null }[];
+  items: { nameSnapshot: string; quantity: number; notes: string | null; prepTimeMinutesSnapshot: number }[];
 };
 
-const LATE_THRESHOLD_MS = 20 * 60 * 1000;
-
-function isLate(order: OrderView) {
-  return Date.now() - new Date(order.createdAt).getTime() > LATE_THRESHOLD_MS;
+function computeLate(order: OrderView) {
+  return isOrderLate({
+    status: order.status,
+    createdAt: new Date(order.createdAt),
+    readyAt: order.readyAt ? new Date(order.readyAt) : null,
+    items: order.items,
+  });
 }
 
 const COLUMNS: { status: string; title: string }[] = [
@@ -100,45 +104,59 @@ export function KdsBoard({
             <div className="space-y-3">
               {orders
                 .filter((o) => o.status === column.status)
-                .map((order) => (
-                  <div key={order.id} className="rounded-lg border p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold">{order.table.label}</span>
-                      <span className="flex items-center gap-1.5 text-xs text-neutral-400">
-                        {column.status !== "READY" && isLate(order) && (
-                          <span className="rounded-full bg-red-100 px-1.5 py-0.5 font-medium text-red-700">
-                            Atrasado
-                          </span>
-                        )}
-                        {new Date(order.createdAt).toLocaleTimeString("pt-PT", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
+                .map((order) => {
+                  const ready = column.status === "READY";
+                  const late = !ready && computeLate(order);
+                  const cardStyle = ready
+                    ? "border-green-400 bg-green-50"
+                    : late
+                      ? "border-red-400 bg-red-50"
+                      : "border-neutral-200";
+                  return (
+                    <div key={order.id} className={`rounded-lg border-2 p-3 transition-colors ${cardStyle}`}>
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold">{order.table.label}</span>
+                        <span className="flex items-center gap-1.5 text-xs text-neutral-400">
+                          {late && (
+                            <span className="rounded-full bg-red-600 px-1.5 py-0.5 font-medium text-white">
+                              Atrasado
+                            </span>
+                          )}
+                          {ready && (
+                            <span className="rounded-full bg-green-600 px-1.5 py-0.5 font-medium text-white">
+                              Pronto
+                            </span>
+                          )}
+                          {new Date(order.createdAt).toLocaleTimeString("pt-PT", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                      <ul className="mt-2 text-sm">
+                        {order.items.map((item, i) => (
+                          <li key={i}>
+                            <strong>{item.quantity}x</strong> {item.nameSnapshot}
+                            {item.notes && <span className="text-neutral-500"> — {item.notes}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                      {order.notes && (
+                        <p className="mt-1 text-xs italic text-neutral-500">Obs: {order.notes}</p>
+                      )}
+                      <p className="mt-2 text-sm font-semibold">{formatCents(order.totalCents)}</p>
+                      {NEXT_STATUS[order.status] && (
+                        <button
+                          onClick={() => advance(order)}
+                          className="mt-2 w-full rounded-lg py-2 text-sm font-medium text-white"
+                          style={{ backgroundColor: brandColor }}
+                        >
+                          {NEXT_LABEL[order.status]}
+                        </button>
+                      )}
                     </div>
-                    <ul className="mt-2 text-sm">
-                      {order.items.map((item, i) => (
-                        <li key={i}>
-                          <strong>{item.quantity}x</strong> {item.nameSnapshot}
-                          {item.notes && <span className="text-neutral-500"> — {item.notes}</span>}
-                        </li>
-                      ))}
-                    </ul>
-                    {order.notes && (
-                      <p className="mt-1 text-xs italic text-neutral-500">Obs: {order.notes}</p>
-                    )}
-                    <p className="mt-2 text-sm font-semibold">{formatCents(order.totalCents)}</p>
-                    {NEXT_STATUS[order.status] && (
-                      <button
-                        onClick={() => advance(order)}
-                        className="mt-2 w-full rounded-lg py-2 text-sm font-medium text-white"
-                        style={{ backgroundColor: brandColor }}
-                      >
-                        {NEXT_LABEL[order.status]}
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               {orders.filter((o) => o.status === column.status).length === 0 && (
                 <p className="text-sm text-neutral-400">Nada aqui.</p>
               )}

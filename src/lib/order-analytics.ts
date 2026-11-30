@@ -1,10 +1,23 @@
-// Regras de negócio compartilhadas entre Dashboard e Pedidos: o que conta
-// como "atrasado", e como interpretar o período (?from=&to=) vindo da URL.
+// Regras de negócio compartilhadas entre Dashboard, Pedidos e as telas de
+// cozinha/balcão: o que conta como "atrasado" (agora por prato, não um
+// número fixo pra todo mundo) e como interpretar o período (?from=&to=).
 
-export const LATE_THRESHOLD_MINUTES = 20;
+export const DEFAULT_PREP_TIME_MINUTES = 15;
 
-export function isOrderLate(order: { status: string; createdAt: Date; readyAt: Date | null }): boolean {
-  const thresholdMs = LATE_THRESHOLD_MINUTES * 60 * 1000;
+// O prazo de um pedido é o maior tempo de preparo entre os pratos dele —
+// a cozinha só termina o pedido quando o prato mais demorado sai.
+export function orderDeadlineMinutes(items: { prepTimeMinutesSnapshot: number }[]): number {
+  if (items.length === 0) return DEFAULT_PREP_TIME_MINUTES;
+  return Math.max(...items.map((i) => i.prepTimeMinutesSnapshot));
+}
+
+export function isOrderLate(order: {
+  status: string;
+  createdAt: Date;
+  readyAt: Date | null;
+  items: { prepTimeMinutesSnapshot: number }[];
+}): boolean {
+  const thresholdMs = orderDeadlineMinutes(order.items) * 60 * 1000;
   if (order.readyAt) {
     return order.readyAt.getTime() - order.createdAt.getTime() > thresholdMs;
   }

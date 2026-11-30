@@ -60,6 +60,7 @@ export async function POST(req: NextRequest) {
           notes: item.notes,
           nameSnapshot: item.menuItem.name,
           priceCentsSnapshot: unitPrice(item),
+          prepTimeMinutesSnapshot: item.menuItem.prepTimeMinutes,
         })),
       },
     },

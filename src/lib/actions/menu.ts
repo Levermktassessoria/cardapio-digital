@@ -20,6 +20,7 @@ export async function createMenuItem(data: {
   name: string;
   description: string;
   priceEuros: string;
+  prepTimeMinutes: string;
 }) {
   const session = await requireSession();
   const category = await prisma.menuCategory.findFirst({
@@ -28,6 +29,7 @@ export async function createMenuItem(data: {
   if (!category) throw new Error("Categoria inválida");
 
   const priceCents = Math.round(parseFloat(data.priceEuros.replace(",", ".")) * 100);
+  const prepTimeMinutes = Math.max(1, parseInt(data.prepTimeMinutes, 10) || 15);
   const count = await prisma.menuItem.count({ where: { categoryId: data.categoryId } });
 
   await prisma.menuItem.create({
@@ -35,6 +37,7 @@ export async function createMenuItem(data: {
       name: data.name,
       description: data.description || null,
       priceCents,
+      prepTimeMinutes,
       categoryId: data.categoryId,
       restaurantId: session.user.restaurantId,
       order: count,
@@ -88,6 +91,16 @@ export async function setItemTags(itemId: string, tags: string) {
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
     data: { dietaryTags: normalized || null },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
+export async function setItemPrepTime(itemId: string, minutes: string) {
+  const session = await requireSession();
+  const prepTimeMinutes = Math.max(1, parseInt(minutes, 10) || 15);
+  await prisma.menuItem.updateMany({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+    data: { prepTimeMinutes },
   });
   revalidatePath("/admin/cardapio");
 }

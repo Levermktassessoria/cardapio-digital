@@ -142,6 +142,10 @@ model MenuItem {
   // tags dietéticas separadas por vírgula (ex.: "vegetariano,sem lactose"), usadas
   // pra gerar os filtros do cardápio público
   dietaryTags String?
+  // tempo esperado de preparo (minutos) — base pra saber se um pedido com
+  // este prato atrasou (fica vermelho na cozinha/balcão) e pra taxa de
+  // pontualidade por prato no dashboard
+  prepTimeMinutes Int @default(15)
   order       Int     @default(0)
 
   categoryId String
@@ -238,9 +242,11 @@ model OrderItem {
   quantity Int
   notes    String?
 
-  // snapshot do nome/preço no momento do pedido (preço pode mudar depois)
-  nameSnapshot       String
-  priceCentsSnapshot Int
+  // snapshot do nome/preço/tempo de preparo no momento do pedido (podem
+  // mudar depois no cardápio sem afetar pedidos já feitos)
+  nameSnapshot           String
+  priceCentsSnapshot     Int
+  prepTimeMinutesSnapshot Int @default(15)
 
   orderId String
   order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)

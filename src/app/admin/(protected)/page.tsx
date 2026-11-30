@@ -2,7 +2,9 @@ import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import { formatCents } from "@/lib/money";
 import { parseDateRangeParams, isOrderLate } from "@/lib/order-analytics";
+import { getCurrentMinutesInTimezone } from "@/lib/menu-schedule";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
+import { HourlySalesChart } from "@/components/HourlySalesChart";
 
 export default async function DashboardPage({
   searchParams,
@@ -13,12 +15,19 @@ export default async function DashboardPage({
   const restaurantId = session.user.restaurantId;
   const restaurant = await prisma.restaurant.findUnique({ where: { id: restaurantId } });
   const brandColor = restaurant?.brandColor ?? "#171717";
+  const timezone = restaurant?.timezone ?? "Europe/Lisbon";
   const { fromDate, toDate } = parseDateRangeParams(searchParams.from, searchParams.to);
 
-  const [ordersInRange, soldByItem, viewsByItem, menuItems] = await Promise.all([
+  const [ordersInRange, soldByItem, viewsByItem, menuItems, orderItemsWithOrder] = await Promise.all([
     prisma.order.findMany({
       where: { restaurantId, createdAt: { gte: fromDate, lte: toDate } },
-      select: { status: true, totalCents: true, createdAt: true, readyAt: true },
+      select: {
+        status: true,
+        totalCents: true,
+        createdAt: true,
+        readyAt: true,
+        items: { select: { prepTimeMinutesSnapshot: true } },
+      },
     }),
     prisma.orderItem.groupBy({
       by: ["menuItemId", "nameSnapshot"],
@@ -31,6 +40,16 @@ export default async function DashboardPage({
       _count: { _all: true },
     }),
     prisma.menuItem.findMany({ where: { restaurantId }, select: { id: true, name: true } }),
+    prisma.orderItem.findMany({
+      where: { order: { restaurantId, createdAt: { gte: fromDate, lte: toDate }, status: { not: "CANCELLED" } } },
+      select: {
+        menuItemId: true,
+        nameSnapshot: true,
+        quantity: true,
+        prepTimeMinutesSnapshot: true,
+        order: { select: { createdAt: true, readyAt: true } },
+      },
+    }),
   ]);
 
   const nameById = new Map(menuItems.map((m) => [m.id, m.name]));
@@ -70,6 +89,33 @@ export default async function DashboardPage({
       sold: soldById.get(v.menuItemId) ?? 0,
     }));
 
+  // vendas por hora do dia (no fuso do restaurante), pra ver os horários de pico
+  const hourBuckets = Array.from({ length: 24 }, (_, hour) => ({ hour, qty: 0 }));
+  for (const item of orderItemsWithOrder) {
+    const hour = Math.floor(getCurrentMinutesInTimezone(timezone, item.order.createdAt) / 60);
+    hourBuckets[hour].qty += item.quantity;
+  }
+
+  // pontualidade por prato: das vezes que o pedido já terminou, quantas vezes
+  // esse prato específico saiu dentro do próprio tempo de preparo dele
+  const punctualityByItem = new Map<string, { name: string; total: number; onTime: number }>();
+  for (const item of orderItemsWithOrder) {
+    if (!item.order.readyAt) continue;
+    const durationMinutes = (item.order.readyAt.getTime() - item.order.createdAt.getTime()) / 60000;
+    const entry = punctualityByItem.get(item.menuItemId) ?? {
+      name: item.nameSnapshot,
+      total: 0,
+      onTime: 0,
+    };
+    entry.total += 1;
+    if (durationMinutes <= item.prepTimeMinutesSnapshot) entry.onTime += 1;
+    punctualityByItem.set(item.menuItemId, entry);
+  }
+  const punctualityRows = Array.from(punctualityByItem.entries())
+    .map(([id, v]) => ({ id, ...v, rate: v.total > 0 ? (v.onTime / v.total) * 100 : 0 }))
+    .sort((a, b) => a.rate - b.rate)
+    .slice(0, 6);
+
   return (
     <div className="space-y-6">
       <DateRangeFilter brandColor={brandColor} />
@@ -97,6 +143,12 @@ export default async function DashboardPage({
             {avgPrepMinutes !== null ? `${avgPrepMinutes.toFixed(0)} min` : "—"}
           </p>
         </div>
+      </div>
+
+      <div className="rounded-xl border bg-white p-4">
+        <h2 className="font-medium">Vendas por hora do dia</h2>
+        <p className="mb-3 text-xs text-neutral-400">Quantidade de itens vendidos, somada por horário</p>
+        <HourlySalesChart data={hourBuckets} brandColor={brandColor} />
       </div>
 
       <div className="rounded-xl border bg-white p-4">
@@ -160,6 +212,40 @@ export default async function DashboardPage({
             ))}
           </ol>
         </div>
+      </div>
+
+      <div className="rounded-xl border bg-white p-4">
+        <h2 className="font-medium">Pontualidade por prato</h2>
+        <p className="mb-3 text-xs text-neutral-400">
+          Dos pedidos já concluídos com esse prato, quantos saíram dentro do tempo de preparo configurado
+        </p>
+        {punctualityRows.length === 0 && (
+          <p className="text-sm text-neutral-500">Ainda sem pedidos concluídos nesse período.</p>
+        )}
+        {punctualityRows.length > 0 && (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-neutral-400">
+                <th className="pb-2 font-normal">Prato</th>
+                <th className="pb-2 font-normal">Pedidos concluídos</th>
+                <th className="pb-2 font-normal">No prazo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {punctualityRows.map((row) => (
+                <tr key={row.id} className="border-t">
+                  <td className="py-2">{row.name}</td>
+                  <td className="py-2">{row.total}</td>
+                  <td className="py-2">
+                    <span className={row.rate < 70 ? "font-medium text-red-600" : ""}>
+                      {row.rate.toFixed(0)}%
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );
