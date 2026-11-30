@@ -139,8 +139,6 @@ model MenuItem {
   isAvailable Boolean @default(true)
   // destaque visual no cardápio (badge "Mais Pedido"), ligado manualmente pelo dono
   isFeatured  Boolean @default(false)
-  // quantas vezes o prato foi visto no cardápio público (pro dashboard "mais vistos")
-  viewCount   Int     @default(0)
   // tags dietéticas separadas por vírgula (ex.: "vegetariano,sem lactose"), usadas
   // pra gerar os filtros do cardápio público
   dietaryTags String?
@@ -155,9 +153,21 @@ model MenuItem {
   orderItems     OrderItem[]
   promotions     PromotionItem[]
   tableCartItems TableCartItem[]
+  viewEvents     MenuItemViewEvent[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Um registo por visualização (não um contador) — permite calcular "mais
+// vistos" dentro de qualquer período escolhido no dashboard, não só no total.
+model MenuItemViewEvent {
+  id         String   @id @default(cuid())
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  viewedAt   DateTime @default(now())
+
+  @@index([menuItemId, viewedAt])
 }
 
 // ---------------------------------------------------------------------------
@@ -206,6 +216,10 @@ model Order {
   destination String  @default("KITCHEN")
   notes       String?
   totalCents  Int
+
+  // marcado quando o status muda pra READY — base pro cálculo de tempo de
+  // preparo (readyAt - createdAt) e pra detectar pedido atrasado
+  readyAt DateTime?
 
   tableId String
   table   Table @relation(fields: [tableId], references: [id], onDelete: Cascade)

@@ -9,9 +9,16 @@ type OrderView = {
   notes: string | null;
   totalCents: number;
   createdAt: string;
+  readyAt: string | null;
   table: { label: string };
   items: { nameSnapshot: string; quantity: number; notes: string | null }[];
 };
+
+const LATE_THRESHOLD_MS = 20 * 60 * 1000;
+
+function isLate(order: OrderView) {
+  return Date.now() - new Date(order.createdAt).getTime() > LATE_THRESHOLD_MS;
+}
 
 const COLUMNS: { status: string; title: string }[] = [
   { status: "RECEIVED", title: "Recebidos" },
@@ -36,11 +43,15 @@ export function KdsBoard({
   destination,
   brandColor,
   title,
+  otherScreenUrl,
+  otherScreenLabel,
 }: {
   restaurantId: string;
   destination: "KITCHEN" | "COUNTER";
   brandColor: string;
   title: string;
+  otherScreenUrl?: string;
+  otherScreenLabel?: string;
 }) {
   const [orders, setOrders] = useState<OrderView[]>([]);
 
@@ -72,9 +83,16 @@ export function KdsBoard({
 
   return (
     <div className="min-h-screen bg-neutral-100 p-4">
-      <h1 className="mb-4 text-xl font-semibold" style={{ color: brandColor }}>
-        {title}
-      </h1>
+      <div className="mb-4 flex items-center justify-between">
+        <h1 className="text-xl font-semibold" style={{ color: brandColor }}>
+          {title}
+        </h1>
+        {otherScreenUrl && (
+          <a href={otherScreenUrl} className="text-sm underline" style={{ color: brandColor }}>
+            Ir pra {otherScreenLabel} →
+          </a>
+        )}
+      </div>
       <div className="grid gap-4 md:grid-cols-3">
         {COLUMNS.map((column) => (
           <div key={column.status} className="rounded-xl bg-white p-3">
@@ -86,7 +104,12 @@ export function KdsBoard({
                   <div key={order.id} className="rounded-lg border p-3">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold">{order.table.label}</span>
-                      <span className="text-xs text-neutral-400">
+                      <span className="flex items-center gap-1.5 text-xs text-neutral-400">
+                        {column.status !== "READY" && isLate(order) && (
+                          <span className="rounded-full bg-red-100 px-1.5 py-0.5 font-medium text-red-700">
+                            Atrasado
+                          </span>
+                        )}
                         {new Date(order.createdAt).toLocaleTimeString("pt-PT", {
                           hour: "2-digit",
                           minute: "2-digit",

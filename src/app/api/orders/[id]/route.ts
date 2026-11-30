@@ -15,7 +15,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
   const order = await prisma.order.update({
     where: { id: params.id },
-    data: { status: parsed.data.status },
+    data: {
+      status: parsed.data.status,
+      ...(parsed.data.status === "READY" ? { readyAt: new Date() } : {}),
+    },
     include: { items: true, table: true },
   });
 

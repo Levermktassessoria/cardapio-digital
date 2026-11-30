@@ -12,6 +12,8 @@ export default async function CozinhaPage({ params }: { params: { slug: string }
       destination="KITCHEN"
       brandColor={restaurant.brandColor}
       title={`Cozinha · ${restaurant.name}`}
+      otherScreenUrl={`/r/${restaurant.slug}/balcao`}
+      otherScreenLabel="o balcão"
     />
   );
 }

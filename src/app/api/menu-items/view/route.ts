@@ -11,9 +11,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  await prisma.menuItem.updateMany({
-    where: { id: { in: parsed.data.itemIds } },
-    data: { viewCount: { increment: 1 } },
+  await prisma.menuItemViewEvent.createMany({
+    data: parsed.data.itemIds.map((menuItemId) => ({ menuItemId })),
   });
 
   return NextResponse.json({ ok: true });

@@ -67,6 +67,8 @@ export function MenuView({
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const [orders, setOrders] = useState<OrderStatusView[]>([]);
+  const [selectedItem, setSelectedItem] = useState<MenuItemView | null>(null);
+  const [modalQty, setModalQty] = useState(1);
   const trackedView = useRef(false);
 
   useEffect(() => {
@@ -145,14 +147,25 @@ export function MenuView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function addToCart(item: MenuItemView) {
+  async function addToCart(item: MenuItemView, quantity: number = 1) {
     await fetch("/api/cart/items", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tableCode, menuItemId: item.id, quantity: 1 }),
+      body: JSON.stringify({ tableCode, menuItemId: item.id, quantity }),
     });
     trackAddToCart({ item_id: item.id, item_name: item.name, value: item.finalPriceCents / 100 });
     loadCart();
+  }
+
+  function openItem(item: MenuItemView) {
+    setSelectedItem(item);
+    setModalQty(1);
+  }
+
+  async function confirmAddFromModal() {
+    if (!selectedItem) return;
+    await addToCart(selectedItem, modalQty);
+    setSelectedItem(null);
   }
 
   async function changeQuantity(cartItemId: string, newQuantity: number) {
@@ -220,7 +233,7 @@ export function MenuView({
   function ItemCard({ item }: { item: MenuItemView }) {
     return (
       <button
-        onClick={() => addToCart(item)}
+        onClick={() => openItem(item)}
         className="flex flex-col overflow-hidden rounded-2xl border bg-white text-left shadow-sm transition active:scale-[0.98]"
       >
         <div className="relative aspect-square w-full bg-neutral-100">
@@ -440,6 +453,90 @@ export function MenuView({
                 </button>
               </span>
             ))}
+          </div>
+        </div>
+      )}
+
+      {selectedItem && (
+        <div
+          className="fixed inset-0 z-30 flex items-end justify-center bg-black/50 sm:items-center"
+          onClick={() => setSelectedItem(null)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="relative aspect-video w-full bg-neutral-100">
+              {selectedItem.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={selectedItem.imageUrl} alt={selectedItem.name} className="h-full w-full object-cover" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-5xl text-neutral-300">🍽️</div>
+              )}
+              <button
+                onClick={() => setSelectedItem(null)}
+                className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-neutral-700 shadow"
+              >
+                ✕
+              </button>
+              {(selectedItem.isFeatured || selectedItem.promotionTitle) && (
+                <span
+                  className="absolute left-3 top-3 rounded-full px-2 py-1 text-xs font-semibold text-white shadow"
+                  style={{ backgroundColor: selectedItem.promotionTitle ? "#d97706" : brandColor }}
+                >
+                  {selectedItem.promotionTitle ?? "Mais pedido"}
+                </span>
+              )}
+            </div>
+            <div className="p-4">
+              <h3 className="text-lg font-semibold text-neutral-900">{selectedItem.name}</h3>
+              {selectedItem.description && (
+                <p className="mt-1 text-sm text-neutral-600">{selectedItem.description}</p>
+              )}
+              {selectedItem.dietaryTags.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {selectedItem.dietaryTags.map((tag) => (
+                    <span key={tag} className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs capitalize text-neutral-600">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="mt-3 flex items-baseline gap-2">
+                <span className="text-xl font-semibold" style={{ color: brandColor }}>
+                  {formatCents(selectedItem.finalPriceCents)}
+                </span>
+                {selectedItem.finalPriceCents !== selectedItem.priceCents && (
+                  <span className="text-sm text-neutral-400 line-through">
+                    {formatCents(selectedItem.priceCents)}
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-4 flex items-center justify-center gap-4">
+                <button
+                  onClick={() => setModalQty((q) => Math.max(1, q - 1))}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border text-lg text-neutral-700"
+                >
+                  −
+                </button>
+                <span className="w-6 text-center text-lg font-medium">{modalQty}</span>
+                <button
+                  onClick={() => setModalQty((q) => q + 1)}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border text-lg text-neutral-700"
+                >
+                  +
+                </button>
+              </div>
+
+              <button
+                onClick={confirmAddFromModal}
+                className="mt-4 w-full rounded-xl py-3 font-semibold text-white"
+                style={{ backgroundColor: brandColor }}
+              >
+                Adicionar · {formatCents(selectedItem.finalPriceCents * modalQty)}
+              </button>
+            </div>
           </div>
         </div>
       )}
