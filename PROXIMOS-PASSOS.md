@@ -51,8 +51,13 @@ adivinhar só lendo o código.
   tempo médio de preparo, gráfico de vendas por hora, pontualidade por
   prato), página de Pedidos com filtros e calendário, Cardápio, Promoções,
   Mesas/QR codes (com impressão/PDF via navegador), Avaliações, Configurações
-- `/onboarding`: cadastro de cliente novo (restaurante + dono) protegido por
-  senha de agência — não precisa de terminal nem acesso ao banco
+- **Super admin da agência**: login normal em `/admin/login` com uma conta
+  `role: "SUPER_ADMIN"` (sem `restaurantId`) cai direto em `/admin/clientes`
+  — lista todos os restaurantes (com dono, nº de pedidos, data) e cadastra
+  cliente novo por ali, sem precisar de senha solta nem terminal
+- `/onboarding`: só serve pra criar o **acesso de super admin** (bootstrap),
+  ainda protegido pela senha de agência (`AGENCY_SECRET`) — é uma página de
+  uso raro, só quando precisar criar mais um login de agência
 
 ## O que falta (combinado com o dono do projeto, ainda não começado)
 
@@ -84,3 +89,7 @@ Délio (cardapio.banoffi.com.br) — ver `replica/recon.md` e
 - `AGENCY_SECRET` (senha da página `/onboarding`) e `NEXTAUTH_SECRET` estão
   só nas Environment Variables da Vercel e no `.env` local — nunca foram
   commitados, e não devem ser.
+- Em produção (`cardapio-digital-producao`), ainda falta criar o primeiro
+  acesso de super admin — é só abrir `/onboarding` lá (com o `AGENCY_SECRET`
+  daquele projeto) depois que essa mudança for promovida pra branch
+  `production`.
