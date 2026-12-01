@@ -1,9 +1,9 @@
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { requireRestaurantSession } from "@/lib/session";
 import { SettingsForm } from "./SettingsForm";
 
 export default async function ConfiguracoesPage() {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: session.user.restaurantId },
   });

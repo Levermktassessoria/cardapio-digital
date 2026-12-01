@@ -1,10 +1,10 @@
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { requireRestaurantSession } from "@/lib/session";
 import { AddPromotionForm } from "./AddPromotionForm";
 import { PromotionRow } from "./PromotionRow";
 
 export default async function PromocoesPage() {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
 
   const [promotions, menuItems] = await Promise.all([
     prisma.promotion.findMany({

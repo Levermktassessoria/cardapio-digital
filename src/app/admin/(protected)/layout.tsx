@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/session";
 import { SignOutButton } from "./SignOutButton";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
+  if (session.user.role === "SUPER_ADMIN") redirect("/admin/clientes");
   const slug = session.user.restaurantSlug;
 
   const NAV = [

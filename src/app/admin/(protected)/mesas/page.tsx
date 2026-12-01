@@ -1,11 +1,11 @@
 import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { requireRestaurantSession } from "@/lib/session";
 import { AddTableForm } from "./AddTableForm";
 import { DeleteTableButton } from "./DeleteTableButton";
 
 export default async function MesasPage() {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
   const tables = await prisma.table.findMany({

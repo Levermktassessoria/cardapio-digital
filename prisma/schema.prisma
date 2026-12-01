@@ -50,11 +50,11 @@ model User {
   email        String @unique
   passwordHash String
   name         String
-  // "OWNER" | "STAFF" — validado na aplicação
+  // "SUPER_ADMIN" (agência, sem restaurantId) | "OWNER" | "STAFF" — validado na aplicação
   role         String @default("OWNER")
 
-  restaurantId String
-  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String?
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
 }

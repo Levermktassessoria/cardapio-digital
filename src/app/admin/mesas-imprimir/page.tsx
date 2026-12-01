@@ -1,6 +1,6 @@
 import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { requireRestaurantSession } from "@/lib/session";
 import { PrintButton } from "./PrintButton";
 
 export default async function ImprimirMesasPage({
@@ -8,7 +8,7 @@ export default async function ImprimirMesasPage({
 }: {
   searchParams: { tableId?: string; all?: string };
 }) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: session.user.restaurantId },
   });

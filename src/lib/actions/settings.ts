@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { requireRestaurantSession } from "@/lib/session";
 
 export async function updateSettings(data: {
   name: string;
@@ -12,7 +12,7 @@ export async function updateSettings(data: {
   gaMeasurementId: string;
   googleReviewUrl: string;
 }) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   await prisma.restaurant.update({
     where: { id: session.user.restaurantId },
     data: {

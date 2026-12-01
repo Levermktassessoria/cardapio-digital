@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { createRestaurantTenant, type OnboardingResult } from "@/lib/actions/onboarding";
+import { createAgencyAdmin, type CreateAgencyAdminResult } from "@/lib/actions/onboarding";
 
 function PasswordField({
   label,
@@ -41,47 +41,36 @@ function PasswordField({
 
 export function OnboardingForm() {
   const [agencySecret, setAgencySecret] = useState("");
-  const [restaurantName, setRestaurantName] = useState("");
-  const [ownerEmail, setOwnerEmail] = useState("");
-  const [ownerPassword, setOwnerPassword] = useState("");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<OnboardingResult | null>(null);
+  const [result, setResult] = useState<CreateAgencyAdminResult | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setPending(true);
     setResult(null);
-    const res = await createRestaurantTenant({ agencySecret, restaurantName, ownerEmail, ownerPassword });
+    const res = await createAgencyAdmin({ agencySecret, name, email, password });
     setPending(false);
     setResult(res);
     if (res.ok) {
-      setRestaurantName("");
-      setOwnerEmail("");
-      setOwnerPassword("");
+      setName("");
+      setEmail("");
+      setPassword("");
     }
   }
 
   if (result?.ok) {
     return (
       <div className="space-y-3 rounded-xl border bg-white p-6 text-sm text-neutral-900">
-        <p className="font-medium text-green-700">Cliente criado! Mande isto pra ele:</p>
-        <div>
-          <p className="text-neutral-600">Link do painel (login que ele já tem):</p>
-          <p className="break-all font-mono text-xs text-neutral-900">{result.loginUrl}</p>
-        </div>
-        <div>
-          <p className="text-neutral-600">Cardápio (mesas são geradas por ele em Mesas/QR codes):</p>
-          <p className="break-all font-mono text-xs text-neutral-900">{result.menuUrl}</p>
-        </div>
-        <div>
-          <p className="text-neutral-600">Tela da cozinha:</p>
-          <p className="break-all font-mono text-xs text-neutral-900">{result.kitchenUrl}</p>
-        </div>
+        <p className="font-medium text-green-700">Conta criada! Entra por aqui:</p>
+        <p className="break-all font-mono text-xs text-neutral-900">{result.loginUrl}</p>
         <button
           onClick={() => setResult(null)}
           className="mt-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white"
         >
-          Cadastrar outro cliente
+          Criar outro acesso
         </button>
       </div>
     );
@@ -91,31 +80,31 @@ export function OnboardingForm() {
     <form onSubmit={submit} className="space-y-4 rounded-xl border bg-white p-6">
       <PasswordField label="Senha da agência" value={agencySecret} onChange={setAgencySecret} />
       <div>
-        <label className="mb-1 block text-sm text-neutral-600">Nome do restaurante</label>
+        <label className="mb-1 block text-sm text-neutral-600">Seu nome</label>
         <input
           required
-          value={restaurantName}
-          onChange={(e) => setRestaurantName(e.target.value)}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
           className="w-full rounded-lg border px-3 py-2 text-sm text-neutral-900"
         />
       </div>
       <div>
-        <label className="mb-1 block text-sm text-neutral-600">Email do dono (login dele)</label>
+        <label className="mb-1 block text-sm text-neutral-600">Email (login)</label>
         <input
           type="email"
           required
-          value={ownerEmail}
-          onChange={(e) => setOwnerEmail(e.target.value)}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
           className="w-full rounded-lg border px-3 py-2 text-sm text-neutral-900"
         />
       </div>
-      <PasswordField label="Password do dono" value={ownerPassword} onChange={setOwnerPassword} minLength={6} />
+      <PasswordField label="Password" value={password} onChange={setPassword} minLength={6} />
       {result && !result.ok && <p className="text-sm text-red-600">{result.error}</p>}
       <button
         disabled={pending}
         className="w-full rounded-lg bg-neutral-900 py-2 font-medium text-white disabled:opacity-60"
       >
-        {pending ? "Criando..." : "Criar cliente"}
+        {pending ? "Criando..." : "Criar acesso"}
       </button>
     </form>
   );

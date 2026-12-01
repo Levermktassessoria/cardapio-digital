@@ -1,0 +1,64 @@
+import { requireSuperAdmin } from "@/lib/session";
+import { listRestaurants } from "@/lib/actions/super-admin";
+import { SignOutButton } from "../(protected)/SignOutButton";
+import { ClientesForm } from "./ClientesForm";
+
+export default async function ClientesPage() {
+  const session = await requireSuperAdmin();
+  const restaurants = await listRestaurants();
+
+  return (
+    <div className="min-h-screen bg-neutral-50">
+      <header className="flex items-center justify-between border-b bg-white px-4 py-3">
+        <div>
+          <p className="font-semibold">Super admin</p>
+          <p className="text-xs text-neutral-500">{session.user.email}</p>
+        </div>
+        <SignOutButton />
+      </header>
+      <main className="mx-auto max-w-4xl space-y-6 p-4">
+        <section>
+          <h1 className="mb-3 text-lg font-semibold text-neutral-900">Cadastrar cliente novo</h1>
+          <ClientesForm />
+        </section>
+
+        <section>
+          <h2 className="mb-3 text-lg font-semibold text-neutral-900">
+            Clientes ({restaurants.length})
+          </h2>
+          <div className="overflow-x-auto rounded-xl border bg-white">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b bg-neutral-50 text-left text-neutral-500">
+                  <th className="px-4 py-2 font-medium">Restaurante</th>
+                  <th className="px-4 py-2 font-medium">Login do dono</th>
+                  <th className="px-4 py-2 font-medium">Pedidos</th>
+                  <th className="px-4 py-2 font-medium">Criado em</th>
+                </tr>
+              </thead>
+              <tbody>
+                {restaurants.map((r) => (
+                  <tr key={r.id} className="border-b last:border-0">
+                    <td className="px-4 py-2 font-medium text-neutral-900">{r.name}</td>
+                    <td className="px-4 py-2 text-neutral-700">{r.ownerEmail ?? "—"}</td>
+                    <td className="px-4 py-2 text-neutral-700">{r.orderCount}</td>
+                    <td className="px-4 py-2 text-neutral-500">
+                      {new Intl.DateTimeFormat("pt-PT", { dateStyle: "medium" }).format(r.createdAt)}
+                    </td>
+                  </tr>
+                ))}
+                {restaurants.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-6 text-center text-neutral-400">
+                      Nenhum cliente cadastrado ainda.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

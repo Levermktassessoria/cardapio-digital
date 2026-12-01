@@ -1,12 +1,12 @@
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { requireRestaurantSession } from "@/lib/session";
 import { AddCategoryForm } from "./AddCategoryForm";
 import { AddItemForm } from "./AddItemForm";
 import { ItemRow } from "./ItemRow";
 import { CategoryScheduleForm } from "./CategoryScheduleForm";
 
 export default async function CardapioPage() {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
 
   const categories = await prisma.menuCategory.findMany({
     where: { restaurantId: session.user.restaurantId },

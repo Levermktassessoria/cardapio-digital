@@ -1,8 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { requireRestaurantSession } from "@/lib/session";
 
 export default async function AvaliacoesPage() {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   const reviews = await prisma.review.findMany({
     where: { restaurantId: session.user.restaurantId },
     orderBy: { createdAt: "desc" },

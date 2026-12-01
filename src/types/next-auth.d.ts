@@ -4,25 +4,25 @@ declare module "next-auth" {
   interface Session {
     user: DefaultSession["user"] & {
       role: string;
-      restaurantId: string;
-      restaurantSlug: string;
-      restaurantName: string;
+      restaurantId: string | null;
+      restaurantSlug: string | null;
+      restaurantName: string | null;
     };
   }
 
   interface User {
     role: string;
-    restaurantId: string;
-    restaurantSlug: string;
-    restaurantName: string;
+    restaurantId: string | null;
+    restaurantSlug: string | null;
+    restaurantName: string | null;
   }
 }
 
 declare module "next-auth/jwt" {
   interface JWT {
     role: string;
-    restaurantId: string;
-    restaurantSlug: string;
-    restaurantName: string;
+    restaurantId: string | null;
+    restaurantSlug: string | null;
+    restaurantName: string | null;
   }
 }

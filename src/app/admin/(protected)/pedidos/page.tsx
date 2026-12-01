@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { requireRestaurantSession } from "@/lib/session";
 import { formatCents } from "@/lib/money";
 import { parseDateRangeParams, isOrderLate, isItemLate } from "@/lib/order-analytics";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
@@ -24,7 +24,7 @@ export default async function PedidosPage({
 }: {
   searchParams: { from?: string; to?: string; status?: string };
 }) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   const restaurantId = session.user.restaurantId;
   const restaurant = await prisma.restaurant.findUnique({ where: { id: restaurantId } });
   const brandColor = restaurant?.brandColor ?? "#171717";

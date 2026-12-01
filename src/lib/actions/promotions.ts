@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { requireRestaurantSession } from "@/lib/session";
 
 export async function createPromotion(data: {
   title: string;
@@ -11,7 +11,7 @@ export async function createPromotion(data: {
   discountValue: string;
   menuItemIds: string[];
 }) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   if (data.menuItemIds.length === 0) throw new Error("Selecione pelo menos um item");
 
   const value =
@@ -33,7 +33,7 @@ export async function createPromotion(data: {
 }
 
 export async function togglePromotion(promotionId: string, isActive: boolean) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   await prisma.promotion.updateMany({
     where: { id: promotionId, restaurantId: session.user.restaurantId },
     data: { isActive },
@@ -42,7 +42,7 @@ export async function togglePromotion(promotionId: string, isActive: boolean) {
 }
 
 export async function deletePromotion(promotionId: string) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   await prisma.promotion.deleteMany({
     where: { id: promotionId, restaurantId: session.user.restaurantId },
   });

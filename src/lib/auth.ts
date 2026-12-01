@@ -31,8 +31,8 @@ export const authOptions: AuthOptions = {
           email: user.email,
           role: user.role,
           restaurantId: user.restaurantId,
-          restaurantSlug: user.restaurant.slug,
-          restaurantName: user.restaurant.name,
+          restaurantSlug: user.restaurant?.slug ?? null,
+          restaurantName: user.restaurant?.name ?? null,
         };
       },
     }),
