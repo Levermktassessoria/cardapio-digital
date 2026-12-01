@@ -9,14 +9,25 @@ adivinhar só lendo o código.
 
 - **Código**: este repositório, GitHub em
   `https://github.com/Levermktassessoria/cardapio-digital`
-- **Produção**: Vercel, projeto ligado a este repositório (deploy automático a
-  cada push na branch `main`)
-- **Banco de dados**: Postgres (Prisma Postgres, criado dentro do painel da
-  Vercel). O `DATABASE_URL` de produção está nas Environment Variables do
-  projeto na Vercel — e também no `.env` local desta máquina (não commitado,
-  está no `.gitignore`)
-- **Fotos do cardápio**: Vercel Blob em produção; cai pro filesystem local
-  (`public/uploads`) em dev, se `BLOB_READ_WRITE_TOKEN` não estiver definido
+- **Dois projetos na Vercel, mesmo repositório**:
+  - **Teste** (projeto `cardapio-digital`) — deploy automático a cada push na
+    `main`. Domínio real:
+    **`https://cardapio-digital-five-theta.vercel.app`**
+    ⚠️ NÃO é `cardapio-digital.vercel.app` (esse domínio "limpo" pertence a
+    outro projeto qualquer dessa conta Vercel, sem relação com este — dá erro
+    estranho de rota se usar por engano).
+  - **Produção** (projeto `cardapio-digital-producao`) — deploy só quando
+    alguém faz push na branch `production`. Domínio:
+    `https://cardapio-digital-producao.vercel.app`
+- **Banco de dados**: cada projeto tem o seu Postgres (Prisma Postgres,
+  criado dentro do painel da Vercel) — são bancos **diferentes**, teste e
+  produção não compartilham dados. O `DATABASE_URL` de cada um está nas
+  Environment Variables do respectivo projeto na Vercel. Localmente, o
+  `.env` desta máquina aponta pro banco de **teste** (não commitado, está no
+  `.gitignore`)
+- **Fotos do cardápio**: Vercel Blob (uma store por projeto); cai pro
+  filesystem local (`public/uploads`) em dev, se `BLOB_READ_WRITE_TOKEN` não
+  estiver definido
 
 ## Pra continuar numa conversa nova do Claude
 
