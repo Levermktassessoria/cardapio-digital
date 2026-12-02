@@ -64,11 +64,16 @@ export function OnboardingForm() {
   if (result?.ok) {
     return (
       <div className="space-y-3 rounded-xl border bg-white p-6 text-sm text-neutral-900">
-        <p className="font-medium text-green-700">Conta criada! Entra por aqui:</p>
-        <p className="break-all font-mono text-xs text-neutral-900">{result.loginUrl}</p>
+        <p className="font-medium text-green-700">Conta criada!</p>
+        <a
+          href={result.loginUrl}
+          className="block rounded-lg bg-neutral-900 py-2 text-center text-sm font-medium text-white"
+        >
+          Entrar agora →
+        </a>
         <button
           onClick={() => setResult(null)}
-          className="mt-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white"
+          className="w-full rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700"
         >
           Criar outro acesso
         </button>
