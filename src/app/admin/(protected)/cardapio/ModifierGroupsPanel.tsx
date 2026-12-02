@@ -32,20 +32,27 @@ function OptionEditor({ option, onChanged }: { option: OptionRow; onChanged: () 
   const [name, setName] = useState(option.name);
   const [priceEuros, setPriceEuros] = useState((option.priceCents / 100).toFixed(2));
   const [available, setAvailable] = useState(option.isAvailable);
+  const [saving, setSaving] = useState(false);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
 
-  async function save() {
-    await updateModifierOption(option.id, { name, priceEuros, isAvailable: available });
-    onChanged();
+  async function save(nextAvailable = available) {
+    setSaving(true);
+    try {
+      await updateModifierOption(option.id, { name, priceEuros, isAvailable: nextAvailable });
+      onChanged();
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function toggleAvailable() {
     const next = !available;
     setAvailable(next);
-    await updateModifierOption(option.id, { name, priceEuros, isAvailable: next });
-    onChanged();
+    await save(next);
   }
 
   async function remove() {
+    setConfirmingRemove(false);
     await deleteModifierOption(option.id);
     onChanged();
   }
@@ -55,17 +62,22 @@ function OptionEditor({ option, onChanged }: { option: OptionRow; onChanged: () 
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
-        onBlur={save}
         placeholder="Nome do modificador"
         className="min-w-[120px] flex-1 rounded border px-2 py-1 text-sm"
       />
       <input
         value={priceEuros}
         onChange={(e) => setPriceEuros(e.target.value)}
-        onBlur={save}
         placeholder="0.00"
         className="w-20 rounded border px-2 py-1 text-sm"
       />
+      <button
+        onClick={() => save()}
+        disabled={saving}
+        className="rounded-lg bg-neutral-900 px-2.5 py-1 text-xs font-medium text-white disabled:opacity-60"
+      >
+        {saving ? "Salvando..." : "Salvar"}
+      </button>
       <button
         onClick={toggleAvailable}
         className={`rounded-full border px-2 py-0.5 text-xs font-medium ${
@@ -74,9 +86,42 @@ function OptionEditor({ option, onChanged }: { option: OptionRow; onChanged: () 
       >
         {available ? "Disponível" : "Indisponível"}
       </button>
-      <button onClick={remove} className="text-xs text-red-600">
+      <button onClick={() => setConfirmingRemove(true)} className="text-xs text-red-600">
         Remover
       </button>
+
+      {confirmingRemove && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={(e) => {
+            e.stopPropagation();
+            setConfirmingRemove(false);
+          }}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white p-6 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-sm text-neutral-900">
+              Remover a opção <strong>{name}</strong>?
+            </p>
+            <div className="mt-5 flex gap-2">
+              <button
+                onClick={() => setConfirmingRemove(false)}
+                className="flex-1 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={remove}
+                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white"
+              >
+                Remover
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -168,6 +213,7 @@ function GroupEditor({
   const [allowMultiple, setAllowMultiple] = useState(group.allowMultiple);
   const [newOptionName, setNewOptionName] = useState("");
   const [newOptionPrice, setNewOptionPrice] = useState("0.00");
+  const [savingName, setSavingName] = useState(false);
 
   async function save(next: { name?: string; isRequired?: boolean; allowMultiple?: boolean }) {
     const merged = {
@@ -177,6 +223,15 @@ function GroupEditor({
     };
     await updateModifierGroup(group.id, merged);
     onChanged();
+  }
+
+  async function saveName() {
+    setSavingName(true);
+    try {
+      await save({ name });
+    } finally {
+      setSavingName(false);
+    }
   }
 
   async function addOption(e: React.FormEvent) {
@@ -196,12 +251,20 @@ function GroupEditor({
 
   return (
     <div className="space-y-3 border-t bg-neutral-50 p-3">
-      <input
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onBlur={() => save({ name })}
-        className="w-full rounded-lg border px-3 py-2 text-sm font-medium"
-      />
+      <div className="flex items-center gap-2">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="flex-1 rounded-lg border px-3 py-2 text-sm font-medium"
+        />
+        <button
+          onClick={saveName}
+          disabled={savingName}
+          className="shrink-0 rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
+        >
+          {savingName ? "Salvando..." : "Salvar"}
+        </button>
+      </div>
 
       {menuItemId && (
         <button
@@ -336,6 +399,7 @@ export function ModifierGroupsPanel({
   const [query, setQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [newGroupName, setNewGroupName] = useState("");
+  const [confirmingRemoveGroupId, setConfirmingRemoveGroupId] = useState<string | null>(null);
 
   async function load() {
     const data = menuItemId ? await listModifierGroupsForItem(menuItemId) : await listModifierGroups();
@@ -358,7 +422,7 @@ export function ModifierGroupsPanel({
   }
 
   async function removeGroup(groupId: string) {
-    if (!confirm("Remover este grupo de modificador? Ele sai de todos os pratos ligados.")) return;
+    setConfirmingRemoveGroupId(null);
     await deleteModifierGroup(groupId);
     await load();
   }
@@ -425,7 +489,7 @@ export function ModifierGroupsPanel({
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        removeGroup(group.id);
+                        setConfirmingRemoveGroupId(group.id);
                       }}
                       className="text-xs text-red-600"
                     >
@@ -447,6 +511,43 @@ export function ModifierGroupsPanel({
           </div>
         </div>
       </div>
+
+      {confirmingRemoveGroupId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={(e) => {
+            e.stopPropagation();
+            setConfirmingRemoveGroupId(null);
+          }}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white p-6 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-sm text-neutral-900">
+              Remover o grupo de modificador{" "}
+              <strong>{filtered.find((g) => g.id === confirmingRemoveGroupId)?.name}</strong>?
+            </p>
+            <p className="mt-2 text-xs text-neutral-500">
+              Ele sai de todos os pratos ligados.
+            </p>
+            <div className="mt-5 flex gap-2">
+              <button
+                onClick={() => setConfirmingRemoveGroupId(null)}
+                className="flex-1 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={() => removeGroup(confirmingRemoveGroupId)}
+                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white"
+              >
+                Remover
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

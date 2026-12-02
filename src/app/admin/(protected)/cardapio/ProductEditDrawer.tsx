@@ -63,6 +63,7 @@ export function ProductEditDrawer({
   const [error, setError] = useState<string | null>(null);
   const [showModifiers, setShowModifiers] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isCreate = !current;
@@ -186,7 +187,7 @@ export function ProductEditDrawer({
 
   async function remove() {
     if (!current) return;
-    if (!confirm(`Remover "${current.name}" do cardápio?`)) return;
+    setConfirmingRemove(false);
     await deleteMenuItem(current.id);
     refreshAndMaybeClose(true);
   }
@@ -382,7 +383,7 @@ export function ProductEditDrawer({
               </button>
 
               <button
-                onClick={remove}
+                onClick={() => setConfirmingRemove(true)}
                 className="w-full rounded-lg border border-red-200 py-2 text-sm font-medium text-red-600"
               >
                 Remover prato
@@ -418,6 +419,39 @@ export function ProductEditDrawer({
             router.refresh();
           }}
         />
+      )}
+
+      {confirmingRemove && current && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={(e) => {
+            e.stopPropagation();
+            setConfirmingRemove(false);
+          }}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white p-6 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-sm text-neutral-900">
+              Remover <strong>{current.name}</strong> do cardápio?
+            </p>
+            <div className="mt-5 flex gap-2">
+              <button
+                onClick={() => setConfirmingRemove(false)}
+                className="flex-1 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={remove}
+                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white"
+              >
+                Remover
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

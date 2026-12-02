@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { formatCents } from "@/lib/money";
 import { AddCategoryForm } from "./AddCategoryForm";
 import { CategoryScheduleForm } from "./CategoryScheduleForm";
@@ -22,6 +23,7 @@ export function CardapioClient({
   categories: CategoryView[];
   environments: { id: string; name: string }[];
 }) {
+  const router = useRouter();
   const [editingItem, setEditingItem] = useState<ProductItem | null>(null);
   const [creatingCategoryId, setCreatingCategoryId] = useState<string | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
@@ -102,17 +104,27 @@ export function CardapioClient({
 
       {drawerOpen && (
         <ProductEditDrawer
+          key={editingItem?.id ?? `new-${creatingCategoryId}`}
           item={editingItem}
           categoryId={creatingCategoryId ?? ""}
           environments={environments}
           onClose={() => {
             setEditingItem(null);
             setCreatingCategoryId(null);
+            router.refresh();
           }}
         />
       )}
 
-      {showLibrary && <ModifierGroupsPanel menuItemId={null} onClose={() => setShowLibrary(false)} />}
+      {showLibrary && (
+        <ModifierGroupsPanel
+          menuItemId={null}
+          onClose={() => {
+            setShowLibrary(false);
+            router.refresh();
+          }}
+        />
+      )}
     </div>
   );
 }

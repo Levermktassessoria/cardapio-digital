@@ -10,6 +10,8 @@ import { sortCategoriesBySchedule } from "@/lib/menu-schedule";
 import { Pixels } from "@/components/Pixels";
 import { MenuView } from "./MenuView";
 
+export const dynamic = "force-dynamic";
+
 export default async function MenuPage({
   params,
 }: {
