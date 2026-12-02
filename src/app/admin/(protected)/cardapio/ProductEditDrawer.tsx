@@ -1,0 +1,458 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  createMenuItem,
+  deleteMenuItem,
+  setItemBasics,
+  setItemDiscount,
+  setItemEnvironment,
+  setItemImage,
+  setItemPrepTime,
+  setItemTags,
+  toggleItemAvailability,
+  toggleItemFeatured,
+} from "@/lib/actions/menu";
+import { ModifierGroupsPanel } from "./ModifierGroupsPanel";
+
+export type ProductItem = {
+  id: string;
+  name: string;
+  description: string | null;
+  priceCents: number;
+  imageUrl: string | null;
+  isAvailable: boolean;
+  isFeatured: boolean;
+  dietaryTags: string | null;
+  prepTimeMinutes: number;
+  environmentId: string;
+  discountType: string | null;
+  discountValue: number | null;
+  modifierGroupCount: number;
+};
+
+export function ProductEditDrawer({
+  item,
+  categoryId,
+  environments,
+  onClose,
+}: {
+  item: ProductItem | null;
+  categoryId: string;
+  environments: { id: string; name: string }[];
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const [current, setCurrent] = useState<ProductItem | null>(item);
+  const [name, setName] = useState(item?.name ?? "");
+  const [description, setDescription] = useState(item?.description ?? "");
+  const [priceEuros, setPriceEuros] = useState(item ? (item.priceCents / 100).toFixed(2) : "");
+  const [prepTime, setPrepTime] = useState(String(item?.prepTimeMinutes ?? 15));
+  const [environmentId, setEnvironmentId] = useState(item?.environmentId ?? environments[0]?.id ?? "");
+  const [tags, setTags] = useState(item?.dietaryTags ?? "");
+  const [hasDiscount, setHasDiscount] = useState(!!item?.discountType);
+  const [discountType, setDiscountType] = useState<"PERCENT" | "FIXED">(
+    (item?.discountType as "PERCENT" | "FIXED") ?? "PERCENT"
+  );
+  const [discountValue, setDiscountValue] = useState(
+    item?.discountType === "PERCENT" ? String(item.discountValue ?? "") : item?.discountValue ? (item.discountValue / 100).toFixed(2) : ""
+  );
+  const [imageUrl, setImageUrl] = useState(item?.imageUrl ?? null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showModifiers, setShowModifiers] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const isCreate = !current;
+
+  function refreshAndMaybeClose(close: boolean) {
+    router.refresh();
+    if (close) onClose();
+  }
+
+  async function handleCreate() {
+    if (!name.trim() || !priceEuros.trim() || !environmentId) {
+      setError("Preencha nome, preço e ambiente.");
+      return;
+    }
+    setPending(true);
+    setError(null);
+    try {
+      const created = await createMenuItem({
+        categoryId,
+        name: name.trim(),
+        description,
+        priceEuros,
+        prepTimeMinutes: prepTime,
+        environmentId,
+      });
+      setCurrent({
+        id: created.id,
+        name: created.name,
+        description: created.description,
+        priceCents: created.priceCents,
+        imageUrl: created.imageUrl,
+        isAvailable: created.isAvailable,
+        isFeatured: created.isFeatured,
+        dietaryTags: created.dietaryTags,
+        prepTimeMinutes: created.prepTimeMinutes,
+        environmentId: created.environmentId,
+        discountType: created.discountType,
+        discountValue: created.discountValue,
+        modifierGroupCount: 0,
+      });
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível criar o prato.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function saveBasics() {
+    if (!current) return;
+    await setItemBasics(current.id, { name, description, priceEuros });
+    router.refresh();
+  }
+
+  async function saveDiscount(enabled: boolean, type: "PERCENT" | "FIXED", value: string) {
+    if (!current) return;
+    if (!enabled) {
+      await setItemDiscount(current.id, null);
+    } else {
+      await setItemDiscount(current.id, { discountType: type, discountValue: value });
+    }
+    router.refresh();
+  }
+
+  async function savePrepTime() {
+    if (!current) return;
+    await setItemPrepTime(current.id, prepTime);
+    router.refresh();
+  }
+
+  async function saveTags() {
+    if (!current) return;
+    await setItemTags(current.id, tags);
+    router.refresh();
+  }
+
+  async function changeEnvironment(value: string) {
+    setEnvironmentId(value);
+    if (!current) return;
+    await setItemEnvironment(current.id, value);
+    router.refresh();
+  }
+
+  async function toggleAvailable() {
+    if (!current) return;
+    const next = !current.isAvailable;
+    setCurrent({ ...current, isAvailable: next });
+    await toggleItemAvailability(current.id, next);
+    router.refresh();
+  }
+
+  async function toggleFeatured() {
+    if (!current) return;
+    const next = !current.isFeatured;
+    setCurrent({ ...current, isFeatured: next });
+    await toggleItemFeatured(current.id, next);
+    router.refresh();
+  }
+
+  async function onFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !current) return;
+    setUploadError(null);
+    setPending(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Falha no upload");
+      await setItemImage(current.id, data.url);
+      setImageUrl(data.url);
+      router.refresh();
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Falha no upload");
+    } finally {
+      setPending(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  async function remove() {
+    if (!current) return;
+    setConfirmingRemove(false);
+    await deleteMenuItem(current.id);
+    refreshAndMaybeClose(true);
+  }
+
+  return (
+    <div className="fixed inset-0 z-30 flex justify-end bg-black/40" onClick={onClose}>
+      <div
+        className="flex h-full w-full max-w-md flex-col overflow-y-auto bg-white p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-neutral-900">
+            {isCreate ? "Novo prato" : "Editar produto"}
+          </h2>
+          <button onClick={onClose} className="text-neutral-500">
+            ✕
+          </button>
+        </div>
+
+        {!isCreate && (
+          <div className="mb-4">
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-xl bg-neutral-100 text-sm font-medium text-neutral-600"
+            >
+              {imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={imageUrl} alt={name} className="h-full w-full object-cover" />
+              ) : (
+                "Carregar foto"
+              )}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={onFileSelected}
+            />
+            {uploadError && <p className="mt-1 text-xs text-red-600">{uploadError}</p>}
+          </div>
+        )}
+
+        <div className="space-y-3">
+          <div>
+            <label className="mb-1 block text-sm text-neutral-600">Nome</label>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={saveBasics}
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm text-neutral-600">Descrição</label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              onBlur={saveBasics}
+              rows={2}
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm text-neutral-600">Preço (€)</label>
+            <input
+              value={priceEuros}
+              onChange={(e) => setPriceEuros(e.target.value)}
+              onBlur={saveBasics}
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            />
+          </div>
+
+          {!isCreate && (
+            <div className="rounded-lg border p-3">
+              {!hasDiscount ? (
+                <button
+                  onClick={() => setHasDiscount(true)}
+                  className="text-sm font-medium text-neutral-700"
+                >
+                  + Desconto
+                </button>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-neutral-700">Desconto</span>
+                    <button
+                      onClick={() => {
+                        setHasDiscount(false);
+                        saveDiscount(false, discountType, discountValue);
+                      }}
+                      className="text-xs text-red-600"
+                    >
+                      Remover desconto
+                    </button>
+                  </div>
+                  <div className="flex gap-2">
+                    <select
+                      value={discountType}
+                      onChange={(e) => {
+                        const t = e.target.value as "PERCENT" | "FIXED";
+                        setDiscountType(t);
+                        saveDiscount(true, t, discountValue);
+                      }}
+                      className="rounded-lg border px-2 py-1.5 text-sm"
+                    >
+                      <option value="PERCENT">%</option>
+                      <option value="FIXED">€</option>
+                    </select>
+                    <input
+                      value={discountValue}
+                      onChange={(e) => setDiscountValue(e.target.value)}
+                      onBlur={() => saveDiscount(true, discountType, discountValue)}
+                      placeholder={discountType === "PERCENT" ? "ex: 10" : "ex: 2.00"}
+                      className="flex-1 rounded-lg border px-3 py-1.5 text-sm"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div>
+            <label className="mb-1 block text-sm text-neutral-600">Ambiente</label>
+            <select
+              value={environmentId}
+              onChange={(e) => changeEnvironment(e.target.value)}
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            >
+              {environments.map((env) => (
+                <option key={env.id} value={env.id}>
+                  {env.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm text-neutral-600">
+              Tempo de preparo (min, 0 = bebida)
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={prepTime}
+              onChange={(e) => setPrepTime(e.target.value)}
+              onBlur={savePrepTime}
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm text-neutral-600">Tags (separadas por vírgula)</label>
+            <input
+              value={tags}
+              onChange={(e) => setTags(e.target.value)}
+              onBlur={saveTags}
+              placeholder="vegetariano, sem lactose..."
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            />
+          </div>
+
+          {!isCreate && current && (
+            <>
+              <div className="flex gap-2">
+                <button
+                  onClick={toggleFeatured}
+                  className={`flex-1 rounded-lg border py-2 text-sm font-medium ${
+                    current.isFeatured ? "border-amber-500 text-amber-700" : "text-neutral-600"
+                  }`}
+                >
+                  {current.isFeatured ? "★ Destacado" : "Destacar"}
+                </button>
+                <button
+                  onClick={toggleAvailable}
+                  className="flex-1 rounded-lg border py-2 text-sm font-medium text-neutral-600"
+                >
+                  {current.isAvailable ? "Disponível" : "Esgotado"}
+                </button>
+              </div>
+
+              <button
+                onClick={() => setShowModifiers(true)}
+                className="flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-sm"
+              >
+                <span className="font-medium text-neutral-700">Adicionar modificador</span>
+                <span className="flex items-center gap-2">
+                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-600">
+                    {current.modifierGroupCount}
+                  </span>
+                  <span className="text-neutral-400">+</span>
+                </span>
+              </button>
+
+              <button
+                onClick={() => setConfirmingRemove(true)}
+                className="w-full rounded-lg border border-red-200 py-2 text-sm font-medium text-red-600"
+              >
+                Remover prato
+              </button>
+            </>
+          )}
+        </div>
+
+        {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+
+        {isCreate && (
+          <button
+            onClick={handleCreate}
+            disabled={pending}
+            className="mt-4 w-full rounded-lg bg-neutral-900 py-2.5 text-sm font-medium text-white disabled:opacity-60"
+          >
+            {pending ? "Criando..." : "Criar prato"}
+          </button>
+        )}
+
+        {!isCreate && (
+          <button onClick={onClose} className="mt-4 w-full rounded-lg bg-neutral-900 py-2.5 text-sm font-medium text-white">
+            Concluído
+          </button>
+        )}
+      </div>
+
+      {showModifiers && current && (
+        <ModifierGroupsPanel
+          menuItemId={current.id}
+          onClose={() => {
+            setShowModifiers(false);
+            router.refresh();
+          }}
+        />
+      )}
+
+      {confirmingRemove && current && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={(e) => {
+            e.stopPropagation();
+            setConfirmingRemove(false);
+          }}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white p-6 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-sm text-neutral-900">
+              Remover <strong>{current.name}</strong> do cardápio?
+            </p>
+            <div className="mt-5 flex gap-2">
+              <button
+                onClick={() => setConfirmingRemove(false)}
+                className="flex-1 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={remove}
+                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white"
+              >
+                Remover
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

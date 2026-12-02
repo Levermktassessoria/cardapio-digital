@@ -16,7 +16,8 @@ const ORDER_STATUS_LABEL: Record<string, string> = {
 const ITEM_STATUS_LABEL: Record<string, string> = {
   RECEIVED: "Recebido",
   PREPARING: "Em preparação",
-  READY: "Concluído",
+  READY: "Pronto",
+  DELIVERED: "Entregue",
 };
 
 export default async function PedidosPage({
@@ -46,7 +47,11 @@ export default async function PedidosPage({
       createdAt: { gte: fromDate, lte: toDate },
       ...statusFilter,
     },
-    include: { items: true, table: true, restaurant: { select: { name: true } } },
+    include: {
+      items: { include: { modifiers: true } },
+      table: true,
+      restaurant: { select: { name: true } },
+    },
     orderBy: { createdAt: "desc" },
     take: searchParams.status === "late" ? 1000 : 200,
   });
@@ -117,6 +122,12 @@ export default async function PedidosPage({
                     <li key={item.id} className="flex items-center justify-between gap-2">
                       <span>
                         {item.quantity}x {item.nameSnapshot}
+                        {item.modifiers.length > 0 && (
+                          <span className="text-neutral-400">
+                            {" "}
+                            (+ {item.modifiers.map((m) => m.nameSnapshot).join(", ")})
+                          </span>
+                        )}
                       </span>
                       <span className="flex shrink-0 items-center gap-1.5 text-xs">
                         {late && order.status !== "CANCELLED" && (

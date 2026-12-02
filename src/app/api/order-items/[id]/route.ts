@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 const updateSchema = z.object({
-  status: z.enum(["PREPARING", "READY"]),
+  status: z.enum(["PREPARING", "READY", "DELIVERED"]),
 });
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
@@ -35,14 +35,20 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     },
   });
 
-  // recalcula o status (derivado) do pedido a partir dos pratos dele
+  // recalcula o status (derivado) do pedido a partir dos pratos dele — só
+  // fica "entregue" quando TODOS os pratos (de todos os ambientes) foram
+  // entregues individualmente
   const siblings = await prisma.orderItem.findMany({ where: { orderId: current.orderId } });
-  const allReady = siblings.every((i) => i.status === "READY");
-  const anyStarted = siblings.some((i) => i.status === "PREPARING" || i.status === "READY");
-  const orderStatus = allReady ? "READY" : anyStarted ? "PREPARING" : "RECEIVED";
-  const latestReadyAt = allReady
-    ? siblings.reduce<Date | null>((max, i) => (i.readyAt && (!max || i.readyAt > max) ? i.readyAt : max), null)
-    : null;
+  const allDelivered = siblings.every((i) => i.status === "DELIVERED");
+  const allReadyOrDelivered = siblings.every((i) => i.status === "READY" || i.status === "DELIVERED");
+  const anyStarted = siblings.some(
+    (i) => i.status === "PREPARING" || i.status === "READY" || i.status === "DELIVERED"
+  );
+  const orderStatus = allDelivered ? "DELIVERED" : allReadyOrDelivered ? "READY" : anyStarted ? "PREPARING" : "RECEIVED";
+  const latestReadyAt = siblings.reduce<Date | null>(
+    (max, i) => (i.readyAt && (!max || i.readyAt > max) ? i.readyAt : max),
+    null
+  );
 
   const order = await prisma.order.update({
     where: { id: current.orderId },

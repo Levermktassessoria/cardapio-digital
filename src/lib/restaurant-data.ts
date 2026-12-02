@@ -41,6 +41,18 @@ export async function getRestaurantMenuBySlug(slug: string) {
           items: {
             where: { isAvailable: true },
             orderBy: { order: "asc" },
+            include: {
+              modifierGroups: {
+                orderBy: { order: "asc" },
+                include: {
+                  group: {
+                    include: {
+                      options: { where: { isAvailable: true }, orderBy: { order: "asc" } },
+                    },
+                  },
+                },
+              },
+            },
           },
         },
       },
@@ -62,6 +74,20 @@ export function discountedPriceCents(
     return Math.round(priceCents * (1 - discount.discountValue / 100));
   }
   return Math.max(0, priceCents - discount.discountValue);
+}
+
+// Desconto do próprio produto (sempre ativo) tem prioridade sobre a
+// Promoção (programada); só olha pra Promoção se o produto não tiver
+// desconto próprio configurado.
+export function effectiveDiscount(
+  menuItem: { discountType: string | null; discountValue: number | null },
+  promotionDiscount?: DiscountInfo
+): { title: string | null; discountType: string; discountValue: number } | undefined {
+  if (menuItem.discountType && menuItem.discountValue !== null) {
+    return { title: null, discountType: menuItem.discountType, discountValue: menuItem.discountValue };
+  }
+  if (promotionDiscount) return promotionDiscount;
+  return undefined;
 }
 
 export async function getTableByCode(code: string) {

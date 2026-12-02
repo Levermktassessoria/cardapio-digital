@@ -27,7 +27,7 @@ export async function createMenuItem(data: {
   description: string;
   priceEuros: string;
   prepTimeMinutes: string;
-  destination: string;
+  environmentId: string;
 }) {
   const session = await requireRestaurantSession();
   const category = await prisma.menuCategory.findFirst({
@@ -35,18 +35,22 @@ export async function createMenuItem(data: {
   });
   if (!category) throw new Error("Categoria inválida");
 
+  const environment = await prisma.environment.findFirst({
+    where: { id: data.environmentId, restaurantId: session.user.restaurantId },
+  });
+  if (!environment) throw new Error("Ambiente inválido");
+
   const priceCents = Math.round(parseFloat(data.priceEuros.replace(",", ".")) * 100);
   const prepTimeMinutes = parsePrepTime(data.prepTimeMinutes);
-  const destination = data.destination === "COUNTER" ? "COUNTER" : "KITCHEN";
   const count = await prisma.menuItem.count({ where: { categoryId: data.categoryId } });
 
-  await prisma.menuItem.create({
+  const item = await prisma.menuItem.create({
     data: {
       name: data.name,
       description: data.description || null,
       priceCents,
       prepTimeMinutes,
-      destination,
+      environmentId: environment.id,
       categoryId: data.categoryId,
       restaurantId: session.user.restaurantId,
       order: count,
@@ -61,6 +65,7 @@ export async function createMenuItem(data: {
     details: `${data.name} (${(priceCents / 100).toFixed(2)}€)`,
   });
   revalidatePath("/admin/cardapio");
+  return item;
 }
 
 export async function toggleItemAvailability(itemId: string, isAvailable: boolean) {
@@ -135,11 +140,60 @@ export async function setItemPrepTime(itemId: string, minutes: string) {
   revalidatePath("/admin/cardapio");
 }
 
-export async function setItemDestination(itemId: string, destination: string) {
+export async function setItemEnvironment(itemId: string, environmentId: string) {
   const session = await requireRestaurantSession();
+  const environment = await prisma.environment.findFirst({
+    where: { id: environmentId, restaurantId: session.user.restaurantId },
+  });
+  if (!environment) throw new Error("Ambiente inválido");
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
-    data: { destination: destination === "COUNTER" ? "COUNTER" : "KITCHEN" },
+    data: { environmentId: environment.id },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
+export async function setItemBasics(
+  itemId: string,
+  data: { name: string; description: string; priceEuros: string }
+) {
+  const session = await requireRestaurantSession();
+  const priceCents = Math.round(parseFloat(data.priceEuros.replace(",", ".")) * 100);
+  await prisma.menuItem.updateMany({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+    data: {
+      name: data.name.trim(),
+      description: data.description.trim() || null,
+      priceCents: Number.isNaN(priceCents) ? undefined : priceCents,
+    },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
+export async function setItemDiscount(
+  itemId: string,
+  discount: { discountType: "PERCENT" | "FIXED"; discountValue: string } | null
+) {
+  const session = await requireRestaurantSession();
+  if (!discount) {
+    await prisma.menuItem.updateMany({
+      where: { id: itemId, restaurantId: session.user.restaurantId },
+      data: { discountType: null, discountValue: null },
+    });
+    revalidatePath("/admin/cardapio");
+    return;
+  }
+
+  const raw = parseFloat(discount.discountValue.replace(",", "."));
+  const value = Number.isNaN(raw)
+    ? 0
+    : discount.discountType === "PERCENT"
+      ? Math.max(0, Math.min(100, Math.round(raw)))
+      : Math.max(0, Math.round(raw * 100));
+
+  await prisma.menuItem.updateMany({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+    data: { discountType: discount.discountType, discountValue: value },
   });
   revalidatePath("/admin/cardapio");
 }

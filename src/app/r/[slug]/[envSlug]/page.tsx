@@ -3,12 +3,23 @@ import { prisma } from "@/lib/prisma";
 import { KdsBoard } from "@/components/KdsBoard";
 import { isRestaurantUsable } from "@/lib/restaurant-data";
 
-export default async function BalcaoPage({ params }: { params: { slug: string } }) {
+export default async function EnvironmentKdsPage({
+  params,
+}: {
+  params: { slug: string; envSlug: string };
+}) {
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug: params.slug },
-    include: { client: { select: { isActive: true } } },
+    include: {
+      client: { select: { isActive: true } },
+      environments: { orderBy: { order: "asc" }, select: { id: true, slug: true, name: true } },
+    },
   });
   if (!restaurant) notFound();
+
+  const environment = restaurant.environments.find((e) => e.slug === params.envSlug);
+  if (!environment) notFound();
+
   if (!isRestaurantUsable(restaurant)) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-2 p-8 text-center">
@@ -20,14 +31,17 @@ export default async function BalcaoPage({ params }: { params: { slug: string } 
     );
   }
 
+  const otherEnvironments = restaurant.environments
+    .filter((e) => e.id !== environment.id)
+    .map((e) => ({ href: `/r/${restaurant.slug}/${e.slug}`, label: e.name }));
+
   return (
     <KdsBoard
       restaurantId={restaurant.id}
-      destination="COUNTER"
+      environmentId={environment.id}
       brandColor={restaurant.brandColor}
-      title={`Balcão · ${restaurant.name}`}
-      otherScreenUrl={`/r/${restaurant.slug}/cozinha`}
-      otherScreenLabel="a cozinha"
+      title={`${environment.name} · ${restaurant.name}`}
+      otherEnvironments={otherEnvironments}
     />
   );
 }

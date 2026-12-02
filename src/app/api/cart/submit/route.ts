@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  discountedPriceCents,
+  effectiveDiscount,
+  getActivePromotionDiscountMap,
+  isRestaurantUsable,
+} from "@/lib/restaurant-data";
+import { computeUnitPriceCents } from "@/lib/modifier-pricing";
 import { prisma } from "@/lib/prisma";
-import { discountedPriceCents, getActivePromotionDiscountMap, isRestaurantUsable } from "@/lib/restaurant-data";
 
 const submitSchema = z.object({
   tableCode: z.string().min(1),
@@ -30,7 +36,9 @@ export async function POST(req: NextRequest) {
 
   const cart = await prisma.tableCart.findUnique({
     where: { tableId: table.id },
-    include: { items: { include: { menuItem: true } } },
+    include: {
+      items: { include: { menuItem: { include: { environment: true } }, modifiers: true } },
+    },
   });
 
   if (!cart || cart.items.length === 0) {
@@ -47,8 +55,11 @@ export async function POST(req: NextRequest) {
   }
 
   const discountMap = await getActivePromotionDiscountMap(table.restaurantId);
-  const unitPrice = (item: (typeof cart.items)[number]) =>
-    discountedPriceCents(item.menuItem.priceCents, discountMap.get(item.menuItemId));
+  const unitPrice = (item: (typeof cart.items)[number]) => {
+    const discount = effectiveDiscount(item.menuItem, discountMap.get(item.menuItemId));
+    const baseCents = discountedPriceCents(item.menuItem.priceCents, discount);
+    return computeUnitPriceCents(baseCents, item.modifiers);
+  };
 
   const totalCents = cart.items.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0);
 
@@ -67,11 +78,20 @@ export async function POST(req: NextRequest) {
           nameSnapshot: item.menuItem.name,
           priceCentsSnapshot: unitPrice(item),
           prepTimeMinutesSnapshot: item.menuItem.prepTimeMinutes,
-          destinationSnapshot: item.menuItem.destination,
+          environmentIdSnapshot: item.menuItem.environment.id,
+          environmentNameSnapshot: item.menuItem.environment.name,
+          modifiers: {
+            create: item.modifiers.map((m) => ({
+              optionId: m.optionId,
+              nameSnapshot: m.nameSnapshot,
+              priceCentsSnapshot: m.priceCentsSnapshot,
+              pricingModeSnapshot: m.pricingModeSnapshot,
+            })),
+          },
         })),
       },
     },
-    include: { items: true, table: true },
+    include: { items: { include: { modifiers: true } }, table: true },
   });
 
   await prisma.tableCart.delete({ where: { id: cart.id } });

@@ -56,13 +56,15 @@ model Restaurant {
   gaMeasurementId String?
   googleReviewUrl String?
 
-  users      User[]
-  tables     Table[]
-  categories MenuCategory[]
-  items      MenuItem[]
-  promotions Promotion[]
-  orders     Order[]
-  reviews    Review[]
+  users          User[]
+  tables         Table[]
+  categories     MenuCategory[]
+  items          MenuItem[]
+  environments   Environment[]
+  modifierGroups ModifierGroup[]
+  promotions     Promotion[]
+  orders         Order[]
+  reviews        Review[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -129,7 +131,51 @@ model TableCartItem {
   menuItemId String
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
 
+  modifiers TableCartItemModifier[]
+
   createdAt DateTime @default(now())
+}
+
+// Modificador escolhido pelo cliente num item do carrinho (ainda não virou
+// pedido) — snapshot de nome/preço já tirado aqui, igual o resto do app.
+model TableCartItemModifier {
+  id String @id @default(cuid())
+
+  cartItemId String
+  cartItem   TableCartItem @relation(fields: [cartItemId], references: [id], onDelete: Cascade)
+
+  optionId String
+  option   ModifierOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  nameSnapshot        String
+  priceCentsSnapshot  Int
+  // congela o modo de preço do grupo (soma ou substitui) no momento da
+  // escolha — se o dono mudar o grupo depois, não afeta quem já escolheu
+  pricingModeSnapshot ModifierPricingMode @default(ADDITIVE)
+}
+
+// ---------------------------------------------------------------------------
+// Ambiente de produção (Cozinha, Balcão, Bar, Balcão de Pizza...) — cada um
+// tem sua própria tela de KDS (gerada automaticamente em /r/[slug]/[envSlug])
+// e aparece no menu lateral do painel. Todo restaurante nasce com Cozinha e
+// Balcão; o dono pode criar quantos outros quiser.
+// ---------------------------------------------------------------------------
+
+model Environment {
+  id    String @id @default(cuid())
+  name  String
+  slug  String
+  order Int    @default(0)
+
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  items          MenuItem[]
+  orderItemSnaps OrderItem[]
+
+  createdAt DateTime @default(now())
+
+  @@unique([restaurantId, slug])
 }
 
 // ---------------------------------------------------------------------------
@@ -170,10 +216,13 @@ model MenuItem {
   // pontualidade por prato no dashboard. Zero = sem controle de tempo (uso
   // típico: bebidas) — não mostra botão de "iniciar preparo", só "pronto".
   prepTimeMinutes Int @default(15)
-  // "KITCHEN" | "COUNTER" — pra onde este prato vai quando pedido (bebidas
-  // tipicamente vão pro balcão, comida pra cozinha)
-  destination String @default("KITCHEN")
   order       Int     @default(0)
+
+  // desconto simples direto no produto (sempre ativo, sem horário/data) —
+  // independente das Promoções, que continuam servindo pra desconto
+  // programado em vários produtos de uma vez. "PERCENT" | "FIXED"
+  discountType  String?
+  discountValue Int?
 
   categoryId String
   category   MenuCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
@@ -181,6 +230,11 @@ model MenuItem {
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
+  // pra qual ambiente (cozinha, balcão, bar...) este prato vai quando pedido
+  environmentId String
+  environment   Environment @relation(fields: [environmentId], references: [id], onDelete: Restrict)
+
+  modifierGroups MenuItemModifierGroup[]
   orderItems     OrderItem[]
   promotions     PromotionItem[]
   tableCartItems TableCartItem[]
@@ -199,6 +253,73 @@ model MenuItemViewEvent {
   viewedAt   DateTime @default(now())
 
   @@index([menuItemId, viewedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Modificadores — grupos de opções reutilizáveis (ex.: "Tamanho", "Escolha
+// o acompanhamento") que o dono cria uma vez e liga a quantos pratos quiser.
+// Servem tanto pra variante (tamanho/sabor, com preço próprio) quanto pra
+// upsell/cross-sell (acompanhamento extra). Opção com preço 0 não soma nada
+// no pedido; preço > 0 soma no total quando o cliente escolhe.
+// ---------------------------------------------------------------------------
+
+enum ModifierPricingMode {
+  ADDITIVE
+  ABSOLUTE
+}
+
+model ModifierGroup {
+  id    String @id @default(cuid())
+  name  String
+  // true = cliente tem que escolher algo dessa categoria antes de adicionar
+  // o prato ao carrinho
+  isRequired Boolean @default(false)
+  // true = pode marcar várias opções (checkbox); false = só uma (radio)
+  allowMultiple Boolean @default(false)
+  order         Int     @default(0)
+  // ADDITIVE (padrão) = preço da opção soma ao preço do prato (ex.: extras,
+  // upsell). ABSOLUTE = preço da opção SUBSTITUI o preço do prato em vez de
+  // somar — usado pra tamanho/variante, onde cada opção já é o preço final
+  // (evita confusão tipo "tamanho pequeno a 0€" aparecer como "grátis").
+  pricingMode ModifierPricingMode @default(ADDITIVE)
+
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  options   ModifierOption[]
+  menuItems MenuItemModifierGroup[]
+
+  createdAt DateTime @default(now())
+}
+
+model ModifierOption {
+  id          String  @id @default(cuid())
+  name        String
+  priceCents  Int     @default(0)
+  isAvailable Boolean @default(true)
+  order       Int     @default(0)
+
+  groupId String
+  group   ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  cartSelections  TableCartItemModifier[]
+  orderSelections OrderItemModifier[]
+
+  createdAt DateTime @default(now())
+}
+
+// Liga um grupo de modificador a um prato — mesmo grupo pode ser reusado em
+// vários pratos (ex.: "Escolha a bebida" ligado em todos os combos).
+model MenuItemModifierGroup {
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  groupId String
+  group   ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  order Int @default(0)
+
+  @@id([menuItemId, groupId])
 }
 
 // ---------------------------------------------------------------------------
@@ -274,14 +395,18 @@ model OrderItem {
   nameSnapshot            String
   priceCentsSnapshot      Int
   prepTimeMinutesSnapshot Int    @default(15)
-  // "KITCHEN" | "COUNTER" — pra qual tela (cozinha ou balcão) este prato vai
-  destinationSnapshot     String @default("KITCHEN")
+  // ambiente pra onde este prato foi no momento do pedido — nome sempre
+  // preservado (histórico), id some se o ambiente for apagado depois
+  environmentIdSnapshot   String?
+  environmentSnapshot     Environment? @relation(fields: [environmentIdSnapshot], references: [id], onDelete: SetNull)
+  environmentNameSnapshot String       @default("Cozinha")
 
   // cada prato tem seu próprio relógio — entrada, prato principal e
   // sobremesa têm tempos de preparo diferentes, então o atraso é medido
   // por prato, não pelo pedido inteiro. O relógio só começa quando a
-  // cozinha/balcão clica em "iniciar preparo" NESTE prato.
-  // "RECEIVED" | "PREPARING" | "READY"
+  // cozinha/balcão/outro ambiente clica em "iniciar preparo" NESTE prato, e
+  // continua contando até o prato ser marcado pronto (não pausa).
+  // "RECEIVED" | "PREPARING" | "READY" | "DELIVERED"
   status    String    @default("RECEIVED")
   startedAt DateTime?
   readyAt   DateTime?
@@ -291,6 +416,26 @@ model OrderItem {
 
   menuItemId String
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+
+  modifiers OrderItemModifier[]
+}
+
+// Modificador escolhido pelo cliente, já no pedido de verdade — snapshot de
+// nome/preço (igual o resto do pedido), sobrevive mesmo se o modificador
+// for apagado/mudado depois no cardápio.
+model OrderItemModifier {
+  id          String @id @default(cuid())
+  orderItemId String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+
+  optionId String?
+  option   ModifierOption? @relation(fields: [optionId], references: [id], onDelete: SetNull)
+
+  nameSnapshot        String
+  priceCentsSnapshot  Int
+  // congela o modo de preço do grupo (soma ou substitui) no momento da
+  // escolha — se o dono mudar o grupo depois, não afeta pedidos já feitos
+  pricingModeSnapshot ModifierPricingMode @default(ADDITIVE)
 }
 
 // ---------------------------------------------------------------------------

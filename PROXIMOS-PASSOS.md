@@ -54,13 +54,29 @@ adivinhar só lendo o código.
   hora do dia), busca, filtros por tag dietética, "Sugestões da casa"
 - Preview do prato (foto grande, descrição, quantidade) antes de confirmar
 - Pedido por **prato**, não por pedido inteiro: cada prato tem seu próprio
-  tempo de preparo, seu próprio relógio de atraso (só começa a contar quando
-  a cozinha/balcão clica em "Iniciar preparo" naquele prato), e seu próprio
-  destino (Cozinha ou Balcão — bebidas podem ter 0 min de preparo e pular
-  direto pra "pronto")
-- Telas de Cozinha e Balcão em tempo real (sem cache, atualiza sozinho),
-  cards com cor automática (vermelho = atrasado, verde = pronto), pensadas
-  pra tablet/iPad (letras grandes)
+  tempo de preparo, seu próprio relógio de atraso, e vai pro **Ambiente**
+  (ver abaixo) configurado nele
+- **Ambientes** (model `Environment`) — cada restaurante cria quantas telas
+  de produção quiser (Cozinha e Balcão já vêm por padrão; dá pra criar Bar,
+  Balcão de pizza, etc. em `/admin/ambientes`). Cada ambiente gera sozinho
+  sua própria tela pública em `/r/[slug]/[slug-do-ambiente]` e aparece no
+  menu lateral ("Telas pra deixar abertas"). Ao criar/editar um prato no
+  cardápio, o dono escolhe pra qual ambiente ele vai — isso fica congelado
+  (snapshot) no pedido, igual nome/preço. Não dá pra apagar um ambiente que
+  ainda tem prato apontando pra ele (pede pra trocar os pratos primeiro)
+- **Tela de produção estilo KDS de verdade, sem botões**: toca no PRATO pra
+  passar pra próxima etapa sozinho (Recebido → Em preparação → Pronto). Em
+  "Prontos", tocar num prato específico entrega só ele; tocar no CARD da
+  mesa inteiro entrega todos os pratos daquele card de uma vez (prato
+  concluído some de "Prontos" assim que é entregue). Um pedido só fica
+  "Concluído" de verdade quando TODOS os pratos, de TODOS os ambientes
+  envolvidos, foram entregues individualmente — cada ambiente só entrega os
+  pratos dele, no tempo dele
+- **Cronômetro ao vivo por prato**: começa a contar assim que o ambiente
+  toca em "iniciar preparo", nunca pausa (continua contando mesmo atrasado),
+  e só congela quando o prato fica pronto. Fica vermelho piscando assim que
+  passa do tempo de preparo configurado. O horário do pedido (quando chegou)
+  continua mostrado, só que em local separado do cronômetro, pra não confundir
 - Painel admin: Dashboard (com período, taxa de atraso, taxa de cancelamento,
   tempo médio de preparo, gráfico de vendas por hora, pontualidade por
   prato), página de Pedidos com filtros e calendário, Cardápio, Promoções,
@@ -99,6 +115,23 @@ adivinhar só lendo o código.
 - `/onboarding`: só serve pra criar o **acesso de super admin** (bootstrap),
   ainda protegido pela senha de agência (`AGENCY_SECRET`) — é uma página de
   uso raro, só quando precisar criar mais um login de agência
+- **Editor de produto em painel grande** (`/admin/cardapio`, clicando num
+  prato) — nome, descrição, foto, preço, desconto próprio (% ou € fixo,
+  sempre ativo, independente das Promoções), ambiente, tempo de preparo,
+  tags, destacar/disponível, remover. Criar prato novo também abre esse
+  mesmo painel ("+ Novo prato" em cada categoria)
+- **Modificadores** (models `ModifierGroup`/`ModifierOption`) — grupos
+  reutilizáveis (ex.: "Tamanho", "Acompanhamento") criados em "Gerir
+  modificadores" (dentro de Cardápio) ou direto de um produto ("Adicionar
+  modificador"), e ligados a quantos pratos quiser. Cada grupo é Obrigatório
+  ou Opcional, e permite só 1 opção ou várias. Serve tanto pra variante
+  (tamanho/sabor com preço próprio) quanto pra upsell/cross-sell (extra com
+  preço). Opção com preço 0 não soma nada no pedido
+- **Cardápio do cliente**: observações por prato (texto livre) e seleção de
+  modificadores — obrigatório bloqueia o "Adicionar" até escolher; opcional
+  pode pular. Preço do modal atualiza ao vivo somando os extras escolhidos.
+  Tudo isso (observações + modificadores escolhidos) vai junto pro pedido e
+  aparece na tela de produção do ambiente certo e na página de Pedidos
 
 ## O que falta (combinado com o dono do projeto, ainda não começado)
 

@@ -3,6 +3,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatCents } from "@/lib/money";
 import { trackAddToCart, trackOrderPlaced, trackViewContent } from "@/lib/track";
+import { computeUnitPriceCents } from "@/lib/modifier-pricing";
+
+type ModifierOptionView = { id: string; name: string; priceCents: number };
+type ModifierGroupView = {
+  id: string;
+  name: string;
+  isRequired: boolean;
+  allowMultiple: boolean;
+  pricingMode: "ADDITIVE" | "ABSOLUTE";
+  options: ModifierOptionView[];
+};
 
 type MenuItemView = {
   id: string;
@@ -14,6 +25,7 @@ type MenuItemView = {
   promotionTitle: string | null;
   isFeatured: boolean;
   dietaryTags: string[];
+  modifierGroups: ModifierGroupView[];
 };
 
 type Category = { id: string; name: string; isActiveNow: boolean; items: MenuItemView[] };
@@ -23,6 +35,8 @@ type CartItemView = {
   menuItemId: string;
   quantity: number;
   unitPriceCents: number;
+  notes: string | null;
+  modifiers: { nameSnapshot: string; priceCentsSnapshot: number }[];
   menuItem: { name: string };
 };
 
@@ -69,6 +83,9 @@ export function MenuView({
   const [orders, setOrders] = useState<OrderStatusView[]>([]);
   const [selectedItem, setSelectedItem] = useState<MenuItemView | null>(null);
   const [modalQty, setModalQty] = useState(1);
+  const [modalNotes, setModalNotes] = useState("");
+  const [modalSelections, setModalSelections] = useState<Record<string, string[]>>({});
+  const [addError, setAddError] = useState<string | null>(null);
   const trackedView = useRef(false);
 
   useEffect(() => {
@@ -147,25 +164,85 @@ export function MenuView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function addToCart(item: MenuItemView, quantity: number = 1) {
-    await fetch("/api/cart/items", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tableCode, menuItemId: item.id, quantity }),
-    });
-    trackAddToCart({ item_id: item.id, item_name: item.name, value: item.finalPriceCents / 100 });
-    loadCart();
-  }
-
   function openItem(item: MenuItemView) {
     setSelectedItem(item);
     setModalQty(1);
+    setModalNotes("");
+    setModalSelections({});
+    setAddError(null);
   }
+
+  function toggleOption(group: ModifierGroupView, optionId: string) {
+    setModalSelections((prev) => {
+      const current = prev[group.id] ?? [];
+      if (group.allowMultiple) {
+        const next = current.includes(optionId)
+          ? current.filter((id) => id !== optionId)
+          : [...current, optionId];
+        return { ...prev, [group.id]: next };
+      }
+      return { ...prev, [group.id]: current.includes(optionId) ? [] : [optionId] };
+    });
+  }
+
+  const modalUnitPriceCents = useMemo(() => {
+    if (!selectedItem) return 0;
+    const selectedModifiers: { priceCentsSnapshot: number; pricingModeSnapshot: "ADDITIVE" | "ABSOLUTE" }[] = [];
+    for (const group of selectedItem.modifierGroups) {
+      const selected = modalSelections[group.id] ?? [];
+      for (const optionId of selected) {
+        const option = group.options.find((o) => o.id === optionId);
+        if (option) {
+          selectedModifiers.push({
+            priceCentsSnapshot: option.priceCents,
+            pricingModeSnapshot: group.pricingMode,
+          });
+        }
+      }
+    }
+    return computeUnitPriceCents(selectedItem.finalPriceCents, selectedModifiers);
+  }, [selectedItem, modalSelections]);
+
+  const missingRequiredGroup = useMemo(() => {
+    if (!selectedItem) return null;
+    return (
+      selectedItem.modifierGroups.find(
+        (g) => g.isRequired && (modalSelections[g.id] ?? []).length === 0
+      ) ?? null
+    );
+  }, [selectedItem, modalSelections]);
 
   async function confirmAddFromModal() {
     if (!selectedItem) return;
-    await addToCart(selectedItem, modalQty);
+    if (missingRequiredGroup) {
+      setAddError(`Escolha uma opção em "${missingRequiredGroup.name}"`);
+      return;
+    }
+    const modifierOptionIds = Object.values(modalSelections).flat();
+    setAddError(null);
+    const res = await fetch("/api/cart/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tableCode,
+        menuItemId: selectedItem.id,
+        quantity: modalQty,
+        notes: modalNotes.trim() || undefined,
+        modifierOptionIds,
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      setAddError(data?.error ?? "Não foi possível adicionar esse item.");
+      return;
+    }
+    trackAddToCart({
+      item_id: selectedItem.id,
+      item_name: selectedItem.name,
+      value: modalUnitPriceCents / 100,
+    });
     setSelectedItem(null);
+    loadCart();
   }
 
   async function changeQuantity(cartItemId: string, newQuantity: number) {
@@ -446,6 +523,11 @@ export function MenuView({
             {cartItems.map((line) => (
               <span key={line.id} className="flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-1 text-xs">
                 {line.quantity}x {line.menuItem.name}
+                {line.modifiers.length > 0 && (
+                  <span className="text-neutral-400">
+                    ({line.modifiers.map((m) => m.nameSnapshot).join(", ")})
+                  </span>
+                )}
                 <button onClick={() => changeQuantity(line.id, line.quantity - 1)} className="px-1 text-neutral-500">
                   −
                 </button>
@@ -514,6 +596,77 @@ export function MenuView({
                 )}
               </div>
 
+              {selectedItem.modifierGroups.length > 0 && (
+                <div className="mt-4 space-y-4 border-t pt-4">
+                  {selectedItem.modifierGroups.map((group) => (
+                    <div key={group.id}>
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <p className="text-sm font-semibold text-neutral-900">{group.name}</p>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                            group.isRequired ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-500"
+                          }`}
+                        >
+                          {group.isRequired ? "Obrigatório" : "Opcional"}
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {group.options.map((option) => {
+                          const checked = (modalSelections[group.id] ?? []).includes(option.id);
+                          return (
+                            <button
+                              key={option.id}
+                              type="button"
+                              onClick={() => toggleOption(group, option.id)}
+                              className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm ${
+                                checked ? "border-current bg-neutral-50" : "border-neutral-200"
+                              }`}
+                              style={checked ? { color: brandColor, borderColor: brandColor } : undefined}
+                            >
+                              <span className="flex items-center gap-2 text-neutral-900">
+                                <span
+                                  className={`flex h-4 w-4 shrink-0 items-center justify-center border text-[10px] text-white ${
+                                    group.allowMultiple ? "rounded" : "rounded-full"
+                                  }`}
+                                  style={{
+                                    backgroundColor: checked ? brandColor : "white",
+                                    borderColor: checked ? brandColor : "#d4d4d4",
+                                  }}
+                                >
+                                  {checked ? "✓" : ""}
+                                </span>
+                                {option.name}
+                              </span>
+                              <span className="shrink-0 text-xs text-neutral-500">
+                                {group.pricingMode === "ABSOLUTE"
+                                  ? formatCents(option.priceCents)
+                                  : option.priceCents > 0
+                                    ? `+ ${formatCents(option.priceCents)}`
+                                    : "grátis"}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="mt-4 border-t pt-4">
+                <label className="mb-1 block text-sm font-medium text-neutral-700">
+                  Observações (opcional)
+                </label>
+                <textarea
+                  value={modalNotes}
+                  onChange={(e) => setModalNotes(e.target.value)}
+                  placeholder="Ex.: sem cebola, ponto da carne bem passado..."
+                  rows={2}
+                  maxLength={300}
+                  className="w-full rounded-lg border px-3 py-2 text-sm"
+                />
+              </div>
+
               <div className="mt-4 flex items-center justify-center gap-4">
                 <button
                   onClick={() => setModalQty((q) => Math.max(1, q - 1))}
@@ -530,12 +683,14 @@ export function MenuView({
                 </button>
               </div>
 
+              {addError && <p className="mt-3 text-center text-sm text-red-600">{addError}</p>}
+
               <button
                 onClick={confirmAddFromModal}
                 className="mt-4 w-full rounded-xl py-3 font-semibold text-white"
                 style={{ backgroundColor: brandColor }}
               >
-                Adicionar · {formatCents(selectedItem.finalPriceCents * modalQty)}
+                Adicionar · {formatCents(modalUnitPriceCents * modalQty)}
               </button>
             </div>
           </div>

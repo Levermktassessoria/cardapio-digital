@@ -1,48 +1,51 @@
 import { prisma } from "@/lib/prisma";
 import { getRestaurantFilter } from "@/lib/session";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
-import { AddCategoryForm } from "./AddCategoryForm";
-import { AddItemForm } from "./AddItemForm";
-import { ItemRow } from "./ItemRow";
-import { CategoryScheduleForm } from "./CategoryScheduleForm";
+import { CardapioClient } from "./CardapioClient";
 
 export default async function CardapioPage() {
   const { restaurantId } = await getRestaurantFilter();
   if (!restaurantId) return <SearchClientPlaceholder what="o cardápio" />;
 
-  const categories = await prisma.menuCategory.findMany({
-    where: { restaurantId },
-    orderBy: { order: "asc" },
-    include: { items: { orderBy: { order: "asc" } } },
-  });
+  const [categories, environments] = await Promise.all([
+    prisma.menuCategory.findMany({
+      where: { restaurantId },
+      orderBy: { order: "asc" },
+      include: {
+        items: {
+          orderBy: { order: "asc" },
+          include: { _count: { select: { modifierGroups: true } } },
+        },
+      },
+    }),
+    prisma.environment.findMany({
+      where: { restaurantId },
+      orderBy: { order: "asc" },
+      select: { id: true, name: true },
+    }),
+  ]);
 
-  return (
-    <div className="space-y-6">
-      <AddCategoryForm />
+  const categoriesView = categories.map((category) => ({
+    id: category.id,
+    name: category.name,
+    startTime: category.startTime,
+    endTime: category.endTime,
+    items: category.items.map((item) => ({
+      id: item.id,
+      name: item.name,
+      description: item.description,
+      priceCents: item.priceCents,
+      imageUrl: item.imageUrl,
+      isAvailable: item.isAvailable,
+      isFeatured: item.isFeatured,
+      dietaryTags: item.dietaryTags,
+      prepTimeMinutes: item.prepTimeMinutes,
+      environmentId: item.environmentId,
+      discountType: item.discountType,
+      discountValue: item.discountValue,
+      modifierGroupCount: item._count.modifierGroups,
+    })),
+  }));
 
-      {categories.length === 0 && (
-        <p className="text-sm text-neutral-500">Crie uma categoria pra começar a adicionar pratos.</p>
-      )}
-
-      {categories.map((category) => (
-        <div key={category.id} className="rounded-xl border bg-white p-4">
-          <h2 className="mb-1 font-medium">{category.name}</h2>
-          <CategoryScheduleForm
-            categoryId={category.id}
-            startTime={category.startTime}
-            endTime={category.endTime}
-          />
-          <div className="space-y-2">
-            {category.items.map((item) => (
-              <ItemRow key={item.id} item={item} />
-            ))}
-            {category.items.length === 0 && (
-              <p className="text-sm text-neutral-400">Sem pratos nesta categoria ainda.</p>
-            )}
-          </div>
-          <AddItemForm categoryId={category.id} />
-        </div>
-      ))}
-    </div>
-  );
+  return <CardapioClient categories={categoriesView} environments={environments} />;
 }
