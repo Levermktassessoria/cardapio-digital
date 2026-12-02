@@ -4,6 +4,7 @@ function WelcomeButton({
   target,
   rel,
   className,
+  style,
   children,
 }: {
   href: string;
@@ -11,23 +12,30 @@ function WelcomeButton({
   target?: string;
   rel?: string;
   className: string;
+  style?: React.CSSProperties;
   children: React.ReactNode;
 }) {
   if (interactive) {
     return (
-      <a href={href} target={target} rel={rel} className={className}>
+      <a href={href} target={target} rel={rel} className={className} style={style}>
         {children}
       </a>
     );
   }
-  return <div className={className}>{children}</div>;
+  return (
+    <div className={className} style={style}>
+      {children}
+    </div>
+  );
 }
 
 export function WelcomeView({
   restaurantName,
   brandColor,
   logoUrl,
+  logoSize,
   title,
+  textColor,
   backgroundType,
   backgroundColor,
   backgroundImageUrl,
@@ -37,12 +45,16 @@ export function WelcomeView({
   instagramButtonText,
   menuHref = "#",
   reviewHref = "#",
+  reviewOpensNewTab = false,
   interactive = true,
+  showBranding = true,
 }: {
   restaurantName: string;
   brandColor: string;
   logoUrl: string | null;
+  logoSize: number;
   title: string | null;
+  textColor: string;
   backgroundType: "COLOR" | "IMAGE";
   backgroundColor: string | null;
   backgroundImageUrl: string | null;
@@ -52,7 +64,9 @@ export function WelcomeView({
   instagramButtonText: string;
   menuHref?: string;
   reviewHref?: string;
+  reviewOpensNewTab?: boolean;
   interactive?: boolean;
+  showBranding?: boolean;
 }) {
   const useImage = backgroundType === "IMAGE" && !!backgroundImageUrl;
   const style: React.CSSProperties = useImage
@@ -71,10 +85,13 @@ export function WelcomeView({
           <img
             src={logoUrl}
             alt={restaurantName}
-            className="h-20 w-20 rounded-full border-2 border-white/80 object-cover shadow-lg"
+            style={{ width: logoSize, height: logoSize }}
+            className="rounded-full object-cover shadow-lg"
           />
         )}
-        <h1 className="text-2xl font-bold text-white drop-shadow-md">{title || restaurantName}</h1>
+        <h1 className="text-2xl font-bold drop-shadow-md" style={{ color: textColor }}>
+          {title || restaurantName}
+        </h1>
         <div className="flex w-full max-w-xs flex-col gap-3">
           <WelcomeButton
             href={menuHref}
@@ -86,7 +103,10 @@ export function WelcomeView({
           <WelcomeButton
             href={reviewHref}
             interactive={interactive}
-            className="block w-full rounded-full border-2 border-white px-6 py-3 text-sm font-semibold text-white"
+            target={reviewOpensNewTab ? "_blank" : undefined}
+            rel={reviewOpensNewTab ? "noreferrer" : undefined}
+            className="block w-full rounded-full border-2 px-6 py-3 text-sm font-semibold"
+            style={{ borderColor: textColor, color: textColor }}
           >
             {reviewButtonText}
           </WelcomeButton>
@@ -96,13 +116,24 @@ export function WelcomeView({
               interactive={interactive}
               target="_blank"
               rel="noreferrer"
-              className="block w-full px-6 py-2 text-sm font-medium text-white underline underline-offset-4 opacity-90"
+              className="block w-full px-6 py-2 text-sm font-medium underline underline-offset-4 opacity-90"
+              style={{ color: textColor }}
             >
               {instagramButtonText}
             </WelcomeButton>
           )}
         </div>
       </div>
+      {showBranding && (
+        <a
+          href="https://levermarketing.pt"
+          target={interactive ? "_blank" : undefined}
+          rel={interactive ? "noreferrer" : undefined}
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/40 px-3 py-1 text-[10px] font-medium text-white"
+        >
+          Desenvolvido por Lever Marketing
+        </a>
+      )}
     </div>
   );
 }

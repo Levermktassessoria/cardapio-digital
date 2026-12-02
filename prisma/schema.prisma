@@ -61,6 +61,11 @@ model Restaurant {
   // escolhe entre ver o cardápio, avaliar ou seguir as redes sociais.
   welcomePageEnabled Boolean @default(false)
   welcomeTitle       String?
+  // cor do texto (título, botão de avaliar e Instagram) — precisa poder
+  // mudar pra não ficar texto branco em cima de fundo claro
+  welcomeTextColor String @default("#ffffff")
+  // diâmetro da logo em pixels na página de boas-vindas
+  welcomeLogoSize Int @default(96)
   // "COLOR" | "IMAGE" — validado na aplicação
   welcomeBackgroundType      String  @default("COLOR")
   welcomeBackgroundColor     String?

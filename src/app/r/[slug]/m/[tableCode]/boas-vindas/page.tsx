@@ -41,13 +41,19 @@ export default async function BoasVindasPage({
     redirect(menuHref);
   }
 
+  // Vai direto pra avaliação do Google quando configurado; só cai na página
+  // interna de avaliação como alternativa, se o dono ainda não colocou o link.
+  const reviewHref = restaurant.googleReviewUrl || `/r/${params.slug}/avaliar`;
+
   return (
     <div className="relative min-h-screen w-full">
       <WelcomeView
         restaurantName={restaurant.name}
         brandColor={restaurant.brandColor}
         logoUrl={restaurant.logoUrl}
+        logoSize={restaurant.welcomeLogoSize}
         title={restaurant.welcomeTitle}
+        textColor={restaurant.welcomeTextColor}
         backgroundType={restaurant.welcomeBackgroundType as "COLOR" | "IMAGE"}
         backgroundColor={restaurant.welcomeBackgroundColor}
         backgroundImageUrl={restaurant.welcomeBackgroundImageUrl}
@@ -56,7 +62,8 @@ export default async function BoasVindasPage({
         instagramUrl={restaurant.welcomeInstagramUrl}
         instagramButtonText={restaurant.welcomeInstagramButtonText}
         menuHref={menuHref}
-        reviewHref={`/r/${params.slug}/avaliar`}
+        reviewHref={reviewHref}
+        reviewOpensNewTab={!!restaurant.googleReviewUrl}
         interactive
       />
     </div>

@@ -6,10 +6,56 @@ import type { Restaurant } from "@prisma/client";
 import { updateWelcomePage, setWelcomeLogo, setWelcomeBackgroundImage } from "@/lib/actions/welcome-page";
 import { WelcomeView } from "@/components/WelcomeView";
 
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+
+function ColorField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (hex: string) => void;
+}) {
+  const [hexInput, setHexInput] = useState(value);
+
+  function commitHex(raw: string) {
+    setHexInput(raw);
+    const withHash = raw.startsWith("#") ? raw : `#${raw}`;
+    if (HEX_RE.test(withHash)) onChange(withHash);
+  }
+
+  return (
+    <div>
+      <label className="mb-1 block text-sm text-neutral-600">{label}</label>
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          value={HEX_RE.test(value) ? value : "#000000"}
+          onChange={(e) => {
+            onChange(e.target.value);
+            setHexInput(e.target.value);
+          }}
+          className="h-10 w-14 shrink-0 rounded-lg border"
+        />
+        <input
+          value={hexInput}
+          onChange={(e) => commitHex(e.target.value)}
+          placeholder="#RRGGBB"
+          maxLength={7}
+          className="w-28 rounded-lg border px-3 py-2 text-sm uppercase"
+        />
+      </div>
+    </div>
+  );
+}
+
 export function WelcomePageForm({ restaurant }: { restaurant: Restaurant }) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(restaurant.welcomePageEnabled);
   const [title, setTitle] = useState(restaurant.welcomeTitle ?? "");
+  const [textColor, setTextColor] = useState(restaurant.welcomeTextColor);
+  const [logoSize, setLogoSize] = useState(restaurant.welcomeLogoSize);
   const [backgroundType, setBackgroundType] = useState<"COLOR" | "IMAGE">(
     (restaurant.welcomeBackgroundType as "COLOR" | "IMAGE") ?? "COLOR"
   );
@@ -20,6 +66,7 @@ export function WelcomePageForm({ restaurant }: { restaurant: Restaurant }) {
   const [logoUrl, setLogoUrl] = useState(restaurant.logoUrl);
   const [menuButtonText, setMenuButtonText] = useState(restaurant.welcomeMenuButtonText);
   const [reviewButtonText, setReviewButtonText] = useState(restaurant.welcomeReviewButtonText);
+  const [googleReviewUrl, setGoogleReviewUrl] = useState(restaurant.googleReviewUrl ?? "");
   const [instagramUrl, setInstagramUrl] = useState(restaurant.welcomeInstagramUrl ?? "");
   const [instagramButtonText, setInstagramButtonText] = useState(restaurant.welcomeInstagramButtonText);
 
@@ -82,12 +129,15 @@ export function WelcomePageForm({ restaurant }: { restaurant: Restaurant }) {
     await updateWelcomePage({
       welcomePageEnabled: enabled,
       welcomeTitle: title,
+      welcomeTextColor: textColor,
+      welcomeLogoSize: logoSize,
       welcomeBackgroundType: backgroundType,
       welcomeBackgroundColor: backgroundColor,
       welcomeMenuButtonText: menuButtonText,
       welcomeReviewButtonText: reviewButtonText,
       welcomeInstagramUrl: instagramUrl,
       welcomeInstagramButtonText: instagramButtonText,
+      googleReviewUrl,
     });
     setPending(false);
     setSaved(true);
@@ -109,7 +159,7 @@ export function WelcomePageForm({ restaurant }: { restaurant: Restaurant }) {
           <div className="flex items-center gap-3">
             {logoUrl && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoUrl} alt="Logo" className="h-14 w-14 rounded-full border object-cover" />
+              <img src={logoUrl} alt="Logo" className="h-14 w-14 rounded-full object-cover" />
             )}
             <button
               type="button"
@@ -127,6 +177,21 @@ export function WelcomePageForm({ restaurant }: { restaurant: Restaurant }) {
               onChange={onLogoSelected}
             />
           </div>
+          {logoUrl && (
+            <div className="mt-2 flex items-center gap-3">
+              <label className="shrink-0 text-xs text-neutral-500">Tamanho</label>
+              <input
+                type="range"
+                min={40}
+                max={200}
+                step={8}
+                value={logoSize}
+                onChange={(e) => setLogoSize(Number(e.target.value))}
+                className="w-full"
+              />
+              <span className="w-12 shrink-0 text-right text-xs text-neutral-500">{logoSize}px</span>
+            </div>
+          )}
         </div>
 
         <div>
@@ -138,6 +203,8 @@ export function WelcomePageForm({ restaurant }: { restaurant: Restaurant }) {
             className="w-full rounded-lg border px-3 py-2 text-sm"
           />
         </div>
+
+        <ColorField label="Cor do texto (título, botão de avaliar, Instagram)" value={textColor} onChange={setTextColor} />
 
         <div>
           <p className="mb-1.5 text-sm text-neutral-600">Fundo da página</p>
@@ -160,12 +227,7 @@ export function WelcomePageForm({ restaurant }: { restaurant: Restaurant }) {
             </label>
           </div>
           {backgroundType === "COLOR" ? (
-            <input
-              type="color"
-              value={backgroundColor}
-              onChange={(e) => setBackgroundColor(e.target.value)}
-              className="h-10 w-20 rounded-lg border"
-            />
+            <ColorField label="Cor de fundo" value={backgroundColor} onChange={setBackgroundColor} />
           ) : (
             <div className="flex items-center gap-3">
               {backgroundImageUrl && (
@@ -201,13 +263,26 @@ export function WelcomePageForm({ restaurant }: { restaurant: Restaurant }) {
             className="w-full rounded-lg border px-3 py-2 text-sm"
           />
         </div>
-        <div>
-          <label className="mb-1 block text-sm text-neutral-600">Texto do botão de avaliação</label>
+
+        <div className="rounded-lg border p-3">
+          <p className="mb-2 text-sm font-medium text-neutral-700">Avaliação no Google</p>
+          <label className="mb-1 block text-sm text-neutral-600">Link de avaliação do Google</label>
+          <input
+            value={googleReviewUrl}
+            onChange={(e) => setGoogleReviewUrl(e.target.value)}
+            placeholder="https://g.page/r/.../review"
+            className="mb-2 w-full rounded-lg border px-3 py-2 text-sm"
+          />
+          <label className="mb-1 block text-sm text-neutral-600">Texto do botão</label>
           <input
             value={reviewButtonText}
             onChange={(e) => setReviewButtonText(e.target.value)}
             className="w-full rounded-lg border px-3 py-2 text-sm"
           />
+          <p className="mt-1 text-xs text-neutral-400">
+            Com o link preenchido, o botão leva direto pra avaliação no Google. Sem link, cai na página de
+            avaliação do próprio sistema.
+          </p>
         </div>
 
         <div className="rounded-lg border p-3">
@@ -259,7 +334,9 @@ export function WelcomePageForm({ restaurant }: { restaurant: Restaurant }) {
               restaurantName={restaurant.name}
               brandColor={restaurant.brandColor}
               logoUrl={logoUrl}
+              logoSize={logoSize}
               title={title}
+              textColor={textColor}
               backgroundType={backgroundType}
               backgroundColor={backgroundColor}
               backgroundImageUrl={backgroundImageUrl}
