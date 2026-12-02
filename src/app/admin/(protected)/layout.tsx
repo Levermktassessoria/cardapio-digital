@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { prisma } from "@/lib/prisma";
 import { requireSession, requireRestaurantSession } from "@/lib/session";
 import { listSwitchableRestaurants } from "@/lib/actions/account";
 import { SignOutButton } from "./SignOutButton";
@@ -9,12 +10,30 @@ const BASE_NAV = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/pedidos", label: "Pedidos" },
   { href: "/admin/cardapio", label: "Cardápio" },
+  { href: "/admin/ambientes", label: "Ambientes" },
   { href: "/admin/promocoes", label: "Promoções" },
   { href: "/admin/mesas", label: "Mesas / QR codes" },
   { href: "/admin/avaliacoes", label: "Avaliações" },
   { href: "/admin/configuracoes", label: "Configurações" },
   { href: "/admin/conta", label: "Minha conta" },
 ];
+
+const ENV_ICON: Record<string, string> = {
+  cozinha: "🍳",
+  balcao: "🛎️",
+};
+
+async function environmentScreens(restaurantSlug: string, restaurantId: string) {
+  const environments = await prisma.environment.findMany({
+    where: { restaurantId },
+    orderBy: { order: "asc" },
+    select: { slug: true, name: true },
+  });
+  return environments.map((env) => ({
+    href: `/r/${restaurantSlug}/${env.slug}`,
+    label: `${ENV_ICON[env.slug] ?? "📺"} Tela: ${env.name}`,
+  }));
+}
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const baseSession = await requireSession();
@@ -34,11 +53,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     restaurantSwitcherOrPicker = (
       <ClientRestaurantPicker currentRestaurantName={baseSession.user.restaurantName} />
     );
-    if (baseSession.user.restaurantSlug) {
-      kitchenScreens = [
-        { href: `/r/${baseSession.user.restaurantSlug}/cozinha`, label: "🍳 Tela da cozinha" },
-        { href: `/r/${baseSession.user.restaurantSlug}/balcao`, label: "🛎️ Tela do balcão" },
-      ];
+    if (baseSession.user.restaurantSlug && baseSession.user.restaurantId) {
+      kitchenScreens = await environmentScreens(baseSession.user.restaurantSlug, baseSession.user.restaurantId);
     }
   } else {
     const session = await requireRestaurantSession();
@@ -48,10 +64,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     restaurantSwitcherOrPicker = (
       <RestaurantSwitcher currentRestaurantId={session.user.restaurantId} restaurants={restaurants} />
     );
-    kitchenScreens = [
-      { href: `/r/${session.user.restaurantSlug}/cozinha`, label: "🍳 Tela da cozinha" },
-      { href: `/r/${session.user.restaurantSlug}/balcao`, label: "🛎️ Tela do balcão" },
-    ];
+    kitchenScreens = await environmentScreens(session.user.restaurantSlug, session.user.restaurantId);
   }
 
   return (

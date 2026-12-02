@@ -42,6 +42,13 @@ async function main() {
     )
   );
 
+  const cozinha = await prisma.environment.create({
+    data: { name: "Cozinha", slug: "cozinha", order: 0, restaurantId: restaurant.id },
+  });
+  const balcao = await prisma.environment.create({
+    data: { name: "Balcão", slug: "balcao", order: 1, restaurantId: restaurant.id },
+  });
+
   const petiscos = await prisma.menuCategory.create({
     data: { name: "Petiscos", order: 0, restaurantId: restaurant.id },
   });
@@ -60,6 +67,7 @@ async function main() {
         priceCents: 450,
         categoryId: petiscos.id,
         restaurantId: restaurant.id,
+        environmentId: cozinha.id,
         order: 0,
       },
     }),
@@ -69,6 +77,7 @@ async function main() {
         priceCents: 550,
         categoryId: petiscos.id,
         restaurantId: restaurant.id,
+        environmentId: cozinha.id,
         order: 1,
       },
     }),
@@ -79,6 +88,7 @@ async function main() {
         priceCents: 1250,
         categoryId: pratos.id,
         restaurantId: restaurant.id,
+        environmentId: cozinha.id,
         order: 0,
       },
     }),
@@ -88,6 +98,7 @@ async function main() {
         priceCents: 950,
         categoryId: pratos.id,
         restaurantId: restaurant.id,
+        environmentId: cozinha.id,
         order: 1,
       },
     }),
@@ -97,6 +108,8 @@ async function main() {
         priceCents: 180,
         categoryId: bebidas.id,
         restaurantId: restaurant.id,
+        environmentId: balcao.id,
+        prepTimeMinutes: 0,
         order: 0,
       },
     }),
@@ -106,6 +119,8 @@ async function main() {
         priceCents: 150,
         categoryId: bebidas.id,
         restaurantId: restaurant.id,
+        environmentId: balcao.id,
+        prepTimeMinutes: 0,
         order: 1,
       },
     }),

@@ -5,7 +5,7 @@ import type { MenuItem } from "@prisma/client";
 import { formatCents } from "@/lib/money";
 import {
   deleteMenuItem,
-  setItemDestination,
+  setItemEnvironment,
   setItemImage,
   setItemPrepTime,
   setItemTags,
@@ -13,12 +13,18 @@ import {
   toggleItemFeatured,
 } from "@/lib/actions/menu";
 
-export function ItemRow({ item }: { item: MenuItem }) {
+export function ItemRow({
+  item,
+  environments,
+}: {
+  item: MenuItem;
+  environments: { id: string; name: string }[];
+}) {
   const [pending, setPending] = useState(false);
   const [imageUrl, setImageUrl] = useState(item.imageUrl);
   const [tags, setTags] = useState(item.dietaryTags ?? "");
   const [prepTime, setPrepTime] = useState(String(item.prepTimeMinutes));
-  const [destination, setDestination] = useState(item.destination);
+  const [environmentId, setEnvironmentId] = useState(item.environmentId);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -30,9 +36,9 @@ export function ItemRow({ item }: { item: MenuItem }) {
     await setItemPrepTime(item.id, prepTime);
   }
 
-  async function changeDestination(value: string) {
-    setDestination(value);
-    await setItemDestination(item.id, value);
+  async function changeEnvironment(value: string) {
+    setEnvironmentId(value);
+    await setItemEnvironment(item.id, value);
   }
 
   async function toggle() {
@@ -110,12 +116,15 @@ export function ItemRow({ item }: { item: MenuItem }) {
             Salvar
           </button>
           <select
-            value={destination}
-            onChange={(e) => changeDestination(e.target.value)}
+            value={environmentId}
+            onChange={(e) => changeEnvironment(e.target.value)}
             className="rounded border px-1 py-0.5 text-xs text-neutral-500"
           >
-            <option value="KITCHEN">Cozinha</option>
-            <option value="COUNTER">Balcão</option>
+            {environments.map((env) => (
+              <option key={env.id} value={env.id}>
+                {env.name}
+              </option>
+            ))}
           </select>
         </div>
         <div className="mt-1 flex gap-1">

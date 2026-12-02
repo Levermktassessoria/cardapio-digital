@@ -25,6 +25,13 @@ async function uniqueSlug(base: string) {
   return slug;
 }
 
+// Todo restaurante novo já nasce com esses dois ambientes de produção —
+// o dono pode criar quantos outros quiser depois (Bar, Balcão de Pizza...).
+const DEFAULT_ENVIRONMENTS = [
+  { name: "Cozinha", slug: "cozinha", order: 0 },
+  { name: "Balcão", slug: "balcao", order: 1 },
+];
+
 export async function listClients() {
   await requireSuperAdmin();
   const clients = await prisma.client.findMany({
@@ -125,6 +132,7 @@ export async function createClient(data: {
               role: "OWNER",
             },
           },
+          environments: { create: DEFAULT_ENVIRONMENTS },
         },
       },
     },
@@ -169,7 +177,12 @@ export async function addRestaurantToClient(
 
   const slug = await uniqueSlug(restaurantName);
   const restaurant = await prisma.restaurant.create({
-    data: { slug, name: restaurantName.trim(), clientId },
+    data: {
+      slug,
+      name: restaurantName.trim(),
+      clientId,
+      environments: { create: DEFAULT_ENVIRONMENTS },
+    },
   });
 
   await logAudit({

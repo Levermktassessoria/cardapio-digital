@@ -16,7 +16,8 @@ const ORDER_STATUS_LABEL: Record<string, string> = {
 const ITEM_STATUS_LABEL: Record<string, string> = {
   RECEIVED: "Recebido",
   PREPARING: "Em preparação",
-  READY: "Concluído",
+  READY: "Pronto",
+  DELIVERED: "Entregue",
 };
 
 export default async function PedidosPage({

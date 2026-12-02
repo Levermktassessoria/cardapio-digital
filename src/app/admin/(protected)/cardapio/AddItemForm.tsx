@@ -3,24 +3,29 @@
 import { useState } from "react";
 import { createMenuItem } from "@/lib/actions/menu";
 
-export function AddItemForm({ categoryId }: { categoryId: string }) {
+export function AddItemForm({
+  categoryId,
+  environments,
+}: {
+  categoryId: string;
+  environments: { id: string; name: string }[];
+}) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [priceEuros, setPriceEuros] = useState("");
   const [prepTimeMinutes, setPrepTimeMinutes] = useState("15");
-  const [destination, setDestination] = useState("KITCHEN");
+  const [environmentId, setEnvironmentId] = useState(environments[0]?.id ?? "");
   const [pending, setPending] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !priceEuros.trim()) return;
+    if (!name.trim() || !priceEuros.trim() || !environmentId) return;
     setPending(true);
-    await createMenuItem({ categoryId, name: name.trim(), description, priceEuros, prepTimeMinutes, destination });
+    await createMenuItem({ categoryId, name: name.trim(), description, priceEuros, prepTimeMinutes, environmentId });
     setName("");
     setDescription("");
     setPriceEuros("");
     setPrepTimeMinutes("15");
-    setDestination("KITCHEN");
     setPending(false);
   }
 
@@ -57,12 +62,15 @@ export function AddItemForm({ categoryId }: { categoryId: string }) {
       </div>
       <div className="flex flex-col">
         <select
-          value={destination}
-          onChange={(e) => setDestination(e.target.value)}
+          value={environmentId}
+          onChange={(e) => setEnvironmentId(e.target.value)}
           className="rounded-lg border px-3 py-2 text-sm"
         >
-          <option value="KITCHEN">Cozinha</option>
-          <option value="COUNTER">Balcão</option>
+          {environments.map((env) => (
+            <option key={env.id} value={env.id}>
+              {env.name}
+            </option>
+          ))}
         </select>
         <span className="mt-0.5 text-[10px] text-neutral-400">vai pra</span>
       </div>

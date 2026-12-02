@@ -27,7 +27,7 @@ export async function createMenuItem(data: {
   description: string;
   priceEuros: string;
   prepTimeMinutes: string;
-  destination: string;
+  environmentId: string;
 }) {
   const session = await requireRestaurantSession();
   const category = await prisma.menuCategory.findFirst({
@@ -35,9 +35,13 @@ export async function createMenuItem(data: {
   });
   if (!category) throw new Error("Categoria inválida");
 
+  const environment = await prisma.environment.findFirst({
+    where: { id: data.environmentId, restaurantId: session.user.restaurantId },
+  });
+  if (!environment) throw new Error("Ambiente inválido");
+
   const priceCents = Math.round(parseFloat(data.priceEuros.replace(",", ".")) * 100);
   const prepTimeMinutes = parsePrepTime(data.prepTimeMinutes);
-  const destination = data.destination === "COUNTER" ? "COUNTER" : "KITCHEN";
   const count = await prisma.menuItem.count({ where: { categoryId: data.categoryId } });
 
   await prisma.menuItem.create({
@@ -46,7 +50,7 @@ export async function createMenuItem(data: {
       description: data.description || null,
       priceCents,
       prepTimeMinutes,
-      destination,
+      environmentId: environment.id,
       categoryId: data.categoryId,
       restaurantId: session.user.restaurantId,
       order: count,
@@ -135,11 +139,15 @@ export async function setItemPrepTime(itemId: string, minutes: string) {
   revalidatePath("/admin/cardapio");
 }
 
-export async function setItemDestination(itemId: string, destination: string) {
+export async function setItemEnvironment(itemId: string, environmentId: string) {
   const session = await requireRestaurantSession();
+  const environment = await prisma.environment.findFirst({
+    where: { id: environmentId, restaurantId: session.user.restaurantId },
+  });
+  if (!environment) throw new Error("Ambiente inválido");
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
-    data: { destination: destination === "COUNTER" ? "COUNTER" : "KITCHEN" },
+    data: { environmentId: environment.id },
   });
   revalidatePath("/admin/cardapio");
 }

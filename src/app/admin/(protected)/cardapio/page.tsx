@@ -10,11 +10,18 @@ export default async function CardapioPage() {
   const { restaurantId } = await getRestaurantFilter();
   if (!restaurantId) return <SearchClientPlaceholder what="o cardápio" />;
 
-  const categories = await prisma.menuCategory.findMany({
-    where: { restaurantId },
-    orderBy: { order: "asc" },
-    include: { items: { orderBy: { order: "asc" } } },
-  });
+  const [categories, environments] = await Promise.all([
+    prisma.menuCategory.findMany({
+      where: { restaurantId },
+      orderBy: { order: "asc" },
+      include: { items: { orderBy: { order: "asc" } } },
+    }),
+    prisma.environment.findMany({
+      where: { restaurantId },
+      orderBy: { order: "asc" },
+      select: { id: true, name: true },
+    }),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -34,13 +41,13 @@ export default async function CardapioPage() {
           />
           <div className="space-y-2">
             {category.items.map((item) => (
-              <ItemRow key={item.id} item={item} />
+              <ItemRow key={item.id} item={item} environments={environments} />
             ))}
             {category.items.length === 0 && (
               <p className="text-sm text-neutral-400">Sem pratos nesta categoria ainda.</p>
             )}
           </div>
-          <AddItemForm categoryId={category.id} />
+          <AddItemForm categoryId={category.id} environments={environments} />
         </div>
       ))}
     </div>

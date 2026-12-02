@@ -45,6 +45,7 @@ export async function POST(req: NextRequest) {
 
   const menuItems = await prisma.menuItem.findMany({
     where: { id: { in: items.map((i) => i.menuItemId) }, restaurantId: table.restaurantId },
+    include: { environment: true },
   });
   const menuItemById = new Map(menuItems.map((m) => [m.id, m]));
 
@@ -80,7 +81,8 @@ export async function POST(req: NextRequest) {
             nameSnapshot: menuItem.name,
             priceCentsSnapshot: menuItem.priceCents,
             prepTimeMinutesSnapshot: menuItem.prepTimeMinutes,
-            destinationSnapshot: menuItem.destination,
+            environmentIdSnapshot: menuItem.environment.id,
+            environmentNameSnapshot: menuItem.environment.name,
           };
         }),
       },

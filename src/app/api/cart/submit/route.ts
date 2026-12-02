@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
 
   const cart = await prisma.tableCart.findUnique({
     where: { tableId: table.id },
-    include: { items: { include: { menuItem: true } } },
+    include: { items: { include: { menuItem: { include: { environment: true } } } } },
   });
 
   if (!cart || cart.items.length === 0) {
@@ -67,7 +67,8 @@ export async function POST(req: NextRequest) {
           nameSnapshot: item.menuItem.name,
           priceCentsSnapshot: unitPrice(item),
           prepTimeMinutesSnapshot: item.menuItem.prepTimeMinutes,
-          destinationSnapshot: item.menuItem.destination,
+          environmentIdSnapshot: item.menuItem.environment.id,
+          environmentNameSnapshot: item.menuItem.environment.name,
         })),
       },
     },

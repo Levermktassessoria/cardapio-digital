@@ -54,13 +54,29 @@ adivinhar só lendo o código.
   hora do dia), busca, filtros por tag dietética, "Sugestões da casa"
 - Preview do prato (foto grande, descrição, quantidade) antes de confirmar
 - Pedido por **prato**, não por pedido inteiro: cada prato tem seu próprio
-  tempo de preparo, seu próprio relógio de atraso (só começa a contar quando
-  a cozinha/balcão clica em "Iniciar preparo" naquele prato), e seu próprio
-  destino (Cozinha ou Balcão — bebidas podem ter 0 min de preparo e pular
-  direto pra "pronto")
-- Telas de Cozinha e Balcão em tempo real (sem cache, atualiza sozinho),
-  cards com cor automática (vermelho = atrasado, verde = pronto), pensadas
-  pra tablet/iPad (letras grandes)
+  tempo de preparo, seu próprio relógio de atraso, e vai pro **Ambiente**
+  (ver abaixo) configurado nele
+- **Ambientes** (model `Environment`) — cada restaurante cria quantas telas
+  de produção quiser (Cozinha e Balcão já vêm por padrão; dá pra criar Bar,
+  Balcão de pizza, etc. em `/admin/ambientes`). Cada ambiente gera sozinho
+  sua própria tela pública em `/r/[slug]/[slug-do-ambiente]` e aparece no
+  menu lateral ("Telas pra deixar abertas"). Ao criar/editar um prato no
+  cardápio, o dono escolhe pra qual ambiente ele vai — isso fica congelado
+  (snapshot) no pedido, igual nome/preço. Não dá pra apagar um ambiente que
+  ainda tem prato apontando pra ele (pede pra trocar os pratos primeiro)
+- **Tela de produção estilo KDS de verdade, sem botões**: toca no PRATO pra
+  passar pra próxima etapa sozinho (Recebido → Em preparação → Pronto). Em
+  "Prontos", tocar num prato específico entrega só ele; tocar no CARD da
+  mesa inteiro entrega todos os pratos daquele card de uma vez (prato
+  concluído some de "Prontos" assim que é entregue). Um pedido só fica
+  "Concluído" de verdade quando TODOS os pratos, de TODOS os ambientes
+  envolvidos, foram entregues individualmente — cada ambiente só entrega os
+  pratos dele, no tempo dele
+- **Cronômetro ao vivo por prato**: começa a contar assim que o ambiente
+  toca em "iniciar preparo", nunca pausa (continua contando mesmo atrasado),
+  e só congela quando o prato fica pronto. Fica vermelho piscando assim que
+  passa do tempo de preparo configurado. O horário do pedido (quando chegou)
+  continua mostrado, só que em local separado do cronômetro, pra não confundir
 - Painel admin: Dashboard (com período, taxa de atraso, taxa de cancelamento,
   tempo médio de preparo, gráfico de vendas por hora, pontualidade por
   prato), página de Pedidos com filtros e calendário, Cardápio, Promoções,
@@ -112,6 +128,12 @@ Délio (cardapio.banoffi.com.br) — ver `replica/recon.md` e
 2. **Temas sazonais prontos** (Natal, Ano Novo, Páscoa) + liberdade pra criar
    outros modelos visuais (com ou sem animação) pro cardápio público.
 3. **Vídeo no cardápio** (estilo SipFlow) — hoje só tem foto por prato.
+4. **Observações do cliente + upsell/cross-sell no cardápio público**
+   (ex.: "quer batata frita com isso?") — o dono precisa poder configurar
+   isso editando o cardápio dele, e a escolha do cliente tem que ir junto
+   pro prato na tela de produção do ambiente certo. Combinado explicitamente
+   com o dono do projeto pra deixar pra depois (02/12/2026) — focamos
+   primeiro em Ambientes + tela de produção estilo KDS.
 
 ## Ideia pra mais à frente (ainda não discutida em detalhe)
 
