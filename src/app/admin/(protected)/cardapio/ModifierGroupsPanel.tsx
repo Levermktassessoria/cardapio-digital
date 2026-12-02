@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   listModifierGroups,
   listModifierGroupsForItem,
+  listCategoriesWithItems,
   createModifierGroup,
   updateModifierGroup,
   deleteModifierGroup,
@@ -11,6 +12,7 @@ import {
   updateModifierOption,
   deleteModifierOption,
   setItemModifierGroup,
+  setCategoryModifierGroup,
 } from "@/lib/actions/modifiers";
 
 type OptionRow = { id: string; name: string; priceCents: number; isAvailable: boolean };
@@ -21,8 +23,10 @@ type GroupRow = {
   allowMultiple: boolean;
   options: OptionRow[];
   attached?: boolean;
+  attachedItemIds?: string[];
   _count?: { menuItems: number };
 };
+type CategoryRow = { id: string; name: string; items: { id: string; name: string }[] };
 
 function OptionEditor({ option, onChanged }: { option: OptionRow; onChanged: () => void }) {
   const [name, setName] = useState(option.name);
@@ -77,13 +81,86 @@ function OptionEditor({ option, onChanged }: { option: OptionRow; onChanged: () 
   );
 }
 
+function CategoryLinkRow({
+  category,
+  groupId,
+  attachedItemIds,
+  onChanged,
+}: {
+  category: CategoryRow;
+  groupId: string;
+  attachedItemIds: string[];
+  onChanged: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const attachedSet = new Set(attachedItemIds);
+  const attachedCount = category.items.filter((i) => attachedSet.has(i.id)).length;
+  const allAttached = category.items.length > 0 && attachedCount === category.items.length;
+
+  async function toggleCategory() {
+    await setCategoryModifierGroup(category.id, groupId, !allAttached);
+    onChanged();
+  }
+
+  async function toggleItem(itemId: string) {
+    await setItemModifierGroup(itemId, groupId, !attachedSet.has(itemId));
+    onChanged();
+  }
+
+  return (
+    <div className="rounded-lg border">
+      <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+        <button
+          onClick={() => setExpanded((v) => !v)}
+          className="flex flex-1 items-center gap-2 text-left text-sm text-neutral-900"
+        >
+          <span className="text-neutral-400">{expanded ? "▾" : "▸"}</span>
+          {category.name}
+          <span className="text-xs text-neutral-400">
+            ({attachedCount}/{category.items.length})
+          </span>
+        </button>
+        {category.items.length > 0 && (
+          <button
+            onClick={toggleCategory}
+            className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${
+              allAttached ? "border-red-200 text-red-700" : "border-neutral-300 text-neutral-700"
+            }`}
+          >
+            {allAttached ? "Desvincular todos" : "Vincular categoria inteira"}
+          </button>
+        )}
+      </div>
+      {expanded && (
+        <div className="space-y-1 border-t p-2">
+          {category.items.map((item) => (
+            <label key={item.id} className="flex items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-neutral-50">
+              <input
+                type="checkbox"
+                checked={attachedSet.has(item.id)}
+                onChange={() => toggleItem(item.id)}
+              />
+              {item.name}
+            </label>
+          ))}
+          {category.items.length === 0 && (
+            <p className="px-1.5 py-1 text-xs text-neutral-400">Sem pratos nesta categoria.</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function GroupEditor({
   group,
   menuItemId,
+  categories,
   onChanged,
 }: {
   group: GroupRow;
   menuItemId: string | null;
+  categories: CategoryRow[] | null;
   onChanged: () => void;
 }) {
   const [name, setName] = useState(group.name);
@@ -135,6 +212,28 @@ function GroupEditor({
         >
           {group.attached ? "Desassociar deste prato" : "Associar a este prato"}
         </button>
+      )}
+
+      {!menuItemId && categories && (
+        <div>
+          <p className="mb-1.5 text-xs font-medium text-neutral-500">
+            Vincular a (categoria inteira ou prato por prato)
+          </p>
+          <div className="space-y-1.5">
+            {categories.map((category) => (
+              <CategoryLinkRow
+                key={category.id}
+                category={category}
+                groupId={group.id}
+                attachedItemIds={group.attachedItemIds ?? []}
+                onChanged={onChanged}
+              />
+            ))}
+            {categories.length === 0 && (
+              <p className="text-xs text-neutral-400">Crie uma categoria no Cardápio primeiro.</p>
+            )}
+          </div>
+        </div>
       )}
 
       <div>
@@ -233,6 +332,7 @@ export function ModifierGroupsPanel({
   onClose: () => void;
 }) {
   const [groups, setGroups] = useState<GroupRow[] | null>(null);
+  const [categories, setCategories] = useState<CategoryRow[] | null>(null);
   const [query, setQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [newGroupName, setNewGroupName] = useState("");
@@ -244,6 +344,7 @@ export function ModifierGroupsPanel({
 
   useEffect(() => {
     load();
+    if (!menuItemId) listCategoriesWithItems().then(setCategories);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [menuItemId]);
 
@@ -314,6 +415,11 @@ export function ModifierGroupsPanel({
                         Associado
                       </span>
                     )}
+                    {!menuItemId && group._count && (
+                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-500">
+                        {group._count.menuItems} prato(s)
+                      </span>
+                    )}
                   </span>
                   <span className="flex items-center gap-2">
                     <button
@@ -329,7 +435,12 @@ export function ModifierGroupsPanel({
                   </span>
                 </button>
                 {expandedId === group.id && (
-                  <GroupEditor group={group} menuItemId={menuItemId} onChanged={load} />
+                  <GroupEditor
+                    group={group}
+                    menuItemId={menuItemId}
+                    categories={categories}
+                    onChanged={load}
+                  />
                 )}
               </div>
             ))}

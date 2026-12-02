@@ -10,18 +10,60 @@ function parsePriceEuros(value: string): number {
 }
 
 // Lista todos os grupos de modificador do restaurante, com as opções e
-// quantos pratos cada grupo já está ligado — usada tanto na página de
-// Cardápio (gestão geral) quanto dentro do editor de um produto.
+// quais pratos cada grupo já está ligado — usada na página de Cardápio
+// (gestão geral, pra poder vincular por categoria inteira ou por prato).
 export async function listModifierGroups() {
   const session = await requireRestaurantSession();
-  return prisma.modifierGroup.findMany({
+  const groups = await prisma.modifierGroup.findMany({
     where: { restaurantId: session.user.restaurantId },
     orderBy: { order: "asc" },
     include: {
       options: { orderBy: { order: "asc" } },
+      menuItems: { select: { menuItemId: true } },
       _count: { select: { menuItems: true } },
     },
   });
+  return groups.map((g) => ({ ...g, attachedItemIds: g.menuItems.map((l) => l.menuItemId) }));
+}
+
+// Categorias + pratos do restaurante — usada no painel central de
+// modificadores pra vincular um grupo numa categoria inteira ou num prato
+// específico, sem precisar abrir cada produto um por um.
+export async function listCategoriesWithItems() {
+  const session = await requireRestaurantSession();
+  return prisma.menuCategory.findMany({
+    where: { restaurantId: session.user.restaurantId },
+    orderBy: { order: "asc" },
+    include: {
+      items: { orderBy: { order: "asc" }, select: { id: true, name: true } },
+    },
+  });
+}
+
+// Vincula/desvincula um grupo a TODOS os pratos que estão hoje numa
+// categoria — atalho pra não precisar entrar prato por prato.
+export async function setCategoryModifierGroup(categoryId: string, groupId: string, attach: boolean) {
+  const session = await requireRestaurantSession();
+  const [category, group] = await Promise.all([
+    prisma.menuCategory.findFirst({
+      where: { id: categoryId, restaurantId: session.user.restaurantId },
+      include: { items: { select: { id: true } } },
+    }),
+    prisma.modifierGroup.findFirst({ where: { id: groupId, restaurantId: session.user.restaurantId } }),
+  ]);
+  if (!category || !group) throw new Error("Inválido");
+
+  if (attach) {
+    await prisma.menuItemModifierGroup.createMany({
+      data: category.items.map((item) => ({ menuItemId: item.id, groupId })),
+      skipDuplicates: true,
+    });
+  } else {
+    await prisma.menuItemModifierGroup.deleteMany({
+      where: { groupId, menuItemId: { in: category.items.map((i) => i.id) } },
+    });
+  }
+  revalidatePath("/admin/cardapio");
 }
 
 // Mesma lista, mas já marcando quais grupos estão ligados a UM produto
