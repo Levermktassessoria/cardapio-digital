@@ -115,6 +115,23 @@ adivinhar só lendo o código.
 - `/onboarding`: só serve pra criar o **acesso de super admin** (bootstrap),
   ainda protegido pela senha de agência (`AGENCY_SECRET`) — é uma página de
   uso raro, só quando precisar criar mais um login de agência
+- **Editor de produto em painel grande** (`/admin/cardapio`, clicando num
+  prato) — nome, descrição, foto, preço, desconto próprio (% ou € fixo,
+  sempre ativo, independente das Promoções), ambiente, tempo de preparo,
+  tags, destacar/disponível, remover. Criar prato novo também abre esse
+  mesmo painel ("+ Novo prato" em cada categoria)
+- **Modificadores** (models `ModifierGroup`/`ModifierOption`) — grupos
+  reutilizáveis (ex.: "Tamanho", "Acompanhamento") criados em "Gerir
+  modificadores" (dentro de Cardápio) ou direto de um produto ("Adicionar
+  modificador"), e ligados a quantos pratos quiser. Cada grupo é Obrigatório
+  ou Opcional, e permite só 1 opção ou várias. Serve tanto pra variante
+  (tamanho/sabor com preço próprio) quanto pra upsell/cross-sell (extra com
+  preço). Opção com preço 0 não soma nada no pedido
+- **Cardápio do cliente**: observações por prato (texto livre) e seleção de
+  modificadores — obrigatório bloqueia o "Adicionar" até escolher; opcional
+  pode pular. Preço do modal atualiza ao vivo somando os extras escolhidos.
+  Tudo isso (observações + modificadores escolhidos) vai junto pro pedido e
+  aparece na tela de produção do ambiente certo e na página de Pedidos
 
 ## O que falta (combinado com o dono do projeto, ainda não começado)
 
@@ -128,12 +145,6 @@ Délio (cardapio.banoffi.com.br) — ver `replica/recon.md` e
 2. **Temas sazonais prontos** (Natal, Ano Novo, Páscoa) + liberdade pra criar
    outros modelos visuais (com ou sem animação) pro cardápio público.
 3. **Vídeo no cardápio** (estilo SipFlow) — hoje só tem foto por prato.
-4. **Observações do cliente + upsell/cross-sell no cardápio público**
-   (ex.: "quer batata frita com isso?") — o dono precisa poder configurar
-   isso editando o cardápio dele, e a escolha do cliente tem que ir junto
-   pro prato na tela de produção do ambiente certo. Combinado explicitamente
-   com o dono do projeto pra deixar pra depois (02/12/2026) — focamos
-   primeiro em Ambientes + tela de produção estilo KDS.
 
 ## Ideia pra mais à frente (ainda não discutida em detalhe)
 

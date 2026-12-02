@@ -7,6 +7,8 @@ const addItemSchema = z.object({
   menuItemId: z.string().min(1),
   quantity: z.number().int().min(1).max(50).default(1),
   addedBy: z.string().optional(),
+  notes: z.string().max(300).optional(),
+  modifierOptionIds: z.array(z.string()).max(30).optional().default([]),
 });
 
 export async function POST(req: NextRequest) {
@@ -15,7 +17,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
-  const { tableCode, menuItemId, quantity, addedBy } = parsed.data;
+  const { tableCode, menuItemId, quantity, addedBy, notes, modifierOptionIds } = parsed.data;
 
   const table = await prisma.table.findUnique({ where: { code: tableCode } });
   if (!table) {
@@ -24,9 +26,44 @@ export async function POST(req: NextRequest) {
 
   const menuItem = await prisma.menuItem.findFirst({
     where: { id: menuItemId, restaurantId: table.restaurantId, isAvailable: true },
+    include: {
+      modifierGroups: {
+        include: { group: { include: { options: { where: { isAvailable: true } } } } },
+      },
+    },
   });
   if (!menuItem) {
     return NextResponse.json({ error: "Item indisponível" }, { status: 400 });
+  }
+
+  // confere cada grupo ligado a este prato: obrigatório precisa ter escolha,
+  // "só uma opção" não pode vir com mais de uma marcada — nunca confia só no
+  // que o cliente mandou
+  const selectedIds = new Set(modifierOptionIds);
+  const selectedOptions: { id: string; name: string; priceCents: number }[] = [];
+  const validOptionIds = new Set(
+    menuItem.modifierGroups.flatMap((link) => link.group.options.map((o) => o.id))
+  );
+  for (const id of Array.from(selectedIds)) {
+    if (!validOptionIds.has(id)) {
+      return NextResponse.json({ error: "Opção de modificador inválida" }, { status: 400 });
+    }
+  }
+  for (const link of menuItem.modifierGroups) {
+    const chosen = link.group.options.filter((o) => selectedIds.has(o.id));
+    if (link.group.isRequired && chosen.length === 0) {
+      return NextResponse.json(
+        { error: `Escolha uma opção em "${link.group.name}"` },
+        { status: 400 }
+      );
+    }
+    if (!link.group.allowMultiple && chosen.length > 1) {
+      return NextResponse.json(
+        { error: `Só pode escolher 1 opção em "${link.group.name}"` },
+        { status: 400 }
+      );
+    }
+    selectedOptions.push(...chosen);
   }
 
   const cart = await prisma.tableCart.upsert({
@@ -35,9 +72,14 @@ export async function POST(req: NextRequest) {
     update: {},
   });
 
-  const existing = await prisma.tableCartItem.findFirst({
-    where: { cartId: cart.id, menuItemId },
-  });
+  const trimmedNotes = notes?.trim() || null;
+  const hasCustomization = !!trimmedNotes || selectedOptions.length > 0;
+
+  const existing = hasCustomization
+    ? null
+    : await prisma.tableCartItem.findFirst({
+        where: { cartId: cart.id, menuItemId, notes: null, modifiers: { none: {} } },
+      });
 
   if (existing) {
     await prisma.tableCartItem.update({
@@ -46,13 +88,31 @@ export async function POST(req: NextRequest) {
     });
   } else {
     await prisma.tableCartItem.create({
-      data: { cartId: cart.id, menuItemId, quantity, addedBy },
+      data: {
+        cartId: cart.id,
+        menuItemId,
+        quantity,
+        addedBy,
+        notes: trimmedNotes,
+        modifiers: {
+          create: selectedOptions.map((o) => ({
+            optionId: o.id,
+            nameSnapshot: o.name,
+            priceCentsSnapshot: o.priceCents,
+          })),
+        },
+      },
     });
   }
 
   const updatedCart = await prisma.tableCart.findUnique({
     where: { id: cart.id },
-    include: { items: { include: { menuItem: true }, orderBy: { createdAt: "asc" } } },
+    include: {
+      items: {
+        include: { menuItem: true, modifiers: true },
+        orderBy: { createdAt: "asc" },
+      },
+    },
   });
 
   return NextResponse.json({ cart: updatedCart });

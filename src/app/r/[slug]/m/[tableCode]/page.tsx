@@ -3,6 +3,7 @@ import {
   getRestaurantMenuBySlug,
   getTableByCode,
   discountedPriceCents,
+  effectiveDiscount,
   isRestaurantUsable,
 } from "@/lib/restaurant-data";
 import { sortCategoriesBySchedule } from "@/lib/menu-schedule";
@@ -39,7 +40,7 @@ export default async function MenuPage({
     name: category.name,
     isActiveNow: category.isActiveNow,
     items: category.items.map((item) => {
-      const discount = discountByMenuItemId.get(item.id);
+      const discount = effectiveDiscount(item, discountByMenuItemId.get(item.id));
       return {
         id: item.id,
         name: item.name,
@@ -52,6 +53,17 @@ export default async function MenuPage({
         dietaryTags: item.dietaryTags
           ? item.dietaryTags.split(",").map((t) => t.trim()).filter(Boolean)
           : [],
+        modifierGroups: item.modifierGroups.map((link) => ({
+          id: link.group.id,
+          name: link.group.name,
+          isRequired: link.group.isRequired,
+          allowMultiple: link.group.allowMultiple,
+          options: link.group.options.map((o) => ({
+            id: o.id,
+            name: o.name,
+            priceCents: o.priceCents,
+          })),
+        })),
       };
     }),
   }));

@@ -1,0 +1,341 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  listModifierGroups,
+  listModifierGroupsForItem,
+  createModifierGroup,
+  updateModifierGroup,
+  deleteModifierGroup,
+  createModifierOption,
+  updateModifierOption,
+  deleteModifierOption,
+  setItemModifierGroup,
+} from "@/lib/actions/modifiers";
+
+type OptionRow = { id: string; name: string; priceCents: number; isAvailable: boolean };
+type GroupRow = {
+  id: string;
+  name: string;
+  isRequired: boolean;
+  allowMultiple: boolean;
+  options: OptionRow[];
+  attached?: boolean;
+  _count?: { menuItems: number };
+};
+
+function OptionEditor({ option, onChanged }: { option: OptionRow; onChanged: () => void }) {
+  const [name, setName] = useState(option.name);
+  const [priceEuros, setPriceEuros] = useState((option.priceCents / 100).toFixed(2));
+  const [available, setAvailable] = useState(option.isAvailable);
+
+  async function save() {
+    await updateModifierOption(option.id, { name, priceEuros, isAvailable: available });
+    onChanged();
+  }
+
+  async function toggleAvailable() {
+    const next = !available;
+    setAvailable(next);
+    await updateModifierOption(option.id, { name, priceEuros, isAvailable: next });
+    onChanged();
+  }
+
+  async function remove() {
+    await deleteModifierOption(option.id);
+    onChanged();
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1.5">
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={save}
+        placeholder="Nome do modificador"
+        className="min-w-[120px] flex-1 rounded border px-2 py-1 text-sm"
+      />
+      <input
+        value={priceEuros}
+        onChange={(e) => setPriceEuros(e.target.value)}
+        onBlur={save}
+        placeholder="0.00"
+        className="w-20 rounded border px-2 py-1 text-sm"
+      />
+      <button
+        onClick={toggleAvailable}
+        className={`rounded-full border px-2 py-0.5 text-xs font-medium ${
+          available ? "border-green-300 text-green-700" : "border-neutral-300 text-neutral-500"
+        }`}
+      >
+        {available ? "Disponível" : "Indisponível"}
+      </button>
+      <button onClick={remove} className="text-xs text-red-600">
+        Remover
+      </button>
+    </div>
+  );
+}
+
+function GroupEditor({
+  group,
+  menuItemId,
+  onChanged,
+}: {
+  group: GroupRow;
+  menuItemId: string | null;
+  onChanged: () => void;
+}) {
+  const [name, setName] = useState(group.name);
+  const [isRequired, setIsRequired] = useState(group.isRequired);
+  const [allowMultiple, setAllowMultiple] = useState(group.allowMultiple);
+  const [newOptionName, setNewOptionName] = useState("");
+  const [newOptionPrice, setNewOptionPrice] = useState("0.00");
+
+  async function save(next: { name?: string; isRequired?: boolean; allowMultiple?: boolean }) {
+    const merged = {
+      name: next.name ?? name,
+      isRequired: next.isRequired ?? isRequired,
+      allowMultiple: next.allowMultiple ?? allowMultiple,
+    };
+    await updateModifierGroup(group.id, merged);
+    onChanged();
+  }
+
+  async function addOption(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newOptionName.trim()) return;
+    await createModifierOption(group.id, newOptionName, newOptionPrice);
+    setNewOptionName("");
+    setNewOptionPrice("0.00");
+    onChanged();
+  }
+
+  async function toggleAttach() {
+    if (!menuItemId) return;
+    await setItemModifierGroup(menuItemId, group.id, !group.attached);
+    onChanged();
+  }
+
+  return (
+    <div className="space-y-3 border-t bg-neutral-50 p-3">
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={() => save({ name })}
+        className="w-full rounded-lg border px-3 py-2 text-sm font-medium"
+      />
+
+      {menuItemId && (
+        <button
+          onClick={toggleAttach}
+          className={`w-full rounded-lg py-2 text-sm font-medium text-white ${
+            group.attached ? "bg-red-600" : "bg-neutral-900"
+          }`}
+        >
+          {group.attached ? "Desassociar deste prato" : "Associar a este prato"}
+        </button>
+      )}
+
+      <div>
+        <p className="mb-1 text-xs font-medium text-neutral-500">Selecionar condição</p>
+        <div className="flex gap-4 text-sm">
+          <label className="flex items-center gap-1.5">
+            <input
+              type="radio"
+              checked={!isRequired}
+              onChange={() => {
+                setIsRequired(false);
+                save({ isRequired: false });
+              }}
+            />
+            Opcional
+          </label>
+          <label className="flex items-center gap-1.5">
+            <input
+              type="radio"
+              checked={isRequired}
+              onChange={() => {
+                setIsRequired(true);
+                save({ isRequired: true });
+              }}
+            />
+            Obrigatório
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <p className="mb-1 text-xs font-medium text-neutral-500">Nessa categoria, o cliente pode escolher</p>
+        <div className="flex gap-4 text-sm">
+          <label className="flex items-center gap-1.5">
+            <input
+              type="radio"
+              checked={!allowMultiple}
+              onChange={() => {
+                setAllowMultiple(false);
+                save({ allowMultiple: false });
+              }}
+            />
+            Apenas uma opção
+          </label>
+          <label className="flex items-center gap-1.5">
+            <input
+              type="radio"
+              checked={allowMultiple}
+              onChange={() => {
+                setAllowMultiple(true);
+                save({ allowMultiple: true });
+              }}
+            />
+            Várias
+          </label>
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <p className="text-xs font-medium text-neutral-500">Opções ({group.options.length})</p>
+        {group.options.map((option) => (
+          <OptionEditor key={option.id} option={option} onChanged={onChanged} />
+        ))}
+        {group.options.length === 0 && (
+          <p className="text-xs text-neutral-400">Nenhuma opção ainda — adicione abaixo.</p>
+        )}
+      </div>
+
+      <form onSubmit={addOption} className="flex flex-wrap items-center gap-2">
+        <input
+          value={newOptionName}
+          onChange={(e) => setNewOptionName(e.target.value)}
+          placeholder="Nome (ex: Coca-cola, Grande)"
+          className="min-w-[140px] flex-1 rounded-lg border px-3 py-1.5 text-sm"
+        />
+        <input
+          value={newOptionPrice}
+          onChange={(e) => setNewOptionPrice(e.target.value)}
+          placeholder="0.00"
+          className="w-20 rounded-lg border px-3 py-1.5 text-sm"
+        />
+        <button className="rounded-lg bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white">
+          + Adicionar
+        </button>
+      </form>
+      <p className="text-xs text-neutral-400">Preço 0 = não cobra nada a mais (ex.: escolher o sabor).</p>
+    </div>
+  );
+}
+
+export function ModifierGroupsPanel({
+  menuItemId,
+  onClose,
+}: {
+  menuItemId: string | null;
+  onClose: () => void;
+}) {
+  const [groups, setGroups] = useState<GroupRow[] | null>(null);
+  const [query, setQuery] = useState("");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [newGroupName, setNewGroupName] = useState("");
+
+  async function load() {
+    const data = menuItemId ? await listModifierGroupsForItem(menuItemId) : await listModifierGroups();
+    setGroups(data as GroupRow[]);
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menuItemId]);
+
+  async function createGroup(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newGroupName.trim()) return;
+    const id = await createModifierGroup(newGroupName);
+    setNewGroupName("");
+    await load();
+    setExpandedId(id);
+  }
+
+  async function removeGroup(groupId: string) {
+    if (!confirm("Remover este grupo de modificador? Ele sai de todos os pratos ligados.")) return;
+    await deleteModifierGroup(groupId);
+    await load();
+  }
+
+  const filtered = (groups ?? []).filter((g) => g.name.toLowerCase().includes(query.toLowerCase()));
+
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl bg-white">
+        <div className="flex items-center justify-between border-b p-4">
+          <h2 className="text-lg font-semibold text-neutral-900">Editar modificadores</h2>
+          <button onClick={onClose} className="text-neutral-500">
+            ✕
+          </button>
+        </div>
+        <div className="flex items-center gap-2 border-b p-4">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Pesquisa de categoria"
+            className="flex-1 rounded-lg border px-3 py-2 text-sm"
+          />
+        </div>
+        <form onSubmit={createGroup} className="flex items-center gap-2 border-b p-4">
+          <input
+            value={newGroupName}
+            onChange={(e) => setNewGroupName(e.target.value)}
+            placeholder="Nome do novo grupo (ex: Tamanho, Acompanhamento)"
+            className="flex-1 rounded-lg border px-3 py-2 text-sm"
+          />
+          <button className="shrink-0 rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white">
+            + Criar categoria
+          </button>
+        </form>
+        <div className="flex-1 overflow-y-auto p-4">
+          {groups === null && <p className="text-sm text-neutral-400">Carregando...</p>}
+          {groups !== null && filtered.length === 0 && (
+            <p className="text-sm text-neutral-400">Nenhum grupo de modificador ainda.</p>
+          )}
+          <div className="space-y-2">
+            {filtered.map((group) => (
+              <div key={group.id} className="rounded-xl border">
+                <button
+                  onClick={() => setExpandedId(expandedId === group.id ? null : group.id)}
+                  className="flex w-full items-center justify-between px-3 py-2.5 text-left"
+                >
+                  <span className="flex items-center gap-2 text-sm font-medium text-neutral-900">
+                    {group.name}
+                    {group.attached && (
+                      <span className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] text-green-700">
+                        Associado
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeGroup(group.id);
+                      }}
+                      className="text-xs text-red-600"
+                    >
+                      Excluir
+                    </button>
+                    <span className="text-neutral-400">{expandedId === group.id ? "▴" : "▾"}</span>
+                  </span>
+                </button>
+                {expandedId === group.id && (
+                  <GroupEditor group={group} menuItemId={menuItemId} onChanged={load} />
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -119,7 +119,7 @@ export async function GET(req: NextRequest) {
       ...(tableCode ? { table: { code: tableCode } } : {}),
       ...(activeOnly ? { status: { in: ["RECEIVED", "PREPARING", "READY"] } } : {}),
     },
-    include: { items: true, table: true },
+    include: { items: { include: { modifiers: true } }, table: true },
     orderBy: { createdAt: "asc" },
   });
 

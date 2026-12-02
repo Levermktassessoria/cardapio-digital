@@ -16,6 +16,7 @@ type ItemView = {
   status: string;
   startedAt: string | null;
   readyAt: string | null;
+  modifiers: { nameSnapshot: string }[];
 };
 
 type OrderView = {
@@ -231,6 +232,11 @@ export function KdsBoard({
                                 <p className="text-lg font-medium leading-snug">
                                   <strong>{item.quantity}x</strong> {item.nameSnapshot}
                                 </p>
+                                {item.modifiers.length > 0 && (
+                                  <p className="text-base text-neutral-500">
+                                    + {item.modifiers.map((m) => m.nameSnapshot).join(", ")}
+                                  </p>
+                                )}
                                 {item.notes && <p className="text-base text-neutral-500">— {item.notes}</p>}
                                 <p className="text-xs text-neutral-400">{hint}</p>
                               </div>

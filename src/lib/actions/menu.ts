@@ -44,7 +44,7 @@ export async function createMenuItem(data: {
   const prepTimeMinutes = parsePrepTime(data.prepTimeMinutes);
   const count = await prisma.menuItem.count({ where: { categoryId: data.categoryId } });
 
-  await prisma.menuItem.create({
+  const item = await prisma.menuItem.create({
     data: {
       name: data.name,
       description: data.description || null,
@@ -65,6 +65,7 @@ export async function createMenuItem(data: {
     details: `${data.name} (${(priceCents / 100).toFixed(2)}€)`,
   });
   revalidatePath("/admin/cardapio");
+  return item;
 }
 
 export async function toggleItemAvailability(itemId: string, isAvailable: boolean) {
@@ -148,6 +149,51 @@ export async function setItemEnvironment(itemId: string, environmentId: string) 
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
     data: { environmentId: environment.id },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
+export async function setItemBasics(
+  itemId: string,
+  data: { name: string; description: string; priceEuros: string }
+) {
+  const session = await requireRestaurantSession();
+  const priceCents = Math.round(parseFloat(data.priceEuros.replace(",", ".")) * 100);
+  await prisma.menuItem.updateMany({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+    data: {
+      name: data.name.trim(),
+      description: data.description.trim() || null,
+      priceCents: Number.isNaN(priceCents) ? undefined : priceCents,
+    },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
+export async function setItemDiscount(
+  itemId: string,
+  discount: { discountType: "PERCENT" | "FIXED"; discountValue: string } | null
+) {
+  const session = await requireRestaurantSession();
+  if (!discount) {
+    await prisma.menuItem.updateMany({
+      where: { id: itemId, restaurantId: session.user.restaurantId },
+      data: { discountType: null, discountValue: null },
+    });
+    revalidatePath("/admin/cardapio");
+    return;
+  }
+
+  const raw = parseFloat(discount.discountValue.replace(",", "."));
+  const value = Number.isNaN(raw)
+    ? 0
+    : discount.discountType === "PERCENT"
+      ? Math.max(0, Math.min(100, Math.round(raw)))
+      : Math.max(0, Math.round(raw * 100));
+
+  await prisma.menuItem.updateMany({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+    data: { discountType: discount.discountType, discountValue: value },
   });
   revalidatePath("/admin/cardapio");
 }

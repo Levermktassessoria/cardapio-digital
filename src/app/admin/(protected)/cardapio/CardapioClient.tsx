@@ -1,0 +1,118 @@
+"use client";
+
+import { useState } from "react";
+import { formatCents } from "@/lib/money";
+import { AddCategoryForm } from "./AddCategoryForm";
+import { CategoryScheduleForm } from "./CategoryScheduleForm";
+import { ProductEditDrawer, type ProductItem } from "./ProductEditDrawer";
+import { ModifierGroupsPanel } from "./ModifierGroupsPanel";
+
+type CategoryView = {
+  id: string;
+  name: string;
+  startTime: string | null;
+  endTime: string | null;
+  items: ProductItem[];
+};
+
+export function CardapioClient({
+  categories,
+  environments,
+}: {
+  categories: CategoryView[];
+  environments: { id: string; name: string }[];
+}) {
+  const [editingItem, setEditingItem] = useState<ProductItem | null>(null);
+  const [creatingCategoryId, setCreatingCategoryId] = useState<string | null>(null);
+  const [showLibrary, setShowLibrary] = useState(false);
+
+  const drawerOpen = !!editingItem || !!creatingCategoryId;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex-1">
+          <AddCategoryForm />
+        </div>
+        <button
+          onClick={() => setShowLibrary(true)}
+          className="shrink-0 rounded-xl border bg-white px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+        >
+          Gerir modificadores
+        </button>
+      </div>
+
+      {categories.length === 0 && (
+        <p className="text-sm text-neutral-500">Crie uma categoria pra começar a adicionar pratos.</p>
+      )}
+
+      {categories.map((category) => (
+        <div key={category.id} className="rounded-xl border bg-white p-4">
+          <h2 className="mb-1 font-medium">{category.name}</h2>
+          <CategoryScheduleForm
+            categoryId={category.id}
+            startTime={category.startTime}
+            endTime={category.endTime}
+          />
+          <div className="space-y-2">
+            {category.items.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => setEditingItem(item)}
+                className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left hover:bg-neutral-50 ${
+                  !item.isAvailable ? "opacity-60" : ""
+                }`}
+              >
+                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-neutral-100">
+                  {item.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center text-lg text-neutral-300">
+                      📷
+                    </span>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-neutral-900">
+                    {item.name}
+                    {item.isFeatured && <span className="ml-1 text-amber-500">★</span>}
+                  </p>
+                  {item.description && (
+                    <p className="truncate text-xs text-neutral-500">{item.description}</p>
+                  )}
+                </div>
+                <span className="shrink-0 text-sm font-medium text-neutral-700">
+                  {formatCents(item.priceCents)}
+                </span>
+              </button>
+            ))}
+            {category.items.length === 0 && (
+              <p className="text-sm text-neutral-400">Sem pratos nesta categoria ainda.</p>
+            )}
+          </div>
+          <button
+            onClick={() => setCreatingCategoryId(category.id)}
+            className="mt-3 w-full rounded-lg border border-dashed py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50"
+          >
+            + Novo prato
+          </button>
+        </div>
+      ))}
+
+      {drawerOpen && (
+        <ProductEditDrawer
+          item={editingItem}
+          categoryId={creatingCategoryId ?? ""}
+          environments={environments}
+          onClose={() => {
+            setEditingItem(null);
+            setCreatingCategoryId(null);
+          }}
+        />
+      )}
+
+      {showLibrary && <ModifierGroupsPanel menuItemId={null} onClose={() => setShowLibrary(false)} />}
+    </div>
+  );
+}
