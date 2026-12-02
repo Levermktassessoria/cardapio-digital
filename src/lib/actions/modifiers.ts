@@ -98,12 +98,22 @@ export async function createModifierGroup(name: string) {
 
 export async function updateModifierGroup(
   groupId: string,
-  data: { name: string; isRequired: boolean; allowMultiple: boolean }
+  data: {
+    name: string;
+    isRequired: boolean;
+    allowMultiple: boolean;
+    pricingMode: "ADDITIVE" | "ABSOLUTE";
+  }
 ) {
   const session = await requireRestaurantSession();
   await prisma.modifierGroup.updateMany({
     where: { id: groupId, restaurantId: session.user.restaurantId },
-    data: { name: data.name.trim(), isRequired: data.isRequired, allowMultiple: data.allowMultiple },
+    data: {
+      name: data.name.trim(),
+      isRequired: data.isRequired,
+      allowMultiple: data.allowMultiple,
+      pricingMode: data.pricingMode,
+    },
   });
   revalidatePath("/admin/cardapio");
 }

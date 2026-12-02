@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatCents } from "@/lib/money";
 import { trackAddToCart, trackOrderPlaced, trackViewContent } from "@/lib/track";
+import { computeUnitPriceCents } from "@/lib/modifier-pricing";
 
 type ModifierOptionView = { id: string; name: string; priceCents: number };
 type ModifierGroupView = {
@@ -10,6 +11,7 @@ type ModifierGroupView = {
   name: string;
   isRequired: boolean;
   allowMultiple: boolean;
+  pricingMode: "ADDITIVE" | "ABSOLUTE";
   options: ModifierOptionView[];
 };
 
@@ -183,17 +185,22 @@ export function MenuView({
     });
   }
 
-  const modifiersExtraCents = useMemo(() => {
+  const modalUnitPriceCents = useMemo(() => {
     if (!selectedItem) return 0;
-    let sum = 0;
+    const selectedModifiers: { priceCentsSnapshot: number; pricingModeSnapshot: "ADDITIVE" | "ABSOLUTE" }[] = [];
     for (const group of selectedItem.modifierGroups) {
       const selected = modalSelections[group.id] ?? [];
       for (const optionId of selected) {
         const option = group.options.find((o) => o.id === optionId);
-        if (option) sum += option.priceCents;
+        if (option) {
+          selectedModifiers.push({
+            priceCentsSnapshot: option.priceCents,
+            pricingModeSnapshot: group.pricingMode,
+          });
+        }
       }
     }
-    return sum;
+    return computeUnitPriceCents(selectedItem.finalPriceCents, selectedModifiers);
   }, [selectedItem, modalSelections]);
 
   const missingRequiredGroup = useMemo(() => {
@@ -232,7 +239,7 @@ export function MenuView({
     trackAddToCart({
       item_id: selectedItem.id,
       item_name: selectedItem.name,
-      value: (selectedItem.finalPriceCents + modifiersExtraCents) / 100,
+      value: modalUnitPriceCents / 100,
     });
     setSelectedItem(null);
     loadCart();
@@ -631,7 +638,11 @@ export function MenuView({
                                 {option.name}
                               </span>
                               <span className="shrink-0 text-xs text-neutral-500">
-                                {option.priceCents > 0 ? `+ ${formatCents(option.priceCents)}` : "grátis"}
+                                {group.pricingMode === "ABSOLUTE"
+                                  ? formatCents(option.priceCents)
+                                  : option.priceCents > 0
+                                    ? `+ ${formatCents(option.priceCents)}`
+                                    : "grátis"}
                               </span>
                             </button>
                           );
@@ -679,7 +690,7 @@ export function MenuView({
                 className="mt-4 w-full rounded-xl py-3 font-semibold text-white"
                 style={{ backgroundColor: brandColor }}
               >
-                Adicionar · {formatCents((selectedItem.finalPriceCents + modifiersExtraCents) * modalQty)}
+                Adicionar · {formatCents(modalUnitPriceCents * modalQty)}
               </button>
             </div>
           </div>

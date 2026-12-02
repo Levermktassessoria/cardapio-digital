@@ -21,6 +21,7 @@ type GroupRow = {
   name: string;
   isRequired: boolean;
   allowMultiple: boolean;
+  pricingMode: "ADDITIVE" | "ABSOLUTE";
   options: OptionRow[];
   attached?: boolean;
   attachedItemIds?: string[];
@@ -28,7 +29,15 @@ type GroupRow = {
 };
 type CategoryRow = { id: string; name: string; items: { id: string; name: string }[] };
 
-function OptionEditor({ option, onChanged }: { option: OptionRow; onChanged: () => void }) {
+function OptionEditor({
+  option,
+  pricingMode,
+  onChanged,
+}: {
+  option: OptionRow;
+  pricingMode: "ADDITIVE" | "ABSOLUTE";
+  onChanged: () => void;
+}) {
   const [name, setName] = useState(option.name);
   const [priceEuros, setPriceEuros] = useState((option.priceCents / 100).toFixed(2));
   const [available, setAvailable] = useState(option.isAvailable);
@@ -69,6 +78,7 @@ function OptionEditor({ option, onChanged }: { option: OptionRow; onChanged: () 
         value={priceEuros}
         onChange={(e) => setPriceEuros(e.target.value)}
         placeholder="0.00"
+        title={pricingMode === "ABSOLUTE" ? "Preço final desta opção" : "Quanto soma ao preço do prato"}
         className="w-20 rounded border px-2 py-1 text-sm"
       />
       <button
@@ -211,15 +221,22 @@ function GroupEditor({
   const [name, setName] = useState(group.name);
   const [isRequired, setIsRequired] = useState(group.isRequired);
   const [allowMultiple, setAllowMultiple] = useState(group.allowMultiple);
+  const [pricingMode, setPricingMode] = useState<"ADDITIVE" | "ABSOLUTE">(group.pricingMode);
   const [newOptionName, setNewOptionName] = useState("");
   const [newOptionPrice, setNewOptionPrice] = useState("0.00");
   const [savingName, setSavingName] = useState(false);
 
-  async function save(next: { name?: string; isRequired?: boolean; allowMultiple?: boolean }) {
+  async function save(next: {
+    name?: string;
+    isRequired?: boolean;
+    allowMultiple?: boolean;
+    pricingMode?: "ADDITIVE" | "ABSOLUTE";
+  }) {
     const merged = {
       name: next.name ?? name,
       isRequired: next.isRequired ?? isRequired,
       allowMultiple: next.allowMultiple ?? allowMultiple,
+      pricingMode: next.pricingMode ?? pricingMode,
     };
     await updateModifierGroup(group.id, merged);
     onChanged();
@@ -355,10 +372,51 @@ function GroupEditor({
         </div>
       </div>
 
+      <div>
+        <p className="mb-1 text-xs font-medium text-neutral-500">Como o preço das opções funciona</p>
+        <div className="space-y-1.5 text-sm">
+          <label className="flex items-start gap-1.5">
+            <input
+              type="radio"
+              className="mt-0.5"
+              checked={pricingMode === "ADDITIVE"}
+              onChange={() => {
+                setPricingMode("ADDITIVE");
+                save({ pricingMode: "ADDITIVE" });
+              }}
+            />
+            <span>
+              Soma ao preço do prato
+              <span className="block text-xs text-neutral-400">
+                Pra extras/upsell (ex.: "+ bacon", "+ borda recheada"). Preço 0 = não cobra nada a mais.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-1.5">
+            <input
+              type="radio"
+              className="mt-0.5"
+              checked={pricingMode === "ABSOLUTE"}
+              onChange={() => {
+                setPricingMode("ABSOLUTE");
+                save({ pricingMode: "ABSOLUTE" });
+              }}
+            />
+            <span>
+              Substitui o preço do prato
+              <span className="block text-xs text-neutral-400">
+                Pra tamanho/variante (ex.: Pequeno 7€, Grande 9€) — cada opção já é o preço final,
+                não soma com o preço cadastrado no prato.
+              </span>
+            </span>
+          </label>
+        </div>
+      </div>
+
       <div className="space-y-1.5">
         <p className="text-xs font-medium text-neutral-500">Opções ({group.options.length})</p>
         {group.options.map((option) => (
-          <OptionEditor key={option.id} option={option} onChanged={onChanged} />
+          <OptionEditor key={option.id} option={option} pricingMode={pricingMode} onChanged={onChanged} />
         ))}
         {group.options.length === 0 && (
           <p className="text-xs text-neutral-400">Nenhuma opção ainda — adicione abaixo.</p>
@@ -382,7 +440,11 @@ function GroupEditor({
           + Adicionar
         </button>
       </form>
-      <p className="text-xs text-neutral-400">Preço 0 = não cobra nada a mais (ex.: escolher o sabor).</p>
+      <p className="text-xs text-neutral-400">
+        {pricingMode === "ADDITIVE"
+          ? "Preço 0 = não cobra nada a mais (ex.: escolher o sabor)."
+          : "Preço = valor final do prato com essa opção escolhida (não soma com o preço do prato)."}
+      </p>
     </div>
   );
 }

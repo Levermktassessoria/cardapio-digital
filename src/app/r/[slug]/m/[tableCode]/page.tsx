@@ -60,6 +60,7 @@ export default async function MenuPage({
           name: link.group.name,
           isRequired: link.group.isRequired,
           allowMultiple: link.group.allowMultiple,
+          pricingMode: link.group.pricingMode,
           options: link.group.options.map((o) => ({
             id: o.id,
             name: o.name,

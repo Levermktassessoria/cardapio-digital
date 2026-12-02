@@ -147,8 +147,11 @@ model TableCartItemModifier {
   optionId String
   option   ModifierOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
 
-  nameSnapshot       String
-  priceCentsSnapshot Int
+  nameSnapshot        String
+  priceCentsSnapshot  Int
+  // congela o modo de preço do grupo (soma ou substitui) no momento da
+  // escolha — se o dono mudar o grupo depois, não afeta quem já escolheu
+  pricingModeSnapshot ModifierPricingMode @default(ADDITIVE)
 }
 
 // ---------------------------------------------------------------------------
@@ -260,6 +263,11 @@ model MenuItemViewEvent {
 // no pedido; preço > 0 soma no total quando o cliente escolhe.
 // ---------------------------------------------------------------------------
 
+enum ModifierPricingMode {
+  ADDITIVE
+  ABSOLUTE
+}
+
 model ModifierGroup {
   id    String @id @default(cuid())
   name  String
@@ -269,6 +277,11 @@ model ModifierGroup {
   // true = pode marcar várias opções (checkbox); false = só uma (radio)
   allowMultiple Boolean @default(false)
   order         Int     @default(0)
+  // ADDITIVE (padrão) = preço da opção soma ao preço do prato (ex.: extras,
+  // upsell). ABSOLUTE = preço da opção SUBSTITUI o preço do prato em vez de
+  // somar — usado pra tamanho/variante, onde cada opção já é o preço final
+  // (evita confusão tipo "tamanho pequeno a 0€" aparecer como "grátis").
+  pricingMode ModifierPricingMode @default(ADDITIVE)
 
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
@@ -418,8 +431,11 @@ model OrderItemModifier {
   optionId String?
   option   ModifierOption? @relation(fields: [optionId], references: [id], onDelete: SetNull)
 
-  nameSnapshot       String
-  priceCentsSnapshot Int
+  nameSnapshot        String
+  priceCentsSnapshot  Int
+  // congela o modo de preço do grupo (soma ou substitui) no momento da
+  // escolha — se o dono mudar o grupo depois, não afeta pedidos já feitos
+  pricingModeSnapshot ModifierPricingMode @default(ADDITIVE)
 }
 
 // ---------------------------------------------------------------------------

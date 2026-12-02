@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { discountedPriceCents, effectiveDiscount, getActivePromotionDiscountMap } from "@/lib/restaurant-data";
+import { computeUnitPriceCents } from "@/lib/modifier-pricing";
 
 // Pollado pelo cliente a cada poucos segundos — nunca pode vir de cache.
 export const dynamic = "force-dynamic";
@@ -35,10 +36,10 @@ export async function GET(req: NextRequest) {
   const discountMap = await getActivePromotionDiscountMap(table.restaurantId);
   const items = cart.items.map((item) => {
     const discount = effectiveDiscount(item.menuItem, discountMap.get(item.menuItemId));
-    const modifiersTotal = item.modifiers.reduce((sum, m) => sum + m.priceCentsSnapshot, 0);
+    const baseCents = discountedPriceCents(item.menuItem.priceCents, discount);
     return {
       ...item,
-      unitPriceCents: discountedPriceCents(item.menuItem.priceCents, discount) + modifiersTotal,
+      unitPriceCents: computeUnitPriceCents(baseCents, item.modifiers),
     };
   });
   const totalCents = items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);

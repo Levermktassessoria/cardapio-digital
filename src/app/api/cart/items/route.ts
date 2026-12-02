@@ -40,7 +40,12 @@ export async function POST(req: NextRequest) {
   // "só uma opção" não pode vir com mais de uma marcada — nunca confia só no
   // que o cliente mandou
   const selectedIds = new Set(modifierOptionIds);
-  const selectedOptions: { id: string; name: string; priceCents: number }[] = [];
+  const selectedOptions: {
+    id: string;
+    name: string;
+    priceCents: number;
+    pricingMode: "ADDITIVE" | "ABSOLUTE";
+  }[] = [];
   const validOptionIds = new Set(
     menuItem.modifierGroups.flatMap((link) => link.group.options.map((o) => o.id))
   );
@@ -63,7 +68,7 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-    selectedOptions.push(...chosen);
+    selectedOptions.push(...chosen.map((o) => ({ ...o, pricingMode: link.group.pricingMode })));
   }
 
   const cart = await prisma.tableCart.upsert({
@@ -99,6 +104,7 @@ export async function POST(req: NextRequest) {
             optionId: o.id,
             nameSnapshot: o.name,
             priceCentsSnapshot: o.priceCents,
+            pricingModeSnapshot: o.pricingMode,
           })),
         },
       },

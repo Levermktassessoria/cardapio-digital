@@ -6,6 +6,7 @@ import {
   getActivePromotionDiscountMap,
   isRestaurantUsable,
 } from "@/lib/restaurant-data";
+import { computeUnitPriceCents } from "@/lib/modifier-pricing";
 import { prisma } from "@/lib/prisma";
 
 const submitSchema = z.object({
@@ -56,8 +57,8 @@ export async function POST(req: NextRequest) {
   const discountMap = await getActivePromotionDiscountMap(table.restaurantId);
   const unitPrice = (item: (typeof cart.items)[number]) => {
     const discount = effectiveDiscount(item.menuItem, discountMap.get(item.menuItemId));
-    const modifiersTotal = item.modifiers.reduce((sum, m) => sum + m.priceCentsSnapshot, 0);
-    return discountedPriceCents(item.menuItem.priceCents, discount) + modifiersTotal;
+    const baseCents = discountedPriceCents(item.menuItem.priceCents, discount);
+    return computeUnitPriceCents(baseCents, item.modifiers);
   };
 
   const totalCents = cart.items.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0);
@@ -84,6 +85,7 @@ export async function POST(req: NextRequest) {
               optionId: m.optionId,
               nameSnapshot: m.nameSnapshot,
               priceCentsSnapshot: m.priceCentsSnapshot,
+              pricingModeSnapshot: m.pricingModeSnapshot,
             })),
           },
         })),
