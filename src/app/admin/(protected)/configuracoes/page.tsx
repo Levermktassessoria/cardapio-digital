@@ -1,12 +1,32 @@
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { getRestaurantFilter } from "@/lib/session";
+import { listClients } from "@/lib/actions/super-admin";
 import { SettingsForm } from "./SettingsForm";
+import { ClientesForm } from "./ClientesForm";
+import { ToggleActiveButton } from "./ToggleActiveButton";
+import { AddRestaurantForm } from "./AddRestaurantForm";
 
 export default async function ConfiguracoesPage() {
-  const session = await requireRestaurantSession();
-  const restaurant = await prisma.restaurant.findUnique({
-    where: { id: session.user.restaurantId },
-  });
+  const { session, restaurantId } = await getRestaurantFilter();
+  const isSuperAdmin = session.user.role === "SUPER_ADMIN";
+
+  return (
+    <div className="space-y-8">
+      {restaurantId && <RestaurantSettings restaurantId={restaurantId} />}
+
+      {isSuperAdmin && (
+        <section className="max-w-4xl space-y-4">
+          <h2 className="text-lg font-semibold text-neutral-900">Gerir clientes</h2>
+          <ClientesForm />
+          <ClientsList />
+        </section>
+      )}
+    </div>
+  );
+}
+
+async function RestaurantSettings({ restaurantId }: { restaurantId: string }) {
+  const restaurant = await prisma.restaurant.findUnique({ where: { id: restaurantId } });
   if (!restaurant) return null;
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -34,6 +54,77 @@ export default async function ConfiguracoesPage() {
         </p>
       </div>
       <SettingsForm restaurant={restaurant} />
+    </div>
+  );
+}
+
+async function ClientsList() {
+  const clients = await listClients();
+
+  return (
+    <div className="space-y-4">
+      {clients.map((client) => (
+        <div key={client.id} className="rounded-xl border bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-neutral-50 px-4 py-3">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-neutral-900">{client.name}</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                  client.isActive ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
+                }`}
+              >
+                {client.isActive ? "Ativo" : "Pausado"}
+              </span>
+            </div>
+            <ToggleActiveButton kind="client" id={client.id} name={client.name} isActive={client.isActive} />
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b text-left text-neutral-500">
+                  <th className="px-4 py-2 font-medium">Restaurante</th>
+                  <th className="px-4 py-2 font-medium">Login do dono</th>
+                  <th className="px-4 py-2 font-medium">Pedidos</th>
+                  <th className="px-4 py-2 font-medium">Status</th>
+                  <th className="px-4 py-2 font-medium"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {client.restaurants.map((r) => (
+                  <tr key={r.id} className="border-b last:border-0">
+                    <td className="px-4 py-2 font-medium text-neutral-900">{r.name}</td>
+                    <td className="px-4 py-2 text-neutral-700">{r.ownerEmail ?? "—"}</td>
+                    <td className="px-4 py-2 text-neutral-700">{r.orderCount}</td>
+                    <td className="px-4 py-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                          r.isActive ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
+                        }`}
+                      >
+                        {r.isActive ? "Ativo" : "Pausado"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2">
+                      <ToggleActiveButton kind="restaurant" id={r.id} name={r.name} isActive={r.isActive} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="px-4 py-3">
+            <AddRestaurantForm clientId={client.id} />
+          </div>
+        </div>
+      ))}
+
+      {clients.length === 0 && (
+        <p className="rounded-xl border bg-white px-4 py-6 text-center text-neutral-400">
+          Nenhum cliente cadastrado ainda.
+        </p>
+      )}
     </div>
   );
 }

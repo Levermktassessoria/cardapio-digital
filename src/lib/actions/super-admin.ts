@@ -68,7 +68,7 @@ export async function setClientActive(clientId: string, isActive: boolean) {
     targetId: clientId,
     details: client.name,
   });
-  revalidatePath("/admin/clientes");
+  revalidatePath("/admin/configuracoes");
 }
 
 export async function setRestaurantActive(restaurantId: string, isActive: boolean) {
@@ -82,7 +82,7 @@ export async function setRestaurantActive(restaurantId: string, isActive: boolea
     targetId: restaurantId,
     details: restaurant.name,
   });
-  revalidatePath("/admin/clientes");
+  revalidatePath("/admin/configuracoes");
 }
 
 export type CreateClientResult =
@@ -181,34 +181,23 @@ export async function addRestaurantToClient(
     details: `${restaurant.name} (cliente ${client.name})`,
   });
 
-  revalidatePath("/admin/clientes");
+  revalidatePath("/admin/configuracoes");
   return { ok: true, slug: restaurant.slug };
 }
 
-export type EnterClientResult =
-  | { ok: true; restaurantId: string }
-  | { ok: false; error: string };
-
-// Super admin "entrando como" um cliente, sem precisar de logout/login — a
-// troca de sessão de verdade acontece no cliente via next-auth update(), isto
-// aqui só confere permissão e registra no histórico.
-export async function enterRestaurant(restaurantId: string): Promise<EnterClientResult> {
-  const session = await requireSuperAdmin();
-  const restaurant = await prisma.restaurant.findUnique({ where: { id: restaurantId } });
-  if (!restaurant) {
-    return { ok: false, error: "Restaurante não encontrado." };
-  }
-
-  await logAudit({
-    actorEmail: session.user.email!,
-    actorRole: "SUPER_ADMIN",
-    action: "impersonate.start",
-    targetType: "Restaurant",
-    targetId: restaurant.id,
-    details: restaurant.name,
+// Lista leve (sem contagens pesadas) pra busca/seletor de cliente — usada no
+// topo do painel, não na página de gestão.
+export async function listClientsForPicker() {
+  await requireSuperAdmin();
+  const clients = await prisma.client.findMany({
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      name: true,
+      restaurants: { orderBy: { name: "asc" }, select: { id: true, name: true } },
+    },
   });
-
-  return { ok: true, restaurantId: restaurant.id };
+  return clients;
 }
 
 export async function listAuditLog(cursor?: string) {

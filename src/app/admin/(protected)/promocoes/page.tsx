@@ -1,19 +1,21 @@
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { getRestaurantFilter } from "@/lib/session";
+import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
 import { AddPromotionForm } from "./AddPromotionForm";
 import { PromotionRow } from "./PromotionRow";
 
 export default async function PromocoesPage() {
-  const session = await requireRestaurantSession();
+  const { restaurantId } = await getRestaurantFilter();
+  if (!restaurantId) return <SearchClientPlaceholder what="as promoções" />;
 
   const [promotions, menuItems] = await Promise.all([
     prisma.promotion.findMany({
-      where: { restaurantId: session.user.restaurantId },
+      where: { restaurantId },
       include: { items: { include: { menuItem: true } } },
       orderBy: { createdAt: "desc" },
     }),
     prisma.menuItem.findMany({
-      where: { restaurantId: session.user.restaurantId },
+      where: { restaurantId },
       orderBy: { name: "asc" },
     }),
   ]);

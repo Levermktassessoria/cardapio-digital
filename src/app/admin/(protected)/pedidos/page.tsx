@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { getRestaurantFilter } from "@/lib/session";
 import { formatCents } from "@/lib/money";
 import { parseDateRangeParams, isOrderLate, isItemLate } from "@/lib/order-analytics";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
@@ -24,9 +24,8 @@ export default async function PedidosPage({
 }: {
   searchParams: { from?: string; to?: string; status?: string };
 }) {
-  const session = await requireRestaurantSession();
-  const restaurantId = session.user.restaurantId;
-  const restaurant = await prisma.restaurant.findUnique({ where: { id: restaurantId } });
+  const { restaurantId } = await getRestaurantFilter();
+  const restaurant = restaurantId ? await prisma.restaurant.findUnique({ where: { id: restaurantId } }) : null;
   const brandColor = restaurant?.brandColor ?? "#171717";
   const { fromDate, toDate } = parseDateRangeParams(searchParams.from, searchParams.to);
 
@@ -43,11 +42,11 @@ export default async function PedidosPage({
 
   let orders = await prisma.order.findMany({
     where: {
-      restaurantId,
+      ...(restaurantId ? { restaurantId } : {}),
       createdAt: { gte: fromDate, lte: toDate },
       ...statusFilter,
     },
-    include: { items: true, table: true },
+    include: { items: true, table: true, restaurant: { select: { name: true } } },
     orderBy: { createdAt: "desc" },
     take: searchParams.status === "late" ? 1000 : 200,
   });
@@ -61,6 +60,11 @@ export default async function PedidosPage({
 
   return (
     <div className="space-y-4">
+      {!restaurantId && (
+        <p className="rounded-xl border border-dashed bg-white px-4 py-2 text-sm text-neutral-500">
+          Visão agregada de todos os clientes — busque um cliente no topo pra ver só o dele.
+        </p>
+      )}
       <DateRangeFilter brandColor={brandColor} />
       <StatusFilterChips brandColor={brandColor} />
 
@@ -77,6 +81,11 @@ export default async function PedidosPage({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="font-medium">{order.table.label}</span>
+                  {!restaurantId && (
+                    <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500">
+                      {order.restaurant.name}
+                    </span>
+                  )}
                   <span className="ml-2 text-xs text-neutral-400">
                     {order.createdAt.toLocaleString("pt-PT", {
                       day: "2-digit",

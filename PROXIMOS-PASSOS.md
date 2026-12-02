@@ -65,26 +65,37 @@ adivinhar só lendo o código.
   tempo médio de preparo, gráfico de vendas por hora, pontualidade por
   prato), página de Pedidos com filtros e calendário, Cardápio, Promoções,
   Mesas/QR codes (com impressão/PDF via navegador), Avaliações, Configurações
-- **Super admin da agência**: login normal em `/admin/login` com uma conta
-  `role: "SUPER_ADMIN"` (sem `restaurantId`) cai direto em `/admin/clientes`
-  — lista todos os **Clientes** (cada um pode ter 1 ou vários restaurantes),
-  cadastra cliente novo e adiciona mais restaurantes a um cliente existente
+- **Super admin da agência usa o MESMO painel que os clientes** — login normal
+  em `/admin/login`, mesma navegação (Dashboard, Pedidos, Cardápio,
+  Promoções, Mesas, Avaliações, Configurações, Minha conta), só que vê um
+  seletor de busca no canto superior esquerdo ("🔍 Todos os clientes ▾") em
+  vez do nome de um restaurante fixo
+- **Busca clientes sem sair da página** — digita o nome, escolhe o restaurante
+  (se o cliente tiver mais de um), e a MESMA página recarrega mostrando os
+  dados daquele cliente. Sem filtro nenhum: Dashboard/Pedidos mostram a soma
+  de todos os clientes; Cardápio/Promoções/Mesas/Avaliações mostram um aviso
+  pra buscar um cliente primeiro (editar cardápio não faz sentido "de todos
+  juntos"). A troca usa `next-auth` `session.update()`, validado no servidor
+  — super admin pode ir pra qualquer restaurante, dono só entre os dele
 - **Cliente (model `Client`) agrupa restaurantes** — pausar o cliente bloqueia
   todos os restaurantes dele de uma vez (painel do dono, cardápio público,
   cozinha/balcão); cada restaurante também pode ser pausado individualmente
-  dentro de um cliente ativo (ex.: fechou uma filial só)
-- **Super admin pode "entrar como" qualquer cliente** (botão "Acessar" em
-  `/admin/clientes`) sem logout/login — vira a mesma sessão, com um banner
-  "← Voltar pra super admin" pra sair. Fica registrado no Histórico
-  (`impersonate.start`)
-- **Dono com mais de um restaurante** (mesmo Cliente) ganha um seletor no
-  topo do painel pra trocar entre eles sem sair do sistema
+  dentro de um cliente ativo (ex.: fechou uma filial só). Super admin NÃO é
+  bloqueado por pausa — ele continua vendo/editando normalmente mesmo um
+  cliente pausado, pra poder reativar ou mexer em algo antes de liberar
+- **Gestão de clientes dentro de Configurações** (só super admin vê essa
+  seção) — cadastrar cliente novo, adicionar mais restaurantes a um cliente
+  existente, pausar/reativar cada nível. Não existe mais página separada
+  `/admin/clientes`
+- **Dono com mais de um restaurante** (mesmo Cliente) ganha o mesmo seletor,
+  só que embaixo do NOME do restaurante (não busca por nome, só lista os dele
+  num `<select>`) — troca sem sair da página
 - **`/admin/conta`**: qualquer usuário logado (dono, staff, super admin) edita
   o próprio nome/email/senha ali — escopado só à própria conta
-- **`/admin/historico`** (só super admin): log de ações administrativas —
-  login, criar/pausar/reativar cliente ou restaurante, entrar como cliente,
-  trocar a própria conta, mudanças de cardápio/configurações. Não guarda
-  cada pedido/prato (isso já tá em Pedidos)
+- **`/admin/historico`** (só super admin, dentro do painel normal): log de
+  ações administrativas — login, criar/pausar/reativar cliente ou
+  restaurante, trocar a própria conta, mudanças de cardápio/configurações.
+  Não guarda cada pedido/prato (isso já tá em Pedidos)
 - `/onboarding`: só serve pra criar o **acesso de super admin** (bootstrap),
   ainda protegido pela senha de agência (`AGENCY_SECRET`) — é uma página de
   uso raro, só quando precisar criar mais um login de agência

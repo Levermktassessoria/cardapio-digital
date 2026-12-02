@@ -1,10 +1,22 @@
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { getRestaurantFilter } from "@/lib/session";
+import { parseDateRangeParams } from "@/lib/order-analytics";
+import { DateRangeFilter } from "@/components/DateRangeFilter";
 
-export default async function AvaliacoesPage() {
-  const session = await requireRestaurantSession();
+export default async function AvaliacoesPage({
+  searchParams,
+}: {
+  searchParams: { from?: string; to?: string };
+}) {
+  const { restaurantId } = await getRestaurantFilter();
+  const { fromDate, toDate } = parseDateRangeParams(searchParams.from, searchParams.to);
+
   const reviews = await prisma.review.findMany({
-    where: { restaurantId: session.user.restaurantId },
+    where: {
+      ...(restaurantId ? { restaurantId } : {}),
+      createdAt: { gte: fromDate, lte: toDate },
+    },
+    include: { restaurant: { select: { name: true } } },
     orderBy: { createdAt: "desc" },
   });
 
@@ -13,6 +25,12 @@ export default async function AvaliacoesPage() {
 
   return (
     <div className="max-w-xl space-y-4">
+      {!restaurantId && (
+        <p className="rounded-xl border border-dashed bg-white px-4 py-2 text-sm text-neutral-500">
+          Visão agregada de todos os clientes — busque um cliente no topo pra ver só o dele.
+        </p>
+      )}
+      <DateRangeFilter />
       {average !== null && (
         <div className="rounded-xl border bg-white p-4">
           <p className="text-sm text-neutral-500">Média das avaliações internas</p>
@@ -28,6 +46,9 @@ export default async function AvaliacoesPage() {
                 {new Date(review.createdAt).toLocaleDateString("pt-PT")}
               </span>
             </div>
+            {!restaurantId && (
+              <p className="text-xs text-neutral-400">{review.restaurant.name}</p>
+            )}
             {review.customerName && <p className="mt-1 text-sm font-medium">{review.customerName}</p>}
             {review.comment && <p className="text-sm text-neutral-600">{review.comment}</p>}
           </div>

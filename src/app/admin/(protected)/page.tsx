@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { getRestaurantFilter } from "@/lib/session";
 import { formatCents } from "@/lib/money";
 import { parseDateRangeParams, isOrderLate } from "@/lib/order-analytics";
 import { getCurrentMinutesInTimezone } from "@/lib/menu-schedule";
@@ -11,16 +11,16 @@ export default async function DashboardPage({
 }: {
   searchParams: { from?: string; to?: string };
 }) {
-  const session = await requireRestaurantSession();
-  const restaurantId = session.user.restaurantId;
-  const restaurant = await prisma.restaurant.findUnique({ where: { id: restaurantId } });
+  const { restaurantId } = await getRestaurantFilter();
+  const restaurant = restaurantId ? await prisma.restaurant.findUnique({ where: { id: restaurantId } }) : null;
   const brandColor = restaurant?.brandColor ?? "#171717";
   const timezone = restaurant?.timezone ?? "Europe/Lisbon";
+  const scope = restaurantId ? { restaurantId } : {};
   const { fromDate, toDate } = parseDateRangeParams(searchParams.from, searchParams.to);
 
   const [ordersInRange, soldByItem, viewsByItem, menuItems, orderItemsWithOrder] = await Promise.all([
     prisma.order.findMany({
-      where: { restaurantId, createdAt: { gte: fromDate, lte: toDate } },
+      where: { ...scope, createdAt: { gte: fromDate, lte: toDate } },
       select: {
         status: true,
         totalCents: true,
@@ -29,17 +29,17 @@ export default async function DashboardPage({
     }),
     prisma.orderItem.groupBy({
       by: ["menuItemId", "nameSnapshot"],
-      where: { order: { restaurantId, createdAt: { gte: fromDate, lte: toDate } } },
+      where: { order: { ...scope, createdAt: { gte: fromDate, lte: toDate } } },
       _sum: { quantity: true },
     }),
     prisma.menuItemViewEvent.groupBy({
       by: ["menuItemId"],
-      where: { menuItem: { restaurantId }, viewedAt: { gte: fromDate, lte: toDate } },
+      where: { menuItem: { ...scope }, viewedAt: { gte: fromDate, lte: toDate } },
       _count: { _all: true },
     }),
-    prisma.menuItem.findMany({ where: { restaurantId }, select: { id: true, name: true } }),
+    prisma.menuItem.findMany({ where: { ...scope }, select: { id: true, name: true } }),
     prisma.orderItem.findMany({
-      where: { order: { restaurantId, createdAt: { gte: fromDate, lte: toDate }, status: { not: "CANCELLED" } } },
+      where: { order: { ...scope, createdAt: { gte: fromDate, lte: toDate }, status: { not: "CANCELLED" } } },
       select: {
         menuItemId: true,
         nameSnapshot: true,
@@ -90,7 +90,8 @@ export default async function DashboardPage({
       sold: soldById.get(v.menuItemId) ?? 0,
     }));
 
-  // vendas por hora do dia (no fuso do restaurante), pra ver os horários de pico
+  // vendas por hora do dia (no fuso do restaurante, ou Lisboa na visão
+  // agregada de todos os clientes), pra ver os horários de pico
   const hourBuckets = Array.from({ length: 24 }, (_, hour) => ({ hour, qty: 0 }));
   for (const item of orderItemsWithOrder) {
     const hour = Math.floor(getCurrentMinutesInTimezone(timezone, item.order.createdAt) / 60);
@@ -119,6 +120,11 @@ export default async function DashboardPage({
 
   return (
     <div className="space-y-6">
+      {!restaurantId && (
+        <p className="rounded-xl border border-dashed bg-white px-4 py-2 text-sm text-neutral-500">
+          Visão agregada de todos os clientes — busque um cliente no topo pra ver só o dele.
+        </p>
+      )}
       <DateRangeFilter brandColor={brandColor} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

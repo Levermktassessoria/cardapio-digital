@@ -1,15 +1,17 @@
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { getRestaurantFilter } from "@/lib/session";
+import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
 import { AddCategoryForm } from "./AddCategoryForm";
 import { AddItemForm } from "./AddItemForm";
 import { ItemRow } from "./ItemRow";
 import { CategoryScheduleForm } from "./CategoryScheduleForm";
 
 export default async function CardapioPage() {
-  const session = await requireRestaurantSession();
+  const { restaurantId } = await getRestaurantFilter();
+  if (!restaurantId) return <SearchClientPlaceholder what="o cardápio" />;
 
   const categories = await prisma.menuCategory.findMany({
-    where: { restaurantId: session.user.restaurantId },
+    where: { restaurantId },
     orderBy: { order: "asc" },
     include: { items: { orderBy: { order: "asc" } } },
   });
