@@ -187,8 +187,8 @@ export function KdsBoard({
                     <div
                       key={tile.key}
                       onClick={isReady ? () => deliverTile(tile) : undefined}
-                      className={`rounded-lg border-2 border-neutral-200 p-3 ${
-                        isReady ? "cursor-pointer hover:border-neutral-300" : ""
+                      className={`rounded-lg border-2 p-3 ${
+                        isReady ? "cursor-pointer border-green-300 hover:border-green-400" : "border-neutral-200"
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -219,8 +219,12 @@ export function KdsBoard({
                                 e.stopPropagation();
                                 advanceItem(item);
                               }}
-                              className={`flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-md border p-2.5 hover:bg-neutral-50 ${
-                                late ? "border-red-300 bg-red-50" : "border-neutral-100"
+                              className={`flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-md border p-2.5 ${
+                                item.status === "READY"
+                                  ? "border-green-300 bg-green-50 hover:bg-green-100"
+                                  : late
+                                    ? "border-red-300 bg-red-50 hover:bg-red-100"
+                                    : "border-neutral-100 hover:bg-neutral-50"
                               }`}
                             >
                               <div className="min-w-0">
