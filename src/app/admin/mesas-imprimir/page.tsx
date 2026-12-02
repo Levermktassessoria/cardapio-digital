@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
 import { getRestaurantFilter } from "@/lib/session";
+import { getTableEntryPath } from "@/lib/restaurant-data";
 import { PrintButton } from "./PrintButton";
 
 export default async function ImprimirMesasPage({
@@ -30,7 +31,7 @@ export default async function ImprimirMesasPage({
 
   const tablesWithQr = await Promise.all(
     tables.map(async (table) => {
-      const url = `${siteUrl}/r/${restaurant.slug}/m/${table.code}`;
+      const url = `${siteUrl}${getTableEntryPath(restaurant, table)}`;
       const qrDataUrl = await QRCode.toDataURL(url, { width: 500, margin: 1 });
       return { ...table, url, qrDataUrl };
     })

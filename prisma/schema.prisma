@@ -56,6 +56,20 @@ model Restaurant {
   gaMeasurementId String?
   googleReviewUrl String?
 
+  // Página de boas-vindas (opcional, antes do cardápio) — se ativa, o QR
+  // code da mesa cai aqui em vez de ir direto pro cardápio, e o cliente
+  // escolhe entre ver o cardápio, avaliar ou seguir as redes sociais.
+  welcomePageEnabled Boolean @default(false)
+  welcomeTitle       String?
+  // "COLOR" | "IMAGE" — validado na aplicação
+  welcomeBackgroundType      String  @default("COLOR")
+  welcomeBackgroundColor     String?
+  welcomeBackgroundImageUrl  String?
+  welcomeMenuButtonText      String  @default("Ver cardápio")
+  welcomeReviewButtonText    String  @default("Avaliar")
+  welcomeInstagramUrl        String?
+  welcomeInstagramButtonText String  @default("Seguir no Instagram")
+
   users          User[]
   tables         Table[]
   categories     MenuCategory[]

@@ -1,0 +1,64 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireRestaurantSession } from "@/lib/session";
+import { logAudit } from "@/lib/audit";
+
+function revalidateWelcomePaths() {
+  revalidatePath("/admin/cardapio/boas-vindas");
+  revalidatePath("/admin/mesas");
+  revalidatePath("/admin/mesas-imprimir");
+}
+
+export async function updateWelcomePage(data: {
+  welcomePageEnabled: boolean;
+  welcomeTitle: string;
+  welcomeBackgroundType: "COLOR" | "IMAGE";
+  welcomeBackgroundColor: string;
+  welcomeMenuButtonText: string;
+  welcomeReviewButtonText: string;
+  welcomeInstagramUrl: string;
+  welcomeInstagramButtonText: string;
+}) {
+  const session = await requireRestaurantSession();
+  await prisma.restaurant.update({
+    where: { id: session.user.restaurantId },
+    data: {
+      welcomePageEnabled: data.welcomePageEnabled,
+      welcomeTitle: data.welcomeTitle.trim() || null,
+      welcomeBackgroundType: data.welcomeBackgroundType,
+      welcomeBackgroundColor: data.welcomeBackgroundColor || null,
+      welcomeMenuButtonText: data.welcomeMenuButtonText.trim() || "Ver cardápio",
+      welcomeReviewButtonText: data.welcomeReviewButtonText.trim() || "Avaliar",
+      welcomeInstagramUrl: data.welcomeInstagramUrl.trim() || null,
+      welcomeInstagramButtonText: data.welcomeInstagramButtonText.trim() || "Seguir no Instagram",
+    },
+  });
+  await logAudit({
+    actorEmail: session.user.email!,
+    actorRole: session.user.role,
+    action: "welcome_page.update",
+    targetType: "Restaurant",
+    targetId: session.user.restaurantId,
+  });
+  revalidateWelcomePaths();
+}
+
+export async function setWelcomeLogo(url: string | null) {
+  const session = await requireRestaurantSession();
+  await prisma.restaurant.update({
+    where: { id: session.user.restaurantId },
+    data: { logoUrl: url },
+  });
+  revalidateWelcomePaths();
+}
+
+export async function setWelcomeBackgroundImage(url: string | null) {
+  const session = await requireRestaurantSession();
+  await prisma.restaurant.update({
+    where: { id: session.user.restaurantId },
+    data: { welcomeBackgroundImageUrl: url },
+  });
+  revalidateWelcomePaths();
+}
