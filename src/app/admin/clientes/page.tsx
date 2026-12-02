@@ -58,7 +58,11 @@ export default async function ClientesPage() {
                       </span>
                     </td>
                     <td className="px-4 py-2">
-                      <ToggleActiveButton restaurantId={r.id} isActive={r.isActive} />
+                      <ToggleActiveButton
+                        restaurantId={r.id}
+                        restaurantName={r.name}
+                        isActive={r.isActive}
+                      />
                     </td>
                   </tr>
                 ))}
