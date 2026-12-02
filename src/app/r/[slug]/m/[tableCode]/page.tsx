@@ -1,5 +1,10 @@
 import { notFound } from "next/navigation";
-import { getRestaurantMenuBySlug, getTableByCode, discountedPriceCents } from "@/lib/restaurant-data";
+import {
+  getRestaurantMenuBySlug,
+  getTableByCode,
+  discountedPriceCents,
+  isRestaurantUsable,
+} from "@/lib/restaurant-data";
 import { sortCategoriesBySchedule } from "@/lib/menu-schedule";
 import { Pixels } from "@/components/Pixels";
 import { MenuView } from "./MenuView";
@@ -12,6 +17,17 @@ export default async function MenuPage({
   const data = await getRestaurantMenuBySlug(params.slug);
   if (!data) notFound();
   const { restaurant, discountByMenuItemId } = data;
+
+  if (!isRestaurantUsable(restaurant)) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-2 p-8 text-center">
+        <h1 className="text-lg font-semibold text-neutral-900">Cardápio indisponível</h1>
+        <p className="max-w-sm text-sm text-neutral-600">
+          Este restaurante está temporariamente indisponível. Tente novamente mais tarde.
+        </p>
+      </div>
+    );
+  }
 
   const table = await getTableByCode(params.tableCode);
   if (!table || table.restaurantId !== restaurant.id) notFound();

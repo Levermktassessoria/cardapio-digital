@@ -1,21 +1,25 @@
 import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { getRestaurantFilter } from "@/lib/session";
+import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
 import { AddTableForm } from "./AddTableForm";
 import { DeleteTableButton } from "./DeleteTableButton";
 
 export default async function MesasPage() {
-  const session = await requireSession();
+  const ctx = await getRestaurantFilter();
+  if (!ctx.restaurantId) return <SearchClientPlaceholder what="as mesas" />;
+  const { restaurantId, restaurantSlug } = ctx;
+
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
   const tables = await prisma.table.findMany({
-    where: { restaurantId: session.user.restaurantId },
+    where: { restaurantId },
     orderBy: { createdAt: "asc" },
   });
 
   const tablesWithQr = await Promise.all(
     tables.map(async (table) => {
-      const url = `${siteUrl}/r/${session.user.restaurantSlug}/m/${table.code}`;
+      const url = `${siteUrl}/r/${restaurantSlug}/m/${table.code}`;
       const qrDataUrl = await QRCode.toDataURL(url, { width: 220 });
       return { ...table, url, qrDataUrl };
     })

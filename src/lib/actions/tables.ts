@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { requireRestaurantSession } from "@/lib/session";
 
 function slugifyCode(input: string) {
   return input
@@ -14,7 +14,7 @@ function slugifyCode(input: string) {
 }
 
 export async function createTable(label: string) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: session.user.restaurantId },
   });
@@ -34,7 +34,7 @@ export async function createTable(label: string) {
 }
 
 export async function deleteTable(tableId: string) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   await prisma.table.deleteMany({
     where: { id: tableId, restaurantId: session.user.restaurantId },
   });

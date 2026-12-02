@@ -22,6 +22,9 @@ export async function POST(req: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
   }
+  if (!session.user.restaurantId) {
+    return NextResponse.json({ error: "Sem restaurante associado" }, { status: 403 });
+  }
 
   const formData = await req.formData();
   const file = formData.get("file");

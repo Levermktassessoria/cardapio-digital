@@ -14,6 +14,23 @@ datasource db {
 }
 
 // ---------------------------------------------------------------------------
+// Cliente (quem paga a agência) — pode ter um ou vários restaurantes.
+// Pausar o Client bloqueia todos os restaurantes dele de uma vez; um
+// restaurante também pode ser pausado individualmente (ex.: fechou uma
+// filial, as outras continuam no ar).
+// ---------------------------------------------------------------------------
+
+model Client {
+  id       String  @id @default(cuid())
+  name     String
+  isActive Boolean @default(true)
+
+  restaurants Restaurant[]
+
+  createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
 // Restaurante (tenant) e utilizadores
 // ---------------------------------------------------------------------------
 
@@ -22,6 +39,12 @@ model Restaurant {
   slug       String @unique
   name       String
   logoUrl    String?
+  // controlado pelo super admin — cliente que não paga fica pausado: cardápio
+  // público, cozinha/balcão e painel do dono ficam bloqueados até reativar
+  isActive   Boolean @default(true)
+
+  clientId String
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
   // cor principal usada no cardápio público (branding por restaurante)
   brandColor String @default("#111111")
   // fuso horário do restaurante (ex.: "Europe/Lisbon", "America/Sao_Paulo") —
@@ -50,11 +73,11 @@ model User {
   email        String @unique
   passwordHash String
   name         String
-  // "OWNER" | "STAFF" — validado na aplicação
+  // "SUPER_ADMIN" (agência, sem restaurantId) | "OWNER" | "STAFF" — validado na aplicação
   role         String @default("OWNER")
 
-  restaurantId String
-  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String?
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
 }
@@ -284,4 +307,24 @@ model Review {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Histórico de ações administrativas — login, pausar/reativar cliente, super
+// admin entrando como cliente, trocar senha, mudanças de cardápio/promoções/
+// configurações. Não registra cada pedido/prato (isso já aparece em Pedidos).
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id         String  @id @default(cuid())
+  actorEmail String
+  actorRole  String
+  action     String
+  targetType String?
+  targetId   String?
+  details    String?
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

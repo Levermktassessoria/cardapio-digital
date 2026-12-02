@@ -34,6 +34,7 @@ export async function getRestaurantMenuBySlug(slug: string) {
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug },
     include: {
+      client: { select: { isActive: true } },
       categories: {
         orderBy: { order: "asc" },
         include: {
@@ -65,4 +66,10 @@ export function discountedPriceCents(
 
 export async function getTableByCode(code: string) {
   return prisma.table.findUnique({ where: { code } });
+}
+
+// Um restaurante só funciona se ele E o cliente (que pode ter vários
+// restaurantes) estiverem ativos — pausar o cliente pausa tudo dele de uma vez.
+export function isRestaurantUsable(restaurant: { isActive: boolean; client: { isActive: boolean } }) {
+  return restaurant.isActive && restaurant.client.isActive;
 }

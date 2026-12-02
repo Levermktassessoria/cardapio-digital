@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { requireRestaurantSession } from "@/lib/session";
+import { logAudit } from "@/lib/audit";
 
 export async function createCategory(name: string) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   const count = await prisma.menuCategory.count({
     where: { restaurantId: session.user.restaurantId },
   });
@@ -28,7 +29,7 @@ export async function createMenuItem(data: {
   prepTimeMinutes: string;
   destination: string;
 }) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   const category = await prisma.menuCategory.findFirst({
     where: { id: data.categoryId, restaurantId: session.user.restaurantId },
   });
@@ -51,11 +52,19 @@ export async function createMenuItem(data: {
       order: count,
     },
   });
+  await logAudit({
+    actorEmail: session.user.email!,
+    actorRole: session.user.role,
+    action: "menu.item_create",
+    targetType: "Restaurant",
+    targetId: session.user.restaurantId,
+    details: `${data.name} (${(priceCents / 100).toFixed(2)}€)`,
+  });
   revalidatePath("/admin/cardapio");
 }
 
 export async function toggleItemAvailability(itemId: string, isAvailable: boolean) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
     data: { isAvailable },
@@ -64,15 +73,28 @@ export async function toggleItemAvailability(itemId: string, isAvailable: boolea
 }
 
 export async function deleteMenuItem(itemId: string) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
+  const item = await prisma.menuItem.findFirst({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+  });
   await prisma.menuItem.deleteMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
   });
+  if (item) {
+    await logAudit({
+      actorEmail: session.user.email!,
+      actorRole: session.user.role,
+      action: "menu.item_delete",
+      targetType: "Restaurant",
+      targetId: session.user.restaurantId,
+      details: item.name,
+    });
+  }
   revalidatePath("/admin/cardapio");
 }
 
 export async function toggleItemFeatured(itemId: string, isFeatured: boolean) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
     data: { isFeatured },
@@ -81,7 +103,7 @@ export async function toggleItemFeatured(itemId: string, isFeatured: boolean) {
 }
 
 export async function setItemImage(itemId: string, imageUrl: string) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
     data: { imageUrl },
@@ -90,7 +112,7 @@ export async function setItemImage(itemId: string, imageUrl: string) {
 }
 
 export async function setItemTags(itemId: string, tags: string) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   const normalized = tags
     .split(",")
     .map((t) => t.trim().toLowerCase())
@@ -104,7 +126,7 @@ export async function setItemTags(itemId: string, tags: string) {
 }
 
 export async function setItemPrepTime(itemId: string, minutes: string) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   const prepTimeMinutes = parsePrepTime(minutes);
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
@@ -114,7 +136,7 @@ export async function setItemPrepTime(itemId: string, minutes: string) {
 }
 
 export async function setItemDestination(itemId: string, destination: string) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
     data: { destination: destination === "COUNTER" ? "COUNTER" : "KITCHEN" },
@@ -123,7 +145,7 @@ export async function setItemDestination(itemId: string, destination: string) {
 }
 
 export async function setCategorySchedule(categoryId: string, startTime: string, endTime: string) {
-  const session = await requireSession();
+  const session = await requireRestaurantSession();
   const hasWindow = startTime.trim().length > 0 && endTime.trim().length > 0;
   await prisma.menuCategory.updateMany({
     where: { id: categoryId, restaurantId: session.user.restaurantId },

@@ -20,6 +20,7 @@ async function main() {
       name: "Tasca do Demo",
       brandColor: "#b4252b",
       googleReviewUrl: "https://g.page/r/exemplo/review",
+      client: { create: { name: "Tasca do Demo" } },
     },
   });
 
