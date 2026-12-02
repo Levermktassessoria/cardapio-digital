@@ -99,3 +99,14 @@ export async function getTableByCode(code: string) {
 export function isRestaurantUsable(restaurant: { isActive: boolean; client: { isActive: boolean } }) {
   return restaurant.isActive && restaurant.client.isActive;
 }
+
+// Caminho que o QR code da mesa deve apontar — se a página de boas-vindas
+// estiver ativa, o cliente cai nela primeiro (e escolhe cardápio/avaliação/
+// redes sociais); senão vai direto pro cardápio, como sempre foi.
+export function getTableEntryPath(
+  restaurant: { slug: string; welcomePageEnabled: boolean },
+  table: { code: string }
+) {
+  const base = `/r/${restaurant.slug}/m/${table.code}`;
+  return restaurant.welcomePageEnabled ? `${base}/boas-vindas` : base;
+}
