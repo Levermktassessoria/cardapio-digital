@@ -1,14 +1,24 @@
 import { prisma } from "@/lib/prisma";
 import { getRestaurantFilter } from "@/lib/session";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
+import { PageClientFilterBar } from "@/components/PageClientFilterBar";
 import { AddCategoryForm } from "./AddCategoryForm";
 import { AddItemForm } from "./AddItemForm";
 import { ItemRow } from "./ItemRow";
 import { CategoryScheduleForm } from "./CategoryScheduleForm";
 
 export default async function CardapioPage() {
-  const { restaurantId } = await getRestaurantFilter();
-  if (!restaurantId) return <SearchClientPlaceholder what="o cardápio" />;
+  const { session, restaurantId } = await getRestaurantFilter();
+  const isSuperAdmin = session.user.role === "SUPER_ADMIN";
+
+  if (!restaurantId) {
+    return (
+      <div className="space-y-6">
+        {isSuperAdmin && <PageClientFilterBar currentRestaurantName={session.user.restaurantName} />}
+        <SearchClientPlaceholder what="o cardápio" />
+      </div>
+    );
+  }
 
   const categories = await prisma.menuCategory.findMany({
     where: { restaurantId },
@@ -18,6 +28,7 @@ export default async function CardapioPage() {
 
   return (
     <div className="space-y-6">
+      {isSuperAdmin && <PageClientFilterBar currentRestaurantName={session.user.restaurantName} />}
       <AddCategoryForm />
 
       {categories.length === 0 && (

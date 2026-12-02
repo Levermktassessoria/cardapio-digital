@@ -1,12 +1,22 @@
 import { prisma } from "@/lib/prisma";
 import { getRestaurantFilter } from "@/lib/session";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
+import { PageClientFilterBar } from "@/components/PageClientFilterBar";
 import { AddPromotionForm } from "./AddPromotionForm";
 import { PromotionRow } from "./PromotionRow";
 
 export default async function PromocoesPage() {
-  const { restaurantId } = await getRestaurantFilter();
-  if (!restaurantId) return <SearchClientPlaceholder what="as promoções" />;
+  const { session, restaurantId } = await getRestaurantFilter();
+  const isSuperAdmin = session.user.role === "SUPER_ADMIN";
+
+  if (!restaurantId) {
+    return (
+      <div className="space-y-6">
+        {isSuperAdmin && <PageClientFilterBar currentRestaurantName={session.user.restaurantName} />}
+        <SearchClientPlaceholder what="as promoções" />
+      </div>
+    );
+  }
 
   const [promotions, menuItems] = await Promise.all([
     prisma.promotion.findMany({
@@ -22,6 +32,7 @@ export default async function PromocoesPage() {
 
   return (
     <div className="space-y-6">
+      {isSuperAdmin && <PageClientFilterBar currentRestaurantName={session.user.restaurantName} />}
       <AddPromotionForm menuItems={menuItems} />
       <div className="space-y-3">
         {promotions.map((promo) => (
