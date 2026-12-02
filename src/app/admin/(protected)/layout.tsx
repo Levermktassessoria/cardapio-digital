@@ -3,6 +3,7 @@ import { requireSession, requireRestaurantSession } from "@/lib/session";
 import { listSwitchableRestaurants } from "@/lib/actions/account";
 import { SignOutButton } from "./SignOutButton";
 import { RestaurantSwitcher } from "@/components/RestaurantSwitcher";
+import { ClientRestaurantPicker } from "@/components/ClientRestaurantPicker";
 
 const BASE_NAV = [
   { href: "/admin", label: "Dashboard" },
@@ -31,10 +32,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     email = baseSession.user.email!;
     headerTitle = <p className="font-semibold">Super admin</p>;
     restaurantSwitcherOrPicker = (
-      <p className="text-xs text-neutral-500">
-        Vendo: {baseSession.user.restaurantName ?? "todos os clientes"} — busque um cliente na
-        página pra trocar
-      </p>
+      <ClientRestaurantPicker currentRestaurantName={baseSession.user.restaurantName} />
     );
     if (baseSession.user.restaurantSlug) {
       kitchenScreens = [

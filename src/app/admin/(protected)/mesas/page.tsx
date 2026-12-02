@@ -2,22 +2,12 @@ import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
 import { getRestaurantFilter } from "@/lib/session";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
-import { PageClientFilterBar } from "@/components/PageClientFilterBar";
 import { AddTableForm } from "./AddTableForm";
 import { DeleteTableButton } from "./DeleteTableButton";
 
 export default async function MesasPage() {
   const ctx = await getRestaurantFilter();
-  const isSuperAdmin = ctx.session.user.role === "SUPER_ADMIN";
-
-  if (!ctx.restaurantId) {
-    return (
-      <div className="space-y-6">
-        {isSuperAdmin && <PageClientFilterBar currentRestaurantName={ctx.session.user.restaurantName} />}
-        <SearchClientPlaceholder what="as mesas" />
-      </div>
-    );
-  }
+  if (!ctx.restaurantId) return <SearchClientPlaceholder what="as mesas" />;
   const { restaurantId, restaurantSlug } = ctx;
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -37,7 +27,6 @@ export default async function MesasPage() {
 
   return (
     <div className="space-y-6">
-      {isSuperAdmin && <PageClientFilterBar currentRestaurantName={ctx.session.user.restaurantName} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <AddTableForm />
         {tablesWithQr.length > 0 && (

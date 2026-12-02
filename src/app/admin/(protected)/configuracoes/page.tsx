@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getRestaurantFilter } from "@/lib/session";
 import { listClients } from "@/lib/actions/super-admin";
-import { PageClientFilterBar } from "@/components/PageClientFilterBar";
 import { SettingsForm } from "./SettingsForm";
 import { ClientesForm } from "./ClientesForm";
 import { ToggleActiveButton } from "./ToggleActiveButton";
@@ -13,12 +12,6 @@ export default async function ConfiguracoesPage() {
 
   return (
     <div className="space-y-8">
-      {isSuperAdmin && (
-        <div className="max-w-xl">
-          <PageClientFilterBar currentRestaurantName={session.user.restaurantName} />
-        </div>
-      )}
-
       {restaurantId && <RestaurantSettings restaurantId={restaurantId} />}
 
       {isSuperAdmin && (

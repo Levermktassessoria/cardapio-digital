@@ -5,14 +5,13 @@ import { parseDateRangeParams, isOrderLate } from "@/lib/order-analytics";
 import { getCurrentMinutesInTimezone } from "@/lib/menu-schedule";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { HourlySalesChart } from "@/components/HourlySalesChart";
-import { PageClientFilterBar } from "@/components/PageClientFilterBar";
 
 export default async function DashboardPage({
   searchParams,
 }: {
   searchParams: { from?: string; to?: string };
 }) {
-  const { session, restaurantId } = await getRestaurantFilter();
+  const { restaurantId } = await getRestaurantFilter();
   const restaurant = restaurantId ? await prisma.restaurant.findUnique({ where: { id: restaurantId } }) : null;
   const brandColor = restaurant?.brandColor ?? "#171717";
   const timezone = restaurant?.timezone ?? "Europe/Lisbon";
@@ -121,12 +120,9 @@ export default async function DashboardPage({
 
   return (
     <div className="space-y-6">
-      {session.user.role === "SUPER_ADMIN" && (
-        <PageClientFilterBar currentRestaurantName={session.user.restaurantName} />
-      )}
       {!restaurantId && (
         <p className="rounded-xl border border-dashed bg-white px-4 py-2 text-sm text-neutral-500">
-          Visão agregada de todos os clientes — busque um cliente acima pra ver só o dele.
+          Visão agregada de todos os clientes — busque um cliente no topo pra ver só o dele.
         </p>
       )}
       <DateRangeFilter brandColor={brandColor} />

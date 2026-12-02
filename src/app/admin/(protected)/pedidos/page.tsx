@@ -3,7 +3,6 @@ import { getRestaurantFilter } from "@/lib/session";
 import { formatCents } from "@/lib/money";
 import { parseDateRangeParams, isOrderLate, isItemLate } from "@/lib/order-analytics";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
-import { PageClientFilterBar } from "@/components/PageClientFilterBar";
 import { StatusFilterChips } from "./StatusFilterChips";
 
 const ORDER_STATUS_LABEL: Record<string, string> = {
@@ -25,7 +24,7 @@ export default async function PedidosPage({
 }: {
   searchParams: { from?: string; to?: string; status?: string };
 }) {
-  const { session, restaurantId } = await getRestaurantFilter();
+  const { restaurantId } = await getRestaurantFilter();
   const restaurant = restaurantId ? await prisma.restaurant.findUnique({ where: { id: restaurantId } }) : null;
   const brandColor = restaurant?.brandColor ?? "#171717";
   const { fromDate, toDate } = parseDateRangeParams(searchParams.from, searchParams.to);
@@ -61,12 +60,9 @@ export default async function PedidosPage({
 
   return (
     <div className="space-y-4">
-      {session.user.role === "SUPER_ADMIN" && (
-        <PageClientFilterBar currentRestaurantName={session.user.restaurantName} />
-      )}
       {!restaurantId && (
         <p className="rounded-xl border border-dashed bg-white px-4 py-2 text-sm text-neutral-500">
-          Visão agregada de todos os clientes — busque um cliente acima pra ver só o dele.
+          Visão agregada de todos os clientes — busque um cliente no topo pra ver só o dele.
         </p>
       )}
       <DateRangeFilter brandColor={brandColor} />
