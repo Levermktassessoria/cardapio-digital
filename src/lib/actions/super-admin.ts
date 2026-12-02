@@ -1,6 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/session";
 
@@ -27,9 +28,16 @@ export async function listRestaurants() {
     slug: r.slug,
     name: r.name,
     createdAt: r.createdAt,
+    isActive: r.isActive,
     ownerEmail: r.users[0]?.email ?? null,
     orderCount: r._count.orders,
   }));
+}
+
+export async function setRestaurantActive(restaurantId: string, isActive: boolean) {
+  await requireSuperAdmin();
+  await prisma.restaurant.update({ where: { id: restaurantId }, data: { isActive } });
+  revalidatePath("/admin/clientes");
 }
 
 export type CreateClientResult =

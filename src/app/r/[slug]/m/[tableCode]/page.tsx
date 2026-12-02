@@ -13,6 +13,17 @@ export default async function MenuPage({
   if (!data) notFound();
   const { restaurant, discountByMenuItemId } = data;
 
+  if (!restaurant.isActive) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-2 p-8 text-center">
+        <h1 className="text-lg font-semibold text-neutral-900">Cardápio indisponível</h1>
+        <p className="max-w-sm text-sm text-neutral-600">
+          Este restaurante está temporariamente indisponível. Tente novamente mais tarde.
+        </p>
+      </div>
+    );
+  }
+
   const table = await getTableByCode(params.tableCode);
   if (!table || table.restaurantId !== restaurant.id) notFound();
 

@@ -17,9 +17,15 @@ export async function POST(req: NextRequest) {
   }
   const { tableCode, notes, destination } = parsed.data;
 
-  const table = await prisma.table.findUnique({ where: { code: tableCode } });
+  const table = await prisma.table.findUnique({
+    where: { code: tableCode },
+    include: { restaurant: { select: { isActive: true } } },
+  });
   if (!table) {
     return NextResponse.json({ error: "Mesa não encontrada" }, { status: 404 });
+  }
+  if (!table.restaurant.isActive) {
+    return NextResponse.json({ error: "Restaurante indisponível" }, { status: 403 });
   }
 
   const cart = await prisma.tableCart.findUnique({

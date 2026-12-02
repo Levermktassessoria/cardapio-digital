@@ -96,11 +96,16 @@ export function KdsBoard({
   otherScreenLabel?: string;
 }) {
   const [orders, setOrders] = useState<OrderView[]>([]);
+  const [suspended, setSuspended] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/orders?restaurantId=${restaurantId}&activeOnly=true`, {
       cache: "no-store",
     });
+    if (res.status === 403) {
+      setSuspended(true);
+      return;
+    }
     if (!res.ok) return;
     const data = await res.json();
     setOrders(data.orders);
@@ -140,6 +145,17 @@ export function KdsBoard({
   }
 
   const tiles = buildTiles(orders, destination);
+
+  if (suspended) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-2 p-8 text-center">
+        <h1 className="text-lg font-semibold text-neutral-900">Acesso pausado</h1>
+        <p className="max-w-sm text-sm text-neutral-600">
+          O acesso deste restaurante está temporariamente pausado.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-neutral-100 p-4">

@@ -31,9 +31,15 @@ export async function POST(req: NextRequest) {
   }
   const { tableCode, notes, destination, items } = parsed.data;
 
-  const table = await prisma.table.findUnique({ where: { code: tableCode } });
+  const table = await prisma.table.findUnique({
+    where: { code: tableCode },
+    include: { restaurant: { select: { isActive: true } } },
+  });
   if (!table) {
     return NextResponse.json({ error: "Mesa não encontrada" }, { status: 404 });
+  }
+  if (!table.restaurant.isActive) {
+    return NextResponse.json({ error: "Restaurante indisponível" }, { status: 403 });
   }
 
   const menuItems = await prisma.menuItem.findMany({
@@ -93,6 +99,14 @@ export async function GET(req: NextRequest) {
 
   if (!restaurantId) {
     return NextResponse.json({ error: "restaurantId é obrigatório" }, { status: 400 });
+  }
+
+  const restaurant = await prisma.restaurant.findUnique({
+    where: { id: restaurantId },
+    select: { isActive: true },
+  });
+  if (!restaurant?.isActive) {
+    return NextResponse.json({ error: "Restaurante indisponível" }, { status: 403 });
   }
 
   const orders = await prisma.order.findMany({

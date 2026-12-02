@@ -2,6 +2,7 @@ import { requireSuperAdmin } from "@/lib/session";
 import { listRestaurants } from "@/lib/actions/super-admin";
 import { SignOutButton } from "../(protected)/SignOutButton";
 import { ClientesForm } from "./ClientesForm";
+import { ToggleActiveButton } from "./ToggleActiveButton";
 
 export default async function ClientesPage() {
   const session = await requireSuperAdmin();
@@ -34,6 +35,8 @@ export default async function ClientesPage() {
                   <th className="px-4 py-2 font-medium">Login do dono</th>
                   <th className="px-4 py-2 font-medium">Pedidos</th>
                   <th className="px-4 py-2 font-medium">Criado em</th>
+                  <th className="px-4 py-2 font-medium">Status</th>
+                  <th className="px-4 py-2 font-medium"></th>
                 </tr>
               </thead>
               <tbody>
@@ -45,11 +48,23 @@ export default async function ClientesPage() {
                     <td className="px-4 py-2 text-neutral-500">
                       {new Intl.DateTimeFormat("pt-PT", { dateStyle: "medium" }).format(r.createdAt)}
                     </td>
+                    <td className="px-4 py-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                          r.isActive ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
+                        }`}
+                      >
+                        {r.isActive ? "Ativo" : "Pausado"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2">
+                      <ToggleActiveButton restaurantId={r.id} isActive={r.isActive} />
+                    </td>
                   </tr>
                 ))}
                 {restaurants.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-4 py-6 text-center text-neutral-400">
+                    <td colSpan={6} className="px-4 py-6 text-center text-neutral-400">
                       Nenhum cliente cadastrado ainda.
                     </td>
                   </tr>

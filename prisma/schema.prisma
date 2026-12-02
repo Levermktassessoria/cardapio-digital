@@ -22,6 +22,9 @@ model Restaurant {
   slug       String @unique
   name       String
   logoUrl    String?
+  // controlado pelo super admin — cliente que não paga fica pausado: cardápio
+  // público, cozinha/balcão e painel do dono ficam bloqueados até reativar
+  isActive   Boolean @default(true)
   // cor principal usada no cardápio público (branding por restaurante)
   brandColor String @default("#111111")
   // fuso horário do restaurante (ex.: "Europe/Lisbon", "America/Sao_Paulo") —
