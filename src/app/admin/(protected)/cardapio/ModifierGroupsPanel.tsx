@@ -388,7 +388,7 @@ function GroupEditor({
             <span>
               Soma ao preço do prato
               <span className="block text-xs text-neutral-400">
-                Pra extras/upsell (ex.: "+ bacon", "+ borda recheada"). Preço 0 = não cobra nada a mais.
+                Pra extras/upsell (ex.: “+ bacon”, “+ borda recheada”). Preço 0 = não cobra nada a mais.
               </span>
             </span>
           </label>
