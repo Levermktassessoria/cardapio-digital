@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRestaurantSession } from "@/lib/session";
+import { logAudit } from "@/lib/audit";
 
 export async function createCategory(name: string) {
   const session = await requireRestaurantSession();
@@ -51,6 +52,14 @@ export async function createMenuItem(data: {
       order: count,
     },
   });
+  await logAudit({
+    actorEmail: session.user.email!,
+    actorRole: session.user.role,
+    action: "menu.item_create",
+    targetType: "Restaurant",
+    targetId: session.user.restaurantId,
+    details: `${data.name} (${(priceCents / 100).toFixed(2)}€)`,
+  });
   revalidatePath("/admin/cardapio");
 }
 
@@ -65,9 +74,22 @@ export async function toggleItemAvailability(itemId: string, isAvailable: boolea
 
 export async function deleteMenuItem(itemId: string) {
   const session = await requireRestaurantSession();
+  const item = await prisma.menuItem.findFirst({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+  });
   await prisma.menuItem.deleteMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
   });
+  if (item) {
+    await logAudit({
+      actorEmail: session.user.email!,
+      actorRole: session.user.role,
+      action: "menu.item_delete",
+      targetType: "Restaurant",
+      targetId: session.user.restaurantId,
+      details: item.name,
+    });
+  }
   revalidatePath("/admin/cardapio");
 }
 

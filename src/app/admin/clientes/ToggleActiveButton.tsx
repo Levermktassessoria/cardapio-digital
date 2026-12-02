@@ -1,15 +1,17 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { setRestaurantActive } from "@/lib/actions/super-admin";
+import { setClientActive, setRestaurantActive } from "@/lib/actions/super-admin";
 
 export function ToggleActiveButton({
-  restaurantId,
-  restaurantName,
+  kind,
+  id,
+  name,
   isActive,
 }: {
-  restaurantId: string;
-  restaurantName: string;
+  kind: "client" | "restaurant";
+  id: string;
+  name: string;
   isActive: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -18,7 +20,11 @@ export function ToggleActiveButton({
   function confirmToggle() {
     setConfirming(false);
     startTransition(async () => {
-      await setRestaurantActive(restaurantId, !isActive);
+      if (kind === "client") {
+        await setClientActive(id, !isActive);
+      } else {
+        await setRestaurantActive(id, !isActive);
+      }
     });
   }
 
@@ -46,13 +52,13 @@ export function ToggleActiveButton({
             onClick={(e) => e.stopPropagation()}
           >
             <p className="text-sm text-neutral-900">
-              Tem certeza que quer {isActive ? "pausar" : "reativar"}{" "}
-              <strong>{restaurantName}</strong>?
+              Tem certeza que quer {isActive ? "pausar" : "reativar"} <strong>{name}</strong>?
             </p>
             {isActive && (
               <p className="mt-2 text-xs text-neutral-500">
-                O painel do dono, o cardápio público e a cozinha/balcão ficam bloqueados até
-                reativar.
+                {kind === "client"
+                  ? "Todos os restaurantes deste cliente ficam bloqueados até reativar."
+                  : "O painel do dono, o cardápio público e a cozinha/balcão deste restaurante ficam bloqueados até reativar."}
               </p>
             )}
             <div className="mt-5 flex gap-2">

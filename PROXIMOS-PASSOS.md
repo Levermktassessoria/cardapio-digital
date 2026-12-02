@@ -37,8 +37,11 @@ adivinhar só lendo o código.
 2. O `.env` já está nesta máquina — não precisa recriar nada pra rodar local
    (`npm install && npm run dev`).
 3. Qualquer mudança no `prisma/schema.prisma` precisa de `npx prisma db push`
-   antes de funcionar (o banco de dev e o de produção são **o mesmo banco**,
-   então isso já atualiza os dois).
+   — isso só atualiza o banco de **teste** (o que o `.env` local aponta). O
+   `npm run build` da Vercel já roda `prisma db push` sozinho a cada deploy,
+   então o banco de teste e o de produção (`cardapio-digital-producao`) se
+   atualizam cada um no seu próprio deploy — não precisa repetir o passo
+   manualmente lá, só esperar o deploy.
 4. Pra testar numa pré-visualização de verdade, o jeito que tem funcionado
    bem: pedir pro Claude usar o navegador embutido (ferramenta de preview) pra
    clicar e conferir antes de dar `git push`.
@@ -64,8 +67,24 @@ adivinhar só lendo o código.
   Mesas/QR codes (com impressão/PDF via navegador), Avaliações, Configurações
 - **Super admin da agência**: login normal em `/admin/login` com uma conta
   `role: "SUPER_ADMIN"` (sem `restaurantId`) cai direto em `/admin/clientes`
-  — lista todos os restaurantes (com dono, nº de pedidos, data) e cadastra
-  cliente novo por ali, sem precisar de senha solta nem terminal
+  — lista todos os **Clientes** (cada um pode ter 1 ou vários restaurantes),
+  cadastra cliente novo e adiciona mais restaurantes a um cliente existente
+- **Cliente (model `Client`) agrupa restaurantes** — pausar o cliente bloqueia
+  todos os restaurantes dele de uma vez (painel do dono, cardápio público,
+  cozinha/balcão); cada restaurante também pode ser pausado individualmente
+  dentro de um cliente ativo (ex.: fechou uma filial só)
+- **Super admin pode "entrar como" qualquer cliente** (botão "Acessar" em
+  `/admin/clientes`) sem logout/login — vira a mesma sessão, com um banner
+  "← Voltar pra super admin" pra sair. Fica registrado no Histórico
+  (`impersonate.start`)
+- **Dono com mais de um restaurante** (mesmo Cliente) ganha um seletor no
+  topo do painel pra trocar entre eles sem sair do sistema
+- **`/admin/conta`**: qualquer usuário logado (dono, staff, super admin) edita
+  o próprio nome/email/senha ali — escopado só à própria conta
+- **`/admin/historico`** (só super admin): log de ações administrativas —
+  login, criar/pausar/reativar cliente ou restaurante, entrar como cliente,
+  trocar a própria conta, mudanças de cardápio/configurações. Não guarda
+  cada pedido/prato (isso já tá em Pedidos)
 - `/onboarding`: só serve pra criar o **acesso de super admin** (bootstrap),
   ainda protegido pela senha de agência (`AGENCY_SECRET`) — é uma página de
   uso raro, só quando precisar criar mais um login de agência

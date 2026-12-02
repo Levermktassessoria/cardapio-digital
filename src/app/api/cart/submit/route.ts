@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { discountedPriceCents, getActivePromotionDiscountMap } from "@/lib/restaurant-data";
+import { discountedPriceCents, getActivePromotionDiscountMap, isRestaurantUsable } from "@/lib/restaurant-data";
 
 const submitSchema = z.object({
   tableCode: z.string().min(1),
@@ -19,12 +19,12 @@ export async function POST(req: NextRequest) {
 
   const table = await prisma.table.findUnique({
     where: { code: tableCode },
-    include: { restaurant: { select: { isActive: true } } },
+    include: { restaurant: { select: { isActive: true, client: { select: { isActive: true } } } } },
   });
   if (!table) {
     return NextResponse.json({ error: "Mesa não encontrada" }, { status: 404 });
   }
-  if (!table.restaurant.isActive) {
+  if (!isRestaurantUsable(table.restaurant)) {
     return NextResponse.json({ error: "Restaurante indisponível" }, { status: 403 });
   }
 

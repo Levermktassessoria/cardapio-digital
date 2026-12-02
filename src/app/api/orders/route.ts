@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { isRestaurantUsable } from "@/lib/restaurant-data";
 
 // A cozinha/balcão e o cliente fazem polling nesta rota — nunca pode vir de
 // cache (nem do Next, nem da CDN da Vercel), senão pedido novo não aparece
@@ -33,12 +34,12 @@ export async function POST(req: NextRequest) {
 
   const table = await prisma.table.findUnique({
     where: { code: tableCode },
-    include: { restaurant: { select: { isActive: true } } },
+    include: { restaurant: { select: { isActive: true, client: { select: { isActive: true } } } } },
   });
   if (!table) {
     return NextResponse.json({ error: "Mesa não encontrada" }, { status: 404 });
   }
-  if (!table.restaurant.isActive) {
+  if (!isRestaurantUsable(table.restaurant)) {
     return NextResponse.json({ error: "Restaurante indisponível" }, { status: 403 });
   }
 
@@ -103,9 +104,9 @@ export async function GET(req: NextRequest) {
 
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: restaurantId },
-    select: { isActive: true },
+    select: { isActive: true, client: { select: { isActive: true } } },
   });
-  if (!restaurant?.isActive) {
+  if (!restaurant || !isRestaurantUsable(restaurant)) {
     return NextResponse.json({ error: "Restaurante indisponível" }, { status: 403 });
   }
 

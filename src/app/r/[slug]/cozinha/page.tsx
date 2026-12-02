@@ -1,11 +1,15 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { KdsBoard } from "@/components/KdsBoard";
+import { isRestaurantUsable } from "@/lib/restaurant-data";
 
 export default async function CozinhaPage({ params }: { params: { slug: string } }) {
-  const restaurant = await prisma.restaurant.findUnique({ where: { slug: params.slug } });
+  const restaurant = await prisma.restaurant.findUnique({
+    where: { slug: params.slug },
+    include: { client: { select: { isActive: true } } },
+  });
   if (!restaurant) notFound();
-  if (!restaurant.isActive) {
+  if (!isRestaurantUsable(restaurant)) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-2 p-8 text-center">
         <h1 className="text-lg font-semibold text-neutral-900">Acesso pausado</h1>

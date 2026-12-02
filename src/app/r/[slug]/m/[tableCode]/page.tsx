@@ -1,5 +1,10 @@
 import { notFound } from "next/navigation";
-import { getRestaurantMenuBySlug, getTableByCode, discountedPriceCents } from "@/lib/restaurant-data";
+import {
+  getRestaurantMenuBySlug,
+  getTableByCode,
+  discountedPriceCents,
+  isRestaurantUsable,
+} from "@/lib/restaurant-data";
 import { sortCategoriesBySchedule } from "@/lib/menu-schedule";
 import { Pixels } from "@/components/Pixels";
 import { MenuView } from "./MenuView";
@@ -13,7 +18,7 @@ export default async function MenuPage({
   if (!data) notFound();
   const { restaurant, discountByMenuItemId } = data;
 
-  if (!restaurant.isActive) {
+  if (!isRestaurantUsable(restaurant)) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-2 p-8 text-center">
         <h1 className="text-lg font-semibold text-neutral-900">Cardápio indisponível</h1>

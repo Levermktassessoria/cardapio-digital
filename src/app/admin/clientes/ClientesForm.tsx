@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createRestaurantTenant, type CreateClientResult } from "@/lib/actions/super-admin";
+import { createClient, type CreateClientResult } from "@/lib/actions/super-admin";
 
 export function ClientesForm() {
   const router = useRouter();
-  const [restaurantName, setRestaurantName] = useState("");
+  const [clientName, setClientName] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [ownerPassword, setOwnerPassword] = useState("");
   const [pending, setPending] = useState(false);
@@ -16,11 +16,11 @@ export function ClientesForm() {
     e.preventDefault();
     setPending(true);
     setResult(null);
-    const res = await createRestaurantTenant({ restaurantName, ownerEmail, ownerPassword });
+    const res = await createClient({ clientName, ownerEmail, ownerPassword });
     setPending(false);
     setResult(res);
     if (res.ok) {
-      setRestaurantName("");
+      setClientName("");
       setOwnerEmail("");
       setOwnerPassword("");
       router.refresh();
@@ -56,11 +56,11 @@ export function ClientesForm() {
   return (
     <form onSubmit={submit} className="space-y-4 rounded-xl border bg-white p-6">
       <div>
-        <label className="mb-1 block text-sm text-neutral-600">Nome do restaurante</label>
+        <label className="mb-1 block text-sm text-neutral-600">Nome do cliente (restaurante)</label>
         <input
           required
-          value={restaurantName}
-          onChange={(e) => setRestaurantName(e.target.value)}
+          value={clientName}
+          onChange={(e) => setClientName(e.target.value)}
           className="w-full rounded-lg border px-3 py-2 text-sm text-neutral-900"
         />
       </div>

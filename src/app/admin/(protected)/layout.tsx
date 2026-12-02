@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { requireSession } from "@/lib/session";
+import { requireRestaurantSession } from "@/lib/session";
+import { listSwitchableRestaurants } from "@/lib/actions/account";
 import { SignOutButton } from "./SignOutButton";
+import { RestaurantSwitcher } from "@/components/RestaurantSwitcher";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const session = await requireSession();
-  if (session.user.role === "SUPER_ADMIN") redirect("/admin/clientes");
+  const session = await requireRestaurantSession();
   const slug = session.user.restaurantSlug;
+  const restaurants = await listSwitchableRestaurants();
 
   const NAV = [
     { href: "/admin", label: "Dashboard" },
@@ -16,6 +17,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/mesas", label: "Mesas / QR codes" },
     { href: "/admin/avaliacoes", label: "Avaliações" },
     { href: "/admin/configuracoes", label: "Configurações" },
+    { href: "/admin/conta", label: "Minha conta" },
   ];
 
   const SCREENS = [
@@ -25,12 +27,19 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="min-h-screen bg-neutral-50">
-      <header className="flex items-center justify-between border-b bg-white px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-white px-4 py-3">
         <div>
           <p className="font-semibold">{session.user.restaurantName}</p>
           <p className="text-xs text-neutral-500">{session.user.email}</p>
         </div>
-        <SignOutButton />
+        <div className="flex items-center gap-2">
+          <RestaurantSwitcher
+            currentRestaurantId={session.user.restaurantId}
+            restaurants={restaurants}
+            isImpersonating={session.user.role === "SUPER_ADMIN"}
+          />
+          <SignOutButton />
+        </div>
       </header>
       <nav className="flex overflow-x-auto border-b bg-white md:hidden">
         {NAV.map((item) => (

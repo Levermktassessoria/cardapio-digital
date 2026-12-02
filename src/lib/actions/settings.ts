@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRestaurantSession } from "@/lib/session";
+import { logAudit } from "@/lib/audit";
 
 export async function updateSettings(data: {
   name: string;
@@ -23,6 +24,14 @@ export async function updateSettings(data: {
       gaMeasurementId: data.gaMeasurementId || null,
       googleReviewUrl: data.googleReviewUrl || null,
     },
+  });
+  await logAudit({
+    actorEmail: session.user.email!,
+    actorRole: session.user.role,
+    action: "settings.update",
+    targetType: "Restaurant",
+    targetId: session.user.restaurantId,
+    details: data.name,
   });
   revalidatePath("/admin/configuracoes");
 }
