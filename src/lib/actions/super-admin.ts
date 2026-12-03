@@ -40,7 +40,7 @@ export async function listClients() {
       restaurants: {
         orderBy: { createdAt: "asc" },
         include: {
-          users: { select: { email: true }, where: { role: "OWNER" } },
+          users: { select: { id: true, email: true }, where: { role: "OWNER" } },
           _count: { select: { orders: true } },
         },
       },
@@ -62,6 +62,43 @@ export async function listClients() {
       orderCount: r._count.orders,
     })),
   }));
+}
+
+export type ResetOwnerPasswordResult = { ok: true } | { ok: false; error: string };
+
+// Único jeito de recuperar acesso hoje (sem envio de e-mail/"esqueci minha
+// senha") — a agência define uma senha nova pro dono direto por aqui.
+export async function resetOwnerPassword(
+  restaurantId: string,
+  newPassword: string
+): Promise<ResetOwnerPasswordResult> {
+  const session = await requireSuperAdmin();
+
+  if (newPassword.trim().length < 6) {
+    return { ok: false, error: "A password precisa ter pelo menos 6 caracteres." };
+  }
+
+  const owner = await prisma.user.findFirst({ where: { restaurantId, role: "OWNER" } });
+  if (!owner) {
+    return { ok: false, error: "Não encontrei o login do dono desse restaurante." };
+  }
+
+  await prisma.user.update({
+    where: { id: owner.id },
+    data: { passwordHash: await bcrypt.hash(newPassword, 10) },
+  });
+
+  await logAudit({
+    actorEmail: session.user.email!,
+    actorRole: "SUPER_ADMIN",
+    action: "owner.password_reset",
+    targetType: "Restaurant",
+    targetId: restaurantId,
+    details: owner.email,
+  });
+
+  revalidatePath("/admin/configuracoes");
+  return { ok: true };
 }
 
 export async function setClientActive(clientId: string, isActive: boolean) {
