@@ -22,12 +22,16 @@ function revalidateAll() {
 type TextRef = { key: string; text: string };
 
 async function collectTranslatableTexts(restaurantId: string): Promise<TextRef[]> {
-  const [categories, items, tags, groups, options, restaurant] = await Promise.all([
+  const [categories, items, tags, groups, options, promotions, restaurant] = await Promise.all([
     prisma.menuCategory.findMany({ where: { restaurantId }, select: { id: true, name: true } }),
-    prisma.menuItem.findMany({ where: { restaurantId }, select: { id: true, name: true, description: true } }),
+    prisma.menuItem.findMany({
+      where: { restaurantId },
+      select: { id: true, name: true, description: true, dietaryTags: true },
+    }),
     prisma.menuTag.findMany({ where: { restaurantId }, select: { id: true, name: true, description: true } }),
     prisma.modifierGroup.findMany({ where: { restaurantId }, select: { id: true, name: true } }),
     prisma.modifierOption.findMany({ where: { group: { restaurantId } }, select: { id: true, name: true } }),
+    prisma.promotion.findMany({ where: { restaurantId }, select: { id: true, title: true } }),
     prisma.restaurant.findUnique({
       where: { id: restaurantId },
       select: {
@@ -48,16 +52,26 @@ async function collectTranslatableTexts(restaurantId: string): Promise<TextRef[]
   };
 
   categories.forEach((c) => push("MenuCategory", c.id, "name", c.name));
+  const dietaryTagValues = new Set<string>();
   items.forEach((i) => {
     push("MenuItem", i.id, "name", i.name);
     push("MenuItem", i.id, "description", i.description);
+    (i.dietaryTags ?? "")
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .forEach((t) => dietaryTagValues.add(t));
   });
+  // tags dietéticas são texto livre repetido em vários pratos (ex.:
+  // "vegetariano") — traduz cada valor distinto uma vez só, não por prato
+  dietaryTagValues.forEach((value) => push("DietaryTag", value, "label", value));
   tags.forEach((tag) => {
     push("MenuTag", tag.id, "name", tag.name);
     push("MenuTag", tag.id, "description", tag.description);
   });
   groups.forEach((g) => push("ModifierGroup", g.id, "name", g.name));
   options.forEach((o) => push("ModifierOption", o.id, "name", o.name));
+  promotions.forEach((p) => push("Promotion", p.id, "title", p.title));
 
   if (restaurant) {
     push("Restaurant", restaurantId, "highlightSectionTitle", restaurant.highlightSectionTitle);
@@ -155,13 +169,17 @@ export async function listTranslationsForReview(language: Lang) {
   const session = await requireRestaurantSession();
   const restaurantId = session.user.restaurantId;
 
-  const [translations, categories, items, tags, groups, options] = await Promise.all([
+  const [translations, categories, items, tags, groups, options, promotions] = await Promise.all([
     prisma.translation.findMany({ where: { restaurantId, language } }),
     prisma.menuCategory.findMany({ where: { restaurantId }, select: { id: true, name: true } }),
-    prisma.menuItem.findMany({ where: { restaurantId }, select: { id: true, name: true, description: true } }),
+    prisma.menuItem.findMany({
+      where: { restaurantId },
+      select: { id: true, name: true, description: true, dietaryTags: true },
+    }),
     prisma.menuTag.findMany({ where: { restaurantId }, select: { id: true, name: true, description: true } }),
     prisma.modifierGroup.findMany({ where: { restaurantId }, select: { id: true, name: true } }),
     prisma.modifierOption.findMany({ where: { group: { restaurantId } }, select: { id: true, name: true } }),
+    prisma.promotion.findMany({ where: { restaurantId }, select: { id: true, title: true } }),
   ]);
 
   const map = new Map(translations.map((tr) => [`${tr.entityType}:${tr.entityId}:${tr.field}`, tr.text]));
@@ -186,16 +204,24 @@ export async function listTranslationsForReview(language: Lang) {
   };
 
   categories.forEach((c) => add("MenuCategory", c.id, "name", c.name, "Categorias"));
+  const dietaryTagValues = new Set<string>();
   items.forEach((i) => {
     add("MenuItem", i.id, "name", i.name, "Pratos");
     add("MenuItem", i.id, "description", i.description, "Pratos");
+    (i.dietaryTags ?? "")
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .forEach((t) => dietaryTagValues.add(t));
   });
+  dietaryTagValues.forEach((value) => add("DietaryTag", value, "label", value, "Tags dietéticas (vegetariano, etc.)"));
   tags.forEach((tag) => {
     add("MenuTag", tag.id, "name", tag.name, "Tags");
     add("MenuTag", tag.id, "description", tag.description, "Tags");
   });
   groups.forEach((g) => add("ModifierGroup", g.id, "name", g.name, "Modificadores"));
   options.forEach((o) => add("ModifierOption", o.id, "name", o.name, "Modificadores"));
+  promotions.forEach((p) => add("Promotion", p.id, "title", p.title, "Promoções"));
 
   return rows;
 }
