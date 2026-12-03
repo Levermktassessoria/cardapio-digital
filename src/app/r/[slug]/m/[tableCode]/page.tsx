@@ -51,6 +51,8 @@ export default async function MenuPage({
         tableCode={params.tableCode}
         categories={categories}
         theme={theme}
+        highlightTitle={restaurant.highlightSectionTitle}
+        highlightDescription={restaurant.highlightSectionDescription}
       />
     </>
   );

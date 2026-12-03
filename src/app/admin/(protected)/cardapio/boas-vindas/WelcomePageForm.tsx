@@ -50,7 +50,15 @@ function ColorField({
   );
 }
 
-export function WelcomePageForm({ restaurant }: { restaurant: Restaurant }) {
+export function WelcomePageForm({
+  restaurant,
+  activeThemeDecoration,
+  activeThemeName,
+}: {
+  restaurant: Restaurant;
+  activeThemeDecoration: string;
+  activeThemeName: string | null;
+}) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(restaurant.welcomePageEnabled);
   const [title, setTitle] = useState(restaurant.welcomeTitle ?? "");
@@ -344,10 +352,16 @@ export function WelcomePageForm({ restaurant }: { restaurant: Restaurant }) {
               reviewButtonText={reviewButtonText}
               instagramUrl={instagramUrl || null}
               instagramButtonText={instagramButtonText}
+              decoration={activeThemeDecoration}
               interactive={false}
             />
           </div>
         </div>
+        <p className="mt-2 text-center text-xs text-neutral-400">
+          {activeThemeName
+            ? `Efeito de tela seguindo o modelo "${activeThemeName}" do cardápio.`
+            : "Sem efeito de tela — ative um modelo em Cardápio > Central de modelos."}
+        </p>
       </div>
     </div>
   );

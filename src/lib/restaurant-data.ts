@@ -1,7 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { sortCategoriesBySchedule } from "@/lib/menu-schedule";
 
-export type DiscountInfo = { title: string; discountType: string; discountValue: number };
+export type DiscountInfo = {
+  title: string;
+  discountType: string;
+  discountValue: number;
+  badgeColor: string | null;
+};
 
 export async function getActivePromotionDiscountMap(
   restaurantId: string
@@ -25,6 +30,7 @@ export async function getActivePromotionDiscountMap(
         title: promo.title,
         discountType: promo.discountType,
         discountValue: promo.discountValue,
+        badgeColor: promo.badgeColor,
       });
     }
   }
@@ -85,9 +91,14 @@ export function discountedPriceCents(
 export function effectiveDiscount(
   menuItem: { discountType: string | null; discountValue: number | null },
   promotionDiscount?: DiscountInfo
-): { title: string | null; discountType: string; discountValue: number } | undefined {
+): { title: string | null; discountType: string; discountValue: number; badgeColor: string | null } | undefined {
   if (menuItem.discountType && menuItem.discountValue !== null) {
-    return { title: null, discountType: menuItem.discountType, discountValue: menuItem.discountValue };
+    return {
+      title: null,
+      discountType: menuItem.discountType,
+      discountValue: menuItem.discountValue,
+      badgeColor: null,
+    };
   }
   if (promotionDiscount) return promotionDiscount;
   return undefined;
@@ -191,6 +202,7 @@ export function buildMenuViewCategories(
         priceCents: item.priceCents,
         finalPriceCents: discountedPriceCents(item.priceCents, discount),
         promotionTitle: discount?.title ?? null,
+        promotionBadgeColor: discount?.badgeColor ?? null,
         isFeatured: item.isFeatured,
         dietaryTags: item.dietaryTags
           ? item.dietaryTags.split(",").map((t: string) => t.trim()).filter(Boolean)

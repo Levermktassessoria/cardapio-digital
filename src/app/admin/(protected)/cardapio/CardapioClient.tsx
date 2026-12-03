@@ -7,6 +7,7 @@ import { AddCategoryForm } from "./AddCategoryForm";
 import { CategoryScheduleForm } from "./CategoryScheduleForm";
 import { ProductEditDrawer, type ProductItem } from "./ProductEditDrawer";
 import { ModifierGroupsPanel } from "./ModifierGroupsPanel";
+import { HighlightSectionForm } from "./HighlightSectionForm";
 
 type CategoryView = {
   id: string;
@@ -19,9 +20,13 @@ type CategoryView = {
 export function CardapioClient({
   categories,
   environments,
+  highlightSectionTitle,
+  highlightSectionDescription,
 }: {
   categories: CategoryView[];
   environments: { id: string; name: string }[];
+  highlightSectionTitle: string;
+  highlightSectionDescription: string;
 }) {
   const router = useRouter();
   const [editingItem, setEditingItem] = useState<ProductItem | null>(null);
@@ -43,6 +48,11 @@ export function CardapioClient({
           Gerir modificadores
         </button>
       </div>
+
+      <HighlightSectionForm
+        highlightSectionTitle={highlightSectionTitle}
+        highlightSectionDescription={highlightSectionDescription}
+      />
 
       {categories.length === 0 && (
         <p className="text-sm text-neutral-500">Crie uma categoria pra começar a adicionar pratos.</p>

@@ -15,7 +15,7 @@ export default async function BoasVindasPage({
 }) {
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug: params.slug },
-    include: { client: { select: { isActive: true } } },
+    include: { client: { select: { isActive: true } }, activeMenuTheme: true },
   });
   if (!restaurant) notFound();
 
@@ -64,6 +64,7 @@ export default async function BoasVindasPage({
         menuHref={menuHref}
         reviewHref={reviewHref}
         reviewOpensNewTab={!!restaurant.googleReviewUrl}
+        decoration={restaurant.activeMenuTheme?.decoration ?? "none"}
         interactive
       />
     </div>

@@ -45,6 +45,7 @@ type MenuItemView = {
   priceCents: number;
   finalPriceCents: number;
   promotionTitle: string | null;
+  promotionBadgeColor: string | null;
   isFeatured: boolean;
   dietaryTags: string[];
   tags: MenuTagView[];
@@ -107,6 +108,8 @@ export function MenuView({
   tableCode,
   categories,
   theme,
+  highlightTitle = "Sugestões da casa",
+  highlightDescription = "O que a gente mais recomenda",
   previewMode = false,
 }: {
   restaurantSlug: string;
@@ -118,6 +121,8 @@ export function MenuView({
   tableCode: string;
   categories: Category[];
   theme?: MenuThemeView | null;
+  highlightTitle?: string;
+  highlightDescription?: string;
   previewMode?: boolean;
 }) {
   const accentColor = theme?.primaryColor ?? brandColor;
@@ -387,13 +392,13 @@ export function MenuView({
   function ItemCard({ item }: { item: MenuItemView }) {
     const badge = item.isFeatured || item.promotionTitle;
     const badgeLabel = item.promotionTitle ?? "Mais pedido";
-    const badgeColor = item.promotionTitle ? "#d97706" : accentColor;
+    const badgeColor = item.promotionTitle ? item.promotionBadgeColor ?? accentColor : accentColor;
 
     if (cardStyle === "overlay") {
       return (
         <button
           onClick={() => openItem(item)}
-          className="relative flex aspect-[3/4] flex-col overflow-hidden rounded-2xl text-left shadow-sm transition active:scale-[0.98]"
+          className="relative block aspect-[3/4] w-full overflow-hidden rounded-2xl text-left shadow-sm transition active:scale-[0.98]"
         >
           {item.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -412,7 +417,7 @@ export function MenuView({
               {badgeLabel}
             </span>
           )}
-          <div className="relative mt-auto flex flex-col gap-0.5 p-3 text-white">
+          <div className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-3 text-white">
             {item.tags.length > 0 && <TagBadges tags={item.tags} />}
             <p className={`line-clamp-1 text-sm font-semibold drop-shadow ${productFont}`}>{item.name}</p>
             <div className="flex items-baseline gap-1.5">
@@ -471,7 +476,7 @@ export function MenuView({
   }
 
   return (
-    <div className={`min-h-screen pb-28 ${theme ? "" : "bg-neutral-50"}`} style={pageBackground}>
+    <div className={`relative min-h-screen pb-28 ${theme ? "" : "bg-neutral-50"}`} style={pageBackground}>
       {theme && <ThemeDecorations decoration={theme.decoration} />}
 
       {previewMode && (
@@ -546,9 +551,9 @@ export function MenuView({
           </div>
 
           {!isFiltering && highlightItems.length > 0 && (
-            <div className="border-b bg-white p-4">
-              <h2 className={`text-lg font-semibold text-neutral-900 ${categoryFont}`}>Sugestões da casa</h2>
-              <p className="mb-3 text-xs text-neutral-500">O que a gente mais recomenda</p>
+            <div className={theme ? "p-4" : "border-b bg-white p-4"}>
+              <h2 className={`text-lg font-semibold text-neutral-900 ${categoryFont}`}>{highlightTitle}</h2>
+              {highlightDescription && <p className="mb-3 text-xs text-neutral-500">{highlightDescription}</p>}
               <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
                 {highlightItems.map((item) => (
                   <div key={item.id} className="w-40 shrink-0">
@@ -705,7 +710,11 @@ export function MenuView({
               {(selectedItem.isFeatured || selectedItem.promotionTitle) && (
                 <span
                   className="absolute left-3 top-3 rounded-full px-2 py-1 text-xs font-semibold text-white shadow"
-                  style={{ backgroundColor: selectedItem.promotionTitle ? "#d97706" : accentColor }}
+                  style={{
+                    backgroundColor: selectedItem.promotionTitle
+                      ? selectedItem.promotionBadgeColor ?? accentColor
+                      : accentColor,
+                  }}
                 >
                   {selectedItem.promotionTitle ?? "Mais pedido"}
                 </span>

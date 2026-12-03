@@ -58,7 +58,10 @@ body {
 }
 
 .theme-decor-piece {
-  position: fixed;
+  /* absolute (não fixed) de propósito — assim fica confinado no container
+     mais próximo com position:relative, seja a página real (altura de
+     tela toda) ou a moldura pequena do preview no painel admin */
+  position: absolute;
   top: -5vh;
   animation-name: theme-fall;
   animation-timing-function: linear;

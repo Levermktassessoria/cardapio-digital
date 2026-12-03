@@ -75,6 +75,12 @@ model Restaurant {
   welcomeInstagramUrl        String?
   welcomeInstagramButtonText String  @default("Seguir no Instagram")
 
+  // Título/descrição da seção automática de destaques no cardápio público
+  // (pratos marcados "Destacar" ou com promoção ativa) — editável porque
+  // antes ficava fixo em português, sem dar pra adaptar ao idioma do cliente.
+  highlightSectionTitle       String @default("Sugestões da casa")
+  highlightSectionDescription String @default("O que a gente mais recomenda")
+
   // Tema visual do cardápio (sazonal ou criado do zero) — opcional. Nulo =
   // cardápio no visual padrão, sem nenhum tema aplicado.
   activeMenuThemeId String?
@@ -438,6 +444,10 @@ model Promotion {
   isActive      Boolean   @default(true)
   startsAt      DateTime?
   endsAt        DateTime?
+  // cor do selo mostrado no cardápio público (ex.: "Promoção") — editável
+  // pra poder usar a cor da identidade do restaurante em vez de ficar preso
+  // num laranja fixo; nulo = usa a cor principal do tema/marca
+  badgeColor String?
 
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)

@@ -4,11 +4,12 @@ import { useState } from "react";
 import type { MenuItem } from "@prisma/client";
 import { createPromotion } from "@/lib/actions/promotions";
 
-export function AddPromotionForm({ menuItems }: { menuItems: MenuItem[] }) {
+export function AddPromotionForm({ menuItems, defaultColor }: { menuItems: MenuItem[]; defaultColor: string }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [discountType, setDiscountType] = useState<"PERCENT" | "FIXED_AMOUNT">("PERCENT");
   const [discountValue, setDiscountValue] = useState("");
+  const [badgeColor, setBadgeColor] = useState(defaultColor);
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
 
@@ -20,7 +21,14 @@ export function AddPromotionForm({ menuItems }: { menuItems: MenuItem[] }) {
     e.preventDefault();
     if (!title.trim() || !discountValue.trim() || selected.length === 0) return;
     setPending(true);
-    await createPromotion({ title: title.trim(), description, discountType, discountValue, menuItemIds: selected });
+    await createPromotion({
+      title: title.trim(),
+      description,
+      discountType,
+      discountValue,
+      badgeColor,
+      menuItemIds: selected,
+    });
     setTitle("");
     setDescription("");
     setDiscountValue("");
@@ -45,7 +53,7 @@ export function AddPromotionForm({ menuItems }: { menuItems: MenuItem[] }) {
           className="min-w-[160px] flex-1 rounded-lg border px-3 py-2 text-sm"
         />
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <select
           value={discountType}
           onChange={(e) => setDiscountType(e.target.value as "PERCENT" | "FIXED_AMOUNT")}
@@ -60,6 +68,15 @@ export function AddPromotionForm({ menuItems }: { menuItems: MenuItem[] }) {
           placeholder={discountType === "PERCENT" ? "10" : "1,50"}
           className="w-28 rounded-lg border px-3 py-2 text-sm"
         />
+        <label className="flex items-center gap-2 text-sm text-neutral-600">
+          Cor do selo
+          <input
+            type="color"
+            value={badgeColor}
+            onChange={(e) => setBadgeColor(e.target.value)}
+            className="h-9 w-12 rounded-lg border"
+          />
+        </label>
       </div>
       <div>
         <p className="mb-1 text-sm text-neutral-600">Aplicar a:</p>

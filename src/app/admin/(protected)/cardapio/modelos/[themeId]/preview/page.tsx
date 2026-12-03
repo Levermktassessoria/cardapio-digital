@@ -43,6 +43,8 @@ export default async function ThemePreviewPage({ params }: { params: { themeId: 
           tableCode="preview"
           categories={categories}
           theme={toMenuThemeView(theme)}
+          highlightTitle={data.restaurant.highlightSectionTitle}
+          highlightDescription={data.restaurant.highlightSectionDescription}
           previewMode
         />
       </div>
