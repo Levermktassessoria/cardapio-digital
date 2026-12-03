@@ -22,7 +22,7 @@ function revalidateAll() {
 type TextRef = { key: string; text: string };
 
 async function collectTranslatableTexts(restaurantId: string): Promise<TextRef[]> {
-  const [categories, items, tags, groups, options, promotions, restaurant] = await Promise.all([
+  const [categories, items, tags, groups, options, promotions, featuredGroups, restaurant] = await Promise.all([
     prisma.menuCategory.findMany({ where: { restaurantId }, select: { id: true, name: true, description: true } }),
     prisma.menuItem.findMany({
       where: { restaurantId },
@@ -32,11 +32,10 @@ async function collectTranslatableTexts(restaurantId: string): Promise<TextRef[]
     prisma.modifierGroup.findMany({ where: { restaurantId }, select: { id: true, name: true } }),
     prisma.modifierOption.findMany({ where: { group: { restaurantId } }, select: { id: true, name: true } }),
     prisma.promotion.findMany({ where: { restaurantId }, select: { id: true, title: true } }),
+    prisma.featuredGroup.findMany({ where: { restaurantId }, select: { id: true, name: true, description: true } }),
     prisma.restaurant.findUnique({
       where: { id: restaurantId },
       select: {
-        highlightSectionTitle: true,
-        highlightSectionDescription: true,
         welcomeTitle: true,
         welcomeMenuButtonText: true,
         welcomeReviewButtonText: true,
@@ -75,10 +74,12 @@ async function collectTranslatableTexts(restaurantId: string): Promise<TextRef[]
   groups.forEach((g) => push("ModifierGroup", g.id, "name", g.name));
   options.forEach((o) => push("ModifierOption", o.id, "name", o.name));
   promotions.forEach((p) => push("Promotion", p.id, "title", p.title));
+  featuredGroups.forEach((g) => {
+    push("FeaturedGroup", g.id, "name", g.name);
+    push("FeaturedGroup", g.id, "description", g.description);
+  });
 
   if (restaurant) {
-    push("Restaurant", restaurantId, "highlightSectionTitle", restaurant.highlightSectionTitle);
-    push("Restaurant", restaurantId, "highlightSectionDescription", restaurant.highlightSectionDescription);
     push("Restaurant", restaurantId, "welcomeTitle", restaurant.welcomeTitle);
     push("Restaurant", restaurantId, "welcomeMenuButtonText", restaurant.welcomeMenuButtonText);
     push("Restaurant", restaurantId, "welcomeReviewButtonText", restaurant.welcomeReviewButtonText);
@@ -172,7 +173,7 @@ export async function listTranslationsForReview(language: Lang) {
   const session = await requireRestaurantSession();
   const restaurantId = session.user.restaurantId;
 
-  const [translations, categories, items, tags, groups, options, promotions] = await Promise.all([
+  const [translations, categories, items, tags, groups, options, promotions, featuredGroups] = await Promise.all([
     prisma.translation.findMany({ where: { restaurantId, language } }),
     prisma.menuCategory.findMany({ where: { restaurantId }, select: { id: true, name: true, description: true } }),
     prisma.menuItem.findMany({
@@ -183,6 +184,7 @@ export async function listTranslationsForReview(language: Lang) {
     prisma.modifierGroup.findMany({ where: { restaurantId }, select: { id: true, name: true } }),
     prisma.modifierOption.findMany({ where: { group: { restaurantId } }, select: { id: true, name: true } }),
     prisma.promotion.findMany({ where: { restaurantId }, select: { id: true, title: true } }),
+    prisma.featuredGroup.findMany({ where: { restaurantId }, select: { id: true, name: true, description: true } }),
   ]);
 
   const map = new Map(translations.map((tr) => [`${tr.entityType}:${tr.entityId}:${tr.field}`, tr.text]));
@@ -228,6 +230,10 @@ export async function listTranslationsForReview(language: Lang) {
   groups.forEach((g) => add("ModifierGroup", g.id, "name", g.name, "Modificadores"));
   options.forEach((o) => add("ModifierOption", o.id, "name", o.name, "Modificadores"));
   promotions.forEach((p) => add("Promotion", p.id, "title", p.title, "Promoções"));
+  featuredGroups.forEach((g) => {
+    add("FeaturedGroup", g.id, "name", g.name, "Grupos de destaque");
+    add("FeaturedGroup", g.id, "description", g.description, "Grupos de destaque");
+  });
 
   return rows;
 }

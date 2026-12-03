@@ -75,18 +75,13 @@ model Restaurant {
   welcomeInstagramUrl        String?
   welcomeInstagramButtonText String  @default("Seguir no Instagram")
 
-  // Título/descrição da seção automática de destaques no cardápio público
-  // (pratos marcados "Destacar" ou com promoção ativa) — editável porque
-  // antes ficava fixo em português, sem dar pra adaptar ao idioma do cliente.
-  highlightSectionTitle       String @default("Sugestões da casa")
-  highlightSectionDescription String @default("O que a gente mais recomenda")
-
   // Tema visual do cardápio (sazonal ou criado do zero) — opcional. Nulo =
   // cardápio no visual padrão, sem nenhum tema aplicado.
   activeMenuThemeId String?
   activeMenuTheme   MenuTheme?  @relation("ActiveTheme", fields: [activeMenuThemeId], references: [id], onDelete: SetNull)
   menuThemes        MenuTheme[] @relation("OwnedThemes")
   menuTags          MenuTag[]
+  featuredGroups    FeaturedGroup[]
   translations      Translation[]
   // idiomas extras "adquiridos" além do português (sempre disponível), ex.:
   // ["en", "es"] — controla quais aparecem no seletor de idioma pro cliente
@@ -338,6 +333,28 @@ model MenuCategory {
   items MenuItem[]
 }
 
+// Prateleira de destaque com horário próprio (ex.: "Destaques do almoço",
+// "Café da manhã") — fora do horário ela SOME inteira do cardápio público
+// (diferente da MenuCategory, que só reordena, nunca esconde). Nulo em
+// startTime/endTime = sempre ativa (é assim que a antiga "Sugestões da
+// casa", sem horário, continua funcionando). O prato continua aparecendo
+// normalmente na sua categoria de verdade o tempo todo — entrar/sair de um
+// grupo de destaque é só uma segunda vitrine em cima do mesmo prato, nunca
+// duplica preço nem mexe no pedido.
+model FeaturedGroup {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+  startTime   String?
+  endTime     String?
+  order       Int     @default(0)
+
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  items MenuItem[]
+}
+
 model MenuItem {
   id          String  @id @default(cuid())
   name        String
@@ -345,8 +362,10 @@ model MenuItem {
   priceCents  Int
   imageUrl    String?
   isAvailable Boolean @default(true)
-  // destaque visual no cardápio (badge "Mais Pedido"), ligado manualmente pelo dono
-  isFeatured  Boolean @default(false)
+  // a qual grupo de destaque (ver FeaturedGroup) este prato pertence agora,
+  // se algum — nulo = não está em destaque. Independente da categoryId.
+  featuredGroupId String?
+  featuredGroup   FeaturedGroup? @relation(fields: [featuredGroupId], references: [id], onDelete: SetNull)
   // tags dietéticas separadas por vírgula (ex.: "vegetariano,sem lactose"), usadas
   // pra gerar os filtros do cardápio público
   dietaryTags String?

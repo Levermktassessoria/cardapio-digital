@@ -98,11 +98,17 @@ export async function deleteMenuItem(itemId: string) {
   revalidatePath("/admin/cardapio");
 }
 
-export async function toggleItemFeatured(itemId: string, isFeatured: boolean) {
+export async function setItemFeaturedGroup(itemId: string, featuredGroupId: string | null) {
   const session = await requireRestaurantSession();
+  if (featuredGroupId) {
+    const group = await prisma.featuredGroup.findFirst({
+      where: { id: featuredGroupId, restaurantId: session.user.restaurantId },
+    });
+    if (!group) throw new Error("Grupo de destaque inválido");
+  }
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
-    data: { isFeatured },
+    data: { featuredGroupId },
   });
   revalidatePath("/admin/cardapio");
 }
@@ -211,6 +217,30 @@ export async function setCategorySchedule(categoryId: string, startTime: string,
   revalidatePath("/admin/cardapio");
 }
 
+// Troca a posição da categoria com a vizinha imediatamente acima/abaixo (na
+// ordem atual) — essa ordem é o critério de desempate quando duas categorias
+// têm o mesmo horário ativo ao mesmo tempo (ver sortCategoriesBySchedule).
+export async function moveCategory(categoryId: string, direction: "up" | "down") {
+  const session = await requireRestaurantSession();
+  const categories = await prisma.menuCategory.findMany({
+    where: { restaurantId: session.user.restaurantId },
+    orderBy: { order: "asc" },
+    select: { id: true, order: true },
+  });
+  const index = categories.findIndex((c) => c.id === categoryId);
+  if (index === -1) return;
+  const neighborIndex = direction === "up" ? index - 1 : index + 1;
+  if (neighborIndex < 0 || neighborIndex >= categories.length) return;
+
+  const current = categories[index];
+  const neighbor = categories[neighborIndex];
+  await prisma.$transaction([
+    prisma.menuCategory.update({ where: { id: current.id }, data: { order: neighbor.order } }),
+    prisma.menuCategory.update({ where: { id: neighbor.id }, data: { order: current.order } }),
+  ]);
+  revalidatePath("/admin/cardapio");
+}
+
 export async function updateCategory(categoryId: string, name: string, description: string) {
   const session = await requireRestaurantSession();
   await prisma.menuCategory.updateMany({
@@ -244,18 +274,3 @@ export async function deleteCategory(categoryId: string) {
   revalidatePath("/admin/cardapio");
 }
 
-// Título/descrição da seção automática que junta os pratos "Destacar" e com
-// promoção ativa no cardápio público — editável pra poder traduzir/ajustar
-// o texto em vez de ficar preso ao padrão em português.
-export async function updateHighlightSection(title: string, description: string) {
-  const session = await requireRestaurantSession();
-  await prisma.restaurant.update({
-    where: { id: session.user.restaurantId },
-    data: {
-      highlightSectionTitle: title.trim() || "Sugestões da casa",
-      highlightSectionDescription: description.trim(),
-    },
-  });
-  revalidatePath("/admin/cardapio");
-  revalidatePath("/r/[slug]/m/[tableCode]", "page");
-}

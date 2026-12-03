@@ -2,22 +2,34 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { updateCategory, deleteCategory } from "@/lib/actions/menu";
+import { updateCategory, deleteCategory, moveCategory } from "@/lib/actions/menu";
 
 export function CategoryEditForm({
   categoryId,
   name,
   description,
   itemCount,
+  isFirst,
+  isLast,
 }: {
   categoryId: string;
   name: string;
   description: string | null;
   itemCount: number;
+  isFirst: boolean;
+  isLast: boolean;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [movePending, startMoveTransition] = useTransition();
+
+  function move(direction: "up" | "down") {
+    startMoveTransition(async () => {
+      await moveCategory(categoryId, direction);
+      router.refresh();
+    });
+  }
   const [nameValue, setNameValue] = useState(name);
   const [descriptionValue, setDescriptionValue] = useState(description ?? "");
   const [pending, startTransition] = useTransition();
@@ -84,6 +96,22 @@ export function CategoryEditForm({
         {description && <p className="text-xs text-neutral-500">{description}</p>}
       </div>
       <div className="flex shrink-0 gap-1">
+        <button
+          onClick={() => move("up")}
+          disabled={isFirst || movePending}
+          title="Mover pra cima"
+          className="rounded-lg border px-2 py-1 text-xs font-medium text-neutral-600 hover:bg-neutral-50 disabled:opacity-30"
+        >
+          ▲
+        </button>
+        <button
+          onClick={() => move("down")}
+          disabled={isLast || movePending}
+          title="Mover pra baixo"
+          className="rounded-lg border px-2 py-1 text-xs font-medium text-neutral-600 hover:bg-neutral-50 disabled:opacity-30"
+        >
+          ▼
+        </button>
         <button
           onClick={() => setEditing(true)}
           className="rounded-lg border px-2 py-1 text-xs font-medium text-neutral-600 hover:bg-neutral-50"

@@ -8,11 +8,11 @@ import {
   setItemBasics,
   setItemDiscount,
   setItemEnvironment,
+  setItemFeaturedGroup,
   setItemImage,
   setItemPrepTime,
   setItemTags,
   toggleItemAvailability,
-  toggleItemFeatured,
 } from "@/lib/actions/menu";
 import { ModifierGroupsPanel } from "./ModifierGroupsPanel";
 import { MenuTagsPanel } from "./MenuTagsPanel";
@@ -24,7 +24,7 @@ export type ProductItem = {
   priceCents: number;
   imageUrl: string | null;
   isAvailable: boolean;
-  isFeatured: boolean;
+  featuredGroupId: string | null;
   dietaryTags: string | null;
   prepTimeMinutes: number;
   environmentId: string;
@@ -37,11 +37,13 @@ export function ProductEditDrawer({
   item,
   categoryId,
   environments,
+  featuredGroups,
   onClose,
 }: {
   item: ProductItem | null;
   categoryId: string;
   environments: { id: string; name: string }[];
+  featuredGroups: { id: string; name: string }[];
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -98,7 +100,7 @@ export function ProductEditDrawer({
         priceCents: created.priceCents,
         imageUrl: created.imageUrl,
         isAvailable: created.isAvailable,
-        isFeatured: created.isFeatured,
+        featuredGroupId: created.featuredGroupId,
         dietaryTags: created.dietaryTags,
         prepTimeMinutes: created.prepTimeMinutes,
         environmentId: created.environmentId,
@@ -157,11 +159,10 @@ export function ProductEditDrawer({
     router.refresh();
   }
 
-  async function toggleFeatured() {
+  async function changeFeaturedGroup(featuredGroupId: string | null) {
     if (!current) return;
-    const next = !current.isFeatured;
-    setCurrent({ ...current, isFeatured: next });
-    await toggleItemFeatured(current.id, next);
+    setCurrent({ ...current, featuredGroupId });
+    await setItemFeaturedGroup(current.id, featuredGroupId);
     router.refresh();
   }
 
@@ -354,22 +355,30 @@ export function ProductEditDrawer({
 
           {!isCreate && current && (
             <>
-              <div className="flex gap-2">
-                <button
-                  onClick={toggleFeatured}
-                  className={`flex-1 rounded-lg border py-2 text-sm font-medium ${
-                    current.isFeatured ? "border-amber-500 text-amber-700" : "text-neutral-600"
+              <div>
+                <label className="mb-1 block text-sm text-neutral-600">Grupo de destaque</label>
+                <select
+                  value={current.featuredGroupId ?? ""}
+                  onChange={(e) => changeFeaturedGroup(e.target.value || null)}
+                  className={`w-full rounded-lg border px-3 py-2 text-sm ${
+                    current.featuredGroupId ? "border-amber-500 text-amber-700" : "text-neutral-600"
                   }`}
                 >
-                  {current.isFeatured ? "★ Destacado" : "Destacar"}
-                </button>
-                <button
-                  onClick={toggleAvailable}
-                  className="flex-1 rounded-lg border py-2 text-sm font-medium text-neutral-600"
-                >
-                  {current.isAvailable ? "Disponível" : "Esgotado"}
-                </button>
+                  <option value="">Nenhum (não fica em destaque)</option>
+                  {featuredGroups.map((group) => (
+                    <option key={group.id} value={group.id}>
+                      {group.name}
+                    </option>
+                  ))}
+                </select>
               </div>
+
+              <button
+                onClick={toggleAvailable}
+                className="w-full rounded-lg border py-2 text-sm font-medium text-neutral-600"
+              >
+                {current.isAvailable ? "Disponível" : "Esgotado"}
+              </button>
 
               <button
                 onClick={() => setShowModifiers(true)}

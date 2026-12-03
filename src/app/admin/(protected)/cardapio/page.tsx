@@ -7,7 +7,7 @@ export default async function CardapioPage() {
   const { restaurantId } = await getRestaurantFilter();
   if (!restaurantId) return <SearchClientPlaceholder what="o cardápio" />;
 
-  const [categories, environments, restaurant] = await Promise.all([
+  const [categories, environments, featuredGroups] = await Promise.all([
     prisma.menuCategory.findMany({
       where: { restaurantId },
       orderBy: { order: "asc" },
@@ -23,9 +23,10 @@ export default async function CardapioPage() {
       orderBy: { order: "asc" },
       select: { id: true, name: true },
     }),
-    prisma.restaurant.findUnique({
-      where: { id: restaurantId },
-      select: { highlightSectionTitle: true, highlightSectionDescription: true },
+    prisma.featuredGroup.findMany({
+      where: { restaurantId },
+      orderBy: { order: "asc" },
+      select: { id: true, name: true, description: true, startTime: true, endTime: true },
     }),
   ]);
 
@@ -42,7 +43,7 @@ export default async function CardapioPage() {
       priceCents: item.priceCents,
       imageUrl: item.imageUrl,
       isAvailable: item.isAvailable,
-      isFeatured: item.isFeatured,
+      featuredGroupId: item.featuredGroupId,
       dietaryTags: item.dietaryTags,
       prepTimeMinutes: item.prepTimeMinutes,
       environmentId: item.environmentId,
@@ -53,11 +54,6 @@ export default async function CardapioPage() {
   }));
 
   return (
-    <CardapioClient
-      categories={categoriesView}
-      environments={environments}
-      highlightSectionTitle={restaurant?.highlightSectionTitle ?? "Sugestões da casa"}
-      highlightSectionDescription={restaurant?.highlightSectionDescription ?? ""}
-    />
+    <CardapioClient categories={categoriesView} environments={environments} featuredGroups={featuredGroups} />
   );
 }
