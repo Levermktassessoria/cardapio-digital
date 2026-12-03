@@ -1,10 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import { getRestaurantFilter } from "@/lib/session";
 import { formatCents } from "@/lib/money";
-import { parseDateRangeParams, isOrderLate } from "@/lib/order-analytics";
-import { getCurrentMinutesInTimezone } from "@/lib/menu-schedule";
+import {
+  parseDateRangeParams,
+  isOrderLate,
+  dateKeysInRange,
+  getLocalDateParts,
+  WEEKDAY_ORDER_MON_FIRST,
+} from "@/lib/order-analytics";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
-import { HourlySalesChart } from "@/components/HourlySalesChart";
+import { SalesCalendarChart } from "@/components/SalesCalendarChart";
 
 export default async function DashboardPage({
   searchParams,
@@ -16,7 +21,7 @@ export default async function DashboardPage({
   const brandColor = restaurant?.brandColor ?? "#171717";
   const timezone = restaurant?.timezone ?? "Europe/Lisbon";
   const scope = restaurantId ? { restaurantId } : {};
-  const { fromDate, toDate } = parseDateRangeParams(searchParams.from, searchParams.to);
+  const { fromStr, toStr, fromDate, toDate } = parseDateRangeParams(searchParams.from, searchParams.to);
 
   const [ordersInRange, soldByItem, viewsByItem, menuItems, orderItemsWithOrder] = await Promise.all([
     prisma.order.findMany({
@@ -90,13 +95,89 @@ export default async function DashboardPage({
       sold: soldById.get(v.menuItemId) ?? 0,
     }));
 
-  // vendas por hora do dia (no fuso do restaurante, ou Lisboa na visão
-  // agregada de todos os clientes), pra ver os horários de pico
-  const hourBuckets = Array.from({ length: 24 }, (_, hour) => ({ hour, qty: 0 }));
-  for (const item of orderItemsWithOrder) {
-    const hour = Math.floor(getCurrentMinutesInTimezone(timezone, item.order.createdAt) / 60);
-    hourBuckets[hour].qty += item.quantity;
+  // vendas por dia real do período x hora (no fuso do restaurante) — um
+  // grupo de barras por dia do calendário, não "segunda genérica", pra ver
+  // o horário de pico de cada dia específico. Guarda também quais pratos
+  // formam cada barra (dia+hora), pra abrir ao clicar.
+  type DishQty = { name: string; qty: number };
+  const dishMapsByDayHour = new Map<string, Map<string, DishQty>>();
+  const dayTotals = new Map<string, number>();
+  const hourTotalsByDay = new Map<string, number[]>();
+
+  for (const dateKey of dateKeysInRange(fromStr, toStr)) {
+    hourTotalsByDay.set(dateKey, Array(24).fill(0));
+    dayTotals.set(dateKey, 0);
   }
+
+  // card "prato mais vendido por dia da semana" — padrão recorrente
+  // (todas as segundas somadas, todas as terças somadas...), diferente do
+  // gráfico acima que é por dia real do calendário.
+  const dishMapsByWeekday = new Map<string, Map<string, DishQty>>();
+
+  for (const item of orderItemsWithOrder) {
+    const { dateKey, hour, weekdayEn } = getLocalDateParts(timezone, item.order.createdAt);
+    const dishKey = item.menuItemId ?? item.nameSnapshot;
+
+    const hourTotals = hourTotalsByDay.get(dateKey);
+    if (hourTotals) {
+      hourTotals[hour] += item.quantity;
+      dayTotals.set(dateKey, (dayTotals.get(dateKey) ?? 0) + item.quantity);
+
+      const dhKey = `${dateKey}:${hour}`;
+      if (!dishMapsByDayHour.has(dhKey)) dishMapsByDayHour.set(dhKey, new Map());
+      const dhMap = dishMapsByDayHour.get(dhKey)!;
+      const dhEntry = dhMap.get(dishKey) ?? { name: item.nameSnapshot, qty: 0 };
+      dhEntry.qty += item.quantity;
+      dhMap.set(dishKey, dhEntry);
+    }
+
+    if (!dishMapsByWeekday.has(weekdayEn)) dishMapsByWeekday.set(weekdayEn, new Map());
+    const wMap = dishMapsByWeekday.get(weekdayEn)!;
+    const wEntry = wMap.get(dishKey) ?? { name: item.nameSnapshot, qty: 0 };
+    wEntry.qty += item.quantity;
+    wMap.set(dishKey, wEntry);
+  }
+
+  const WEEKDAY_SHORT_BY_IDX = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  const salesDays = Array.from(hourTotalsByDay.entries()).map(([dateKey, hourQtys]) => {
+    const [y, m, d] = dateKey.split("-").map(Number);
+    // meio-dia UTC só pra descobrir o dia da semana sem risco de cair no
+    // dia anterior/seguinte por causa de fuso horário
+    const weekdayIdx = new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay();
+    return {
+      dateKey,
+      dayLabel: `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`,
+      weekdayShort: WEEKDAY_SHORT_BY_IDX[weekdayIdx],
+      total: dayTotals.get(dateKey) ?? 0,
+      hours: hourQtys.map((qty, hour) => ({
+        hour,
+        qty,
+        dishes: Array.from(dishMapsByDayHour.get(`${dateKey}:${hour}`)?.values() ?? []).sort(
+          (a, b) => b.qty - a.qty
+        ),
+      })),
+    };
+  });
+
+  const bestDay =
+    salesDays.length > 0 ? salesDays.reduce((best, d) => (d.total > best.total ? d : best)) : null;
+
+  const topDishesByWeekday = WEEKDAY_ORDER_MON_FIRST.map((weekdayEn) => {
+    const map = dishMapsByWeekday.get(weekdayEn) ?? new Map<string, DishQty>();
+    const top3 = Array.from(map.values())
+      .sort((a, b) => b.qty - a.qty)
+      .slice(0, 3);
+    return { weekdayEn, top3 };
+  });
+  const WEEKDAY_LABEL: Record<string, string> = {
+    Mon: "Segunda",
+    Tue: "Terça",
+    Wed: "Quarta",
+    Thu: "Quinta",
+    Fri: "Sexta",
+    Sat: "Sábado",
+    Sun: "Domingo",
+  };
 
   // pontualidade por prato: de quantas vezes esse prato já foi preparado até
   // o fim, quantas saíram dentro do próprio tempo de preparo (contado a
@@ -153,9 +234,45 @@ export default async function DashboardPage({
       </div>
 
       <div className="rounded-xl border bg-white p-4">
-        <h2 className="font-medium">Vendas por hora do dia</h2>
-        <p className="mb-3 text-xs text-neutral-400">Quantidade de itens vendidos, somada por horário</p>
-        <HourlySalesChart data={hourBuckets} brandColor={brandColor} />
+        <h2 className="font-medium">Vendas por dia e hora</h2>
+        <p className="mb-3 text-xs text-neutral-400">
+          Um grupo de barras por dia do período, 24h cada — clique numa barra pra ver os pratos daquele horário
+        </p>
+        {bestDay && bestDay.total > 0 && (
+          <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            🏆 {bestDay.weekdayShort}, {bestDay.dayLabel}: dia com mais vendas no período ({bestDay.total}{" "}
+            {bestDay.total === 1 ? "item vendido" : "itens vendidos"})
+          </p>
+        )}
+        <SalesCalendarChart days={salesDays} brandColor={brandColor} />
+      </div>
+
+      <div className="rounded-xl border bg-white p-4">
+        <h2 className="font-medium">Mais vendidos por dia da semana</h2>
+        <p className="mb-3 text-xs text-neutral-400">
+          Top 3 de cada dia, somando todas as ocorrências desse dia no período
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {topDishesByWeekday.map(({ weekdayEn, top3 }) => (
+            <div key={weekdayEn} className="rounded-lg border p-3">
+              <p className="mb-2 text-sm font-medium text-neutral-900">{WEEKDAY_LABEL[weekdayEn]}</p>
+              {top3.length === 0 ? (
+                <p className="text-xs text-neutral-400">Sem pedidos</p>
+              ) : (
+                <ol className="space-y-1">
+                  {top3.map((dish, i) => (
+                    <li key={`${weekdayEn}-${dish.name}-${i}`} className="flex items-center justify-between text-xs">
+                      <span className="truncate pr-2">
+                        {i + 1}. {dish.name}
+                      </span>
+                      <span className="shrink-0 font-medium text-neutral-600">{dish.qty}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="rounded-xl border bg-white p-4">

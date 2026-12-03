@@ -41,3 +41,71 @@ export function parseDateRangeParams(from?: string, to?: string) {
   const toDate = new Date(`${toStr}T23:59:59.999Z`);
   return { fromStr, toStr, fromDate, toDate };
 }
+
+// Todas as datas "YYYY-MM-DD" entre fromStr e toStr (inclusive) — base do
+// gráfico de vendas em formato calendário (um grupo de barras por dia real
+// do período, não por "segunda genérica").
+export function dateKeysInRange(fromStr: string, toStr: string): string[] {
+  const keys: string[] = [];
+  const cursor = new Date(`${fromStr}T00:00:00.000Z`);
+  const end = new Date(`${toStr}T00:00:00.000Z`);
+  while (cursor.getTime() <= end.getTime()) {
+    keys.push(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return keys;
+}
+
+type WeekdayEn = "Sun" | "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat";
+const WEEKDAY_PT_SHORT: Record<string, string> = {
+  Mon: "Seg",
+  Tue: "Ter",
+  Wed: "Qua",
+  Thu: "Qui",
+  Fri: "Sex",
+  Sat: "Sáb",
+  Sun: "Dom",
+};
+const WEEKDAY_PT_LONG: Record<string, string> = {
+  Mon: "Segunda-feira",
+  Tue: "Terça-feira",
+  Wed: "Quarta-feira",
+  Thu: "Quinta-feira",
+  Fri: "Sexta-feira",
+  Sat: "Sábado",
+  Sun: "Domingo",
+};
+// Segunda a domingo, pra exibir o card "mais vendido por dia da semana"
+// numa ordem que faz sentido de negócio (não a ordem do Date.getDay()).
+export const WEEKDAY_ORDER_MON_FIRST = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+
+// Extrai data/hora de um pedido NO FUSO DO RESTAURANTE, numa chamada só —
+// base pro gráfico de vendas em formato calendário (dia real x hora) e pro
+// card de prato mais vendido por dia da semana.
+export function getLocalDateParts(timezone: string, date: Date) {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+    weekday: "short",
+  });
+  const parts = formatter.formatToParts(date);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  const year = get("year");
+  const month = get("month");
+  const day = get("day");
+  const hourStr = get("hour");
+  const weekdayEn = get("weekday") as WeekdayEn;
+
+  return {
+    dateKey: `${year}-${month}-${day}`,
+    dayLabel: `${day}/${month}`,
+    hour: hourStr === "24" ? 0 : Number(hourStr),
+    weekdayEn,
+    weekdayShort: WEEKDAY_PT_SHORT[weekdayEn] ?? weekdayEn,
+    weekdayLong: WEEKDAY_PT_LONG[weekdayEn] ?? weekdayEn,
+  };
+}
