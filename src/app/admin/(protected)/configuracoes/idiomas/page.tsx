@@ -1,0 +1,13 @@
+import { getRestaurantFilter } from "@/lib/session";
+import { listLanguageStatus } from "@/lib/actions/languages";
+import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
+import { IdiomasClient } from "./IdiomasClient";
+
+export default async function IdiomasPage() {
+  const ctx = await getRestaurantFilter();
+  if (!ctx.restaurantId) return <SearchClientPlaceholder what="os idiomas" />;
+
+  const { enabledLanguages, apiConfigured } = await listLanguageStatus();
+
+  return <IdiomasClient enabledLanguages={enabledLanguages} apiConfigured={apiConfigured} />;
+}

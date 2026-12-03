@@ -210,3 +210,19 @@ export async function setCategorySchedule(categoryId: string, startTime: string,
   });
   revalidatePath("/admin/cardapio");
 }
+
+// Título/descrição da seção automática que junta os pratos "Destacar" e com
+// promoção ativa no cardápio público — editável pra poder traduzir/ajustar
+// o texto em vez de ficar preso ao padrão em português.
+export async function updateHighlightSection(title: string, description: string) {
+  const session = await requireRestaurantSession();
+  await prisma.restaurant.update({
+    where: { id: session.user.restaurantId },
+    data: {
+      highlightSectionTitle: title.trim() || "Sugestões da casa",
+      highlightSectionDescription: description.trim(),
+    },
+  });
+  revalidatePath("/admin/cardapio");
+  revalidatePath("/r/[slug]/m/[tableCode]", "page");
+}

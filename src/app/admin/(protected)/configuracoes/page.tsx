@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getRestaurantFilter } from "@/lib/session";
 import { listClients } from "@/lib/actions/super-admin";
@@ -33,6 +34,12 @@ async function RestaurantSettings({ restaurantId }: { restaurantId: string }) {
 
   return (
     <div className="max-w-xl space-y-4">
+      <Link
+        href="/admin/configuracoes/idiomas"
+        className="block rounded-xl border bg-white p-4 text-sm font-medium text-neutral-900 hover:bg-neutral-50"
+      >
+        🌐 Idiomas do cardápio — adquirir inglês, espanhol, francês →
+      </Link>
       <div className="rounded-xl border bg-white p-4 text-sm text-neutral-600">
         <p>
           Cardápio público em:{" "}

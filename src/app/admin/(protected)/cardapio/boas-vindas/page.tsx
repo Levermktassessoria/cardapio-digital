@@ -7,8 +7,11 @@ export default async function BoasVindasAdminPage() {
   const ctx = await getRestaurantFilter();
   if (!ctx.restaurantId) return <SearchClientPlaceholder what="a página de boas-vindas" />;
 
-  const restaurant = await prisma.restaurant.findUnique({ where: { id: ctx.restaurantId } });
+  const restaurant = await prisma.restaurant.findUnique({
+    where: { id: ctx.restaurantId },
+    include: { activeMenuTheme: { select: { name: true, decoration: true } } },
+  });
   if (!restaurant) return null;
 
-  return <WelcomePageForm restaurant={restaurant} />;
+  return <WelcomePageForm restaurant={restaurant} activeThemeDecoration={restaurant.activeMenuTheme?.decoration ?? "none"} activeThemeName={restaurant.activeMenuTheme?.name ?? null} />;
 }

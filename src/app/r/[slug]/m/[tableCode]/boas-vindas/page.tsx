@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getTableByCode, isRestaurantUsable } from "@/lib/restaurant-data";
-import { WelcomeView } from "@/components/WelcomeView";
+import { getTableByCode, isRestaurantUsable, buildTranslationMap } from "@/lib/restaurant-data";
+import { BoasVindasClient } from "./BoasVindasClient";
 
 // Primeira coisa que o cliente vê ao escanear o QR (quando ativada) — nunca
 // pode vir de cache, senão uma alteração no painel (cor, texto, ativar/
@@ -15,7 +15,7 @@ export default async function BoasVindasPage({
 }) {
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug: params.slug },
-    include: { client: { select: { isActive: true } } },
+    include: { client: { select: { isActive: true } }, activeMenuTheme: true },
   });
   if (!restaurant) notFound();
 
@@ -45,27 +45,35 @@ export default async function BoasVindasPage({
   // interna de avaliação como alternativa, se o dono ainda não colocou o link.
   const reviewHref = restaurant.googleReviewUrl || `/r/${params.slug}/avaliar`;
 
+  const translationRows =
+    restaurant.enabledLanguages.length > 0
+      ? await prisma.translation.findMany({ where: { restaurantId: restaurant.id } })
+      : [];
+  const translations = buildTranslationMap(translationRows);
+
   return (
-    <div className="relative min-h-screen w-full">
-      <WelcomeView
-        restaurantName={restaurant.name}
-        brandColor={restaurant.brandColor}
-        logoUrl={restaurant.logoUrl}
-        logoSize={restaurant.welcomeLogoSize}
-        title={restaurant.welcomeTitle}
-        textColor={restaurant.welcomeTextColor}
-        backgroundType={restaurant.welcomeBackgroundType as "COLOR" | "IMAGE"}
-        backgroundColor={restaurant.welcomeBackgroundColor}
-        backgroundImageUrl={restaurant.welcomeBackgroundImageUrl}
-        menuButtonText={restaurant.welcomeMenuButtonText}
-        reviewButtonText={restaurant.welcomeReviewButtonText}
-        instagramUrl={restaurant.welcomeInstagramUrl}
-        instagramButtonText={restaurant.welcomeInstagramButtonText}
-        menuHref={menuHref}
-        reviewHref={reviewHref}
-        reviewOpensNewTab={!!restaurant.googleReviewUrl}
-        interactive
-      />
-    </div>
+    <BoasVindasClient
+      restaurantSlug={restaurant.slug}
+      restaurantId={restaurant.id}
+      restaurantName={restaurant.name}
+      brandColor={restaurant.brandColor}
+      logoUrl={restaurant.logoUrl}
+      logoSize={restaurant.welcomeLogoSize}
+      title={restaurant.welcomeTitle}
+      textColor={restaurant.welcomeTextColor}
+      backgroundType={restaurant.welcomeBackgroundType as "COLOR" | "IMAGE"}
+      backgroundColor={restaurant.welcomeBackgroundColor}
+      backgroundImageUrl={restaurant.welcomeBackgroundImageUrl}
+      menuButtonText={restaurant.welcomeMenuButtonText}
+      reviewButtonText={restaurant.welcomeReviewButtonText}
+      instagramUrl={restaurant.welcomeInstagramUrl}
+      instagramButtonText={restaurant.welcomeInstagramButtonText}
+      menuHref={menuHref}
+      reviewHref={reviewHref}
+      reviewOpensNewTab={!!restaurant.googleReviewUrl}
+      decoration={restaurant.activeMenuTheme?.decoration ?? "none"}
+      enabledLanguages={restaurant.enabledLanguages}
+      translations={translations}
+    />
   );
 }

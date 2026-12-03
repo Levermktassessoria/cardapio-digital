@@ -1,3 +1,5 @@
+import { ThemeDecorations } from "@/components/ThemeDecorations";
+
 function WelcomeButton({
   href,
   interactive,
@@ -48,6 +50,7 @@ export function WelcomeView({
   reviewOpensNewTab = false,
   interactive = true,
   showBranding = true,
+  decoration = "none",
 }: {
   restaurantName: string;
   brandColor: string;
@@ -67,6 +70,9 @@ export function WelcomeView({
   reviewOpensNewTab?: boolean;
   interactive?: boolean;
   showBranding?: boolean;
+  // chave em src/components/ThemeDecorations.tsx — segue sozinha o mesmo
+  // efeito do modelo ativo no cardápio, pra manter a mesma identidade
+  decoration?: string;
 }) {
   const useImage = backgroundType === "IMAGE" && !!backgroundImageUrl;
   const style: React.CSSProperties = useImage
@@ -79,6 +85,7 @@ export function WelcomeView({
       style={style}
     >
       {useImage && <div className="absolute inset-0 bg-black/30" />}
+      <ThemeDecorations decoration={decoration} />
       <div className="relative flex w-full flex-col items-center gap-6">
         {logoUrl && (
           // eslint-disable-next-line @next/next/no-img-element

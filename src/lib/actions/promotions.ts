@@ -9,6 +9,7 @@ export async function createPromotion(data: {
   description: string;
   discountType: "PERCENT" | "FIXED_AMOUNT";
   discountValue: string;
+  badgeColor: string;
   menuItemIds: string[];
 }) {
   const session = await requireRestaurantSession();
@@ -25,8 +26,25 @@ export async function createPromotion(data: {
       description: data.description || null,
       discountType: data.discountType,
       discountValue: value,
+      badgeColor: data.badgeColor || null,
       restaurantId: session.user.restaurantId,
       items: { create: data.menuItemIds.map((id) => ({ menuItemId: id })) },
+    },
+  });
+  revalidatePath("/admin/promocoes");
+}
+
+export async function updatePromotion(
+  promotionId: string,
+  data: { title: string; description: string; badgeColor: string }
+) {
+  const session = await requireRestaurantSession();
+  await prisma.promotion.updateMany({
+    where: { id: promotionId, restaurantId: session.user.restaurantId },
+    data: {
+      title: data.title.trim(),
+      description: data.description.trim() || null,
+      badgeColor: data.badgeColor || null,
     },
   });
   revalidatePath("/admin/promocoes");

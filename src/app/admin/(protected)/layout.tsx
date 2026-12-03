@@ -12,7 +12,10 @@ const BASE_NAV: { href: string; label: string; children?: { href: string; label:
   {
     href: "/admin/cardapio",
     label: "Cardápio",
-    children: [{ href: "/admin/cardapio/boas-vindas", label: "Boas-vindas" }],
+    children: [
+      { href: "/admin/cardapio/boas-vindas", label: "Boas-vindas" },
+      { href: "/admin/cardapio/modelos", label: "Central de modelos" },
+    ],
   },
   { href: "/admin/ambientes", label: "Ambientes" },
   { href: "/admin/promocoes", label: "Promoções" },

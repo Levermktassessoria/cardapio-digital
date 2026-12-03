@@ -75,6 +75,23 @@ model Restaurant {
   welcomeInstagramUrl        String?
   welcomeInstagramButtonText String  @default("Seguir no Instagram")
 
+  // Título/descrição da seção automática de destaques no cardápio público
+  // (pratos marcados "Destacar" ou com promoção ativa) — editável porque
+  // antes ficava fixo em português, sem dar pra adaptar ao idioma do cliente.
+  highlightSectionTitle       String @default("Sugestões da casa")
+  highlightSectionDescription String @default("O que a gente mais recomenda")
+
+  // Tema visual do cardápio (sazonal ou criado do zero) — opcional. Nulo =
+  // cardápio no visual padrão, sem nenhum tema aplicado.
+  activeMenuThemeId String?
+  activeMenuTheme   MenuTheme?  @relation("ActiveTheme", fields: [activeMenuThemeId], references: [id], onDelete: SetNull)
+  menuThemes        MenuTheme[] @relation("OwnedThemes")
+  menuTags          MenuTag[]
+  translations      Translation[]
+  // idiomas extras "adquiridos" além do português (sempre disponível), ex.:
+  // ["en", "es"] — controla quais aparecem no seletor de idioma pro cliente
+  enabledLanguages String[] @default([])
+
   users          User[]
   tables         Table[]
   categories     MenuCategory[]
@@ -87,6 +104,106 @@ model Restaurant {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Temas do cardápio — "roupa" visual (cores, fonte de destaque, fundo,
+// decoração) aplicada em cima do cardápio real (categorias/pratos/preços),
+// sem mexer nos dados. Modelo pronto (isPreset=true, restaurantId nulo)
+// aparece pra todo mundo na Central de Modelos; ao "usar" um modelo pronto,
+// ele é COPIADO pra uma linha própria do restaurante (restaurantId
+// preenchido) — assim o dono edita a cópia à vontade sem afetar o modelo
+// original nem outros restaurantes que também usaram o mesmo modelo.
+model MenuTheme {
+  id             String  @id @default(cuid())
+  restaurantId   String?
+  restaurant     Restaurant? @relation("OwnedThemes", fields: [restaurantId], references: [id], onDelete: Cascade)
+  activeFor      Restaurant[] @relation("ActiveTheme")
+
+  isPreset        Boolean @default(false)
+  name            String
+  // chave livre só pra organizar a central (ex.: "natal", "ano-novo") —
+  // não precisa ser única
+  seasonKey       String?
+
+  primaryColor    String  @default("#111111")
+  secondaryColor  String  @default("#ffffff")
+  // "COLOR" | "GRADIENT" | "IMAGE" — validado na aplicação
+  backgroundType   String  @default("COLOR")
+  backgroundColor  String  @default("#ffffff")
+  backgroundColor2 String?
+  backgroundImageUrl String?
+  // chaves em src/lib/fonts.ts — cada elemento do cardápio tem a sua
+  categoryTitleFont String @default("default")
+  productTitleFont  String @default("default")
+  descriptionFont   String @default("default")
+  // "classic" (foto em cima, texto embaixo) | "overlay" (texto por cima da
+  // foto) — validado na aplicação, ver ItemCard em MenuView.tsx
+  cardStyle String @default("classic")
+  // chave em src/components/ThemeDecorations.tsx
+  decoration String @default("none")
+
+  // Banner no topo do cardápio público — "logo" (logo + nome), "text" (frase
+  // grande) ou "carousel" (fotos passando sozinhas). Validado na aplicação.
+  bannerType      String   @default("logo")
+  bannerText      String?
+  bannerImageUrls String[] @default([])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Tags de cardápio — criadas livremente pelo dono (ex.: "Picante", "Sugestão
+// do chef"), com uma descrição curta, e atreladas a qualquer prato
+// independente da categoria. Diferente das dietaryTags (texto livre, só
+// filtro) — aqui cada tag é uma entidade com nome+descrição, reutilizável.
+// ---------------------------------------------------------------------------
+
+model MenuTag {
+  id           String   @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  order        Int      @default(0)
+  items        MenuItemTag[]
+  createdAt    DateTime @default(now())
+}
+
+model MenuItemTag {
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  tagId      String
+  tag        MenuTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([menuItemId, tagId])
+}
+
+// ---------------------------------------------------------------------------
+// Traduções — guarda a versão de cada texto (nome de prato, descrição,
+// categoria, tag, modificador, banner...) num idioma adquirido. Uma tabela
+// só, genérica, em vez de uma coluna por idioma em cada modelo: entityType +
+// entityId identificam QUAL registo original (sempre em português) está
+// sendo traduzido, field diz qual campo dele (ex.: "name", "description").
+// Geradas automaticamente por IA ao adquirir o idioma (ver
+// src/lib/actions/languages.ts); nunca a fonte da verdade — o texto em
+// português no próprio registo sempre continua sendo editado normalmente.
+// ---------------------------------------------------------------------------
+
+model Translation {
+  id           String   @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  entityType   String
+  entityId     String
+  field        String
+  language     String
+  text         String
+  updatedAt    DateTime @updatedAt
+
+  @@unique([restaurantId, entityType, entityId, field, language])
+  @@index([restaurantId, language])
 }
 
 model User {
@@ -258,6 +375,7 @@ model MenuItem {
   promotions     PromotionItem[]
   tableCartItems TableCartItem[]
   viewEvents     MenuItemViewEvent[]
+  tags           MenuItemTag[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -356,6 +474,10 @@ model Promotion {
   isActive      Boolean   @default(true)
   startsAt      DateTime?
   endsAt        DateTime?
+  // cor do selo mostrado no cardápio público (ex.: "Promoção") — editável
+  // pra poder usar a cor da identidade do restaurante em vez de ficar preso
+  // num laranja fixo; nulo = usa a cor principal do tema/marca
+  badgeColor String?
 
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
