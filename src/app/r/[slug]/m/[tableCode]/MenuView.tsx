@@ -48,6 +48,7 @@ type MenuItemView = {
   priceCents: number;
   finalPriceCents: number;
   promotionTitle: string | null;
+  promotionId: string | null;
   promotionBadgeColor: string | null;
   isFeatured: boolean;
   dietaryTags: string[];
@@ -435,7 +436,9 @@ export function MenuView({
 
   function ItemCard({ item }: { item: MenuItemView }) {
     const badge = item.isFeatured || item.promotionTitle;
-    const badgeLabel = item.promotionTitle ?? t(lang, "badge_bestseller");
+    const badgeLabel = item.promotionTitle
+      ? tr("Promotion", item.promotionId ?? "", "title", item.promotionTitle)
+      : t(lang, "badge_bestseller");
     const badgeColor = item.promotionTitle ? item.promotionBadgeColor ?? accentColor : accentColor;
     const name = tr("MenuItem", item.id, "name", item.name);
     const description = item.description ? tr("MenuItem", item.id, "description", item.description) : null;
@@ -595,7 +598,7 @@ export function MenuView({
                         : { borderColor: "#e5e5e5", color: "#525252" }
                     }
                   >
-                    {tag}
+                    {tr("DietaryTag", tag, "label", tag)}
                   </button>
                 ))}
               </div>
@@ -775,7 +778,9 @@ export function MenuView({
                       : accentColor,
                   }}
                 >
-                  {selectedItem.promotionTitle ?? t(lang, "badge_bestseller")}
+                  {selectedItem.promotionTitle
+                    ? tr("Promotion", selectedItem.promotionId ?? "", "title", selectedItem.promotionTitle)
+                    : t(lang, "badge_bestseller")}
                 </span>
               )}
             </div>
@@ -797,7 +802,7 @@ export function MenuView({
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {selectedItem.dietaryTags.map((tag) => (
                     <span key={tag} className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs capitalize text-neutral-600">
-                      {tag}
+                      {tr("DietaryTag", tag, "label", tag)}
                     </span>
                   ))}
                 </div>

@@ -18,6 +18,7 @@ export function buildTranslationMap(
 
 export type DiscountInfo = {
   title: string;
+  promotionId: string | null;
   discountType: string;
   discountValue: number;
   badgeColor: string | null;
@@ -43,6 +44,7 @@ export async function getActivePromotionDiscountMap(
     for (const link of promo.items) {
       discountByMenuItemId.set(link.menuItemId, {
         title: promo.title,
+        promotionId: promo.id,
         discountType: promo.discountType,
         discountValue: promo.discountValue,
         badgeColor: promo.badgeColor,
@@ -106,10 +108,13 @@ export function discountedPriceCents(
 export function effectiveDiscount(
   menuItem: { discountType: string | null; discountValue: number | null },
   promotionDiscount?: DiscountInfo
-): { title: string | null; discountType: string; discountValue: number; badgeColor: string | null } | undefined {
+):
+  | { title: string | null; promotionId: string | null; discountType: string; discountValue: number; badgeColor: string | null }
+  | undefined {
   if (menuItem.discountType && menuItem.discountValue !== null) {
     return {
       title: null,
+      promotionId: null,
       discountType: menuItem.discountType,
       discountValue: menuItem.discountValue,
       badgeColor: null,
@@ -219,6 +224,7 @@ export function buildMenuViewCategories(
         priceCents: item.priceCents,
         finalPriceCents: discountedPriceCents(item.priceCents, discount),
         promotionTitle: discount?.title ?? null,
+        promotionId: discount?.promotionId ?? null,
         promotionBadgeColor: discount?.badgeColor ?? null,
         isFeatured: item.isFeatured,
         dietaryTags: item.dietaryTags
