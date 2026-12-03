@@ -115,9 +115,9 @@ export function MenuView({
   logoUrl,
   googleReviewUrl,
   tableCode,
-  categories,
+  categories: initialCategories,
   theme,
-  featuredGroups = [],
+  featuredGroups: initialFeaturedGroups = [],
   enabledLanguages = [],
   translations = {},
   previewMode = false,
@@ -178,6 +178,8 @@ export function MenuView({
         ? { background: `linear-gradient(160deg, ${theme.backgroundColor}, ${theme.backgroundColor2 || theme.backgroundColor})` }
         : { backgroundColor: theme.backgroundColor }
     : {};
+  const [categories, setCategories] = useState(initialCategories);
+  const [featuredGroups, setFeaturedGroups] = useState(initialFeaturedGroups);
   const [tab, setTab] = useState<"menu" | "pedidos">("menu");
   const [cartItems, setCartItems] = useState<CartItemView[]>([]);
   const [activeCategory, setActiveCategory] = useState(categories[0]?.id);
@@ -423,6 +425,38 @@ export function MenuView({
     loadOrders();
     const interval = setInterval(loadOrders, 5000);
     return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
+
+  // Categoria e grupo de destaque trocam de hora sozinhos (ex.: almoço vira
+  // jantar) sem o cliente recarregar a página — mesmo esquema de polling dos
+  // pedidos na cozinha/balcão. Só muda a ORDEM/visibilidade; nunca mexe no
+  // carrinho nem no que já foi enviado, então nunca atrapalha um pedido em
+  // andamento (o envio sempre valida o prato pelo id dele, não pela categoria).
+  useEffect(() => {
+    if (previewMode || tab !== "menu") return;
+    let cancelled = false;
+
+    async function loadSchedule() {
+      const res = await fetch(`/api/menu/schedule?restaurantId=${restaurantId}`, { cache: "no-store" });
+      if (!res.ok || cancelled) return;
+      const data: { categoryOrder: { id: string; isActiveNow: boolean }[]; featuredGroups: FeaturedGroupView[] } =
+        await res.json();
+
+      setFeaturedGroups(data.featuredGroups);
+      setCategories((prev) => {
+        const info = new Map(data.categoryOrder.map((c, index) => [c.id, { isActiveNow: c.isActiveNow, index }]));
+        return [...prev]
+          .map((c) => ({ ...c, isActiveNow: info.get(c.id)?.isActiveNow ?? c.isActiveNow }))
+          .sort((a, b) => (info.get(a.id)?.index ?? 0) - (info.get(b.id)?.index ?? 0));
+      });
+    }
+
+    const interval = setInterval(loadSchedule, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
