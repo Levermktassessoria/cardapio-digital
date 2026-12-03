@@ -185,6 +185,12 @@ export function MenuView({
         ? { background: `linear-gradient(160deg, ${theme.backgroundColor}, ${theme.backgroundColor2 || theme.backgroundColor})` }
         : { backgroundColor: theme.backgroundColor }
     : {};
+  // Barras fixas (nav, filtro de categoria) não podem repetir o degradê/
+  // imagem inteiros — cada uma reiniciaria o gradiente na própria altura
+  // pequena, criando "costuras" (parece cardápio cortado em pedaços,
+  // principalmente visível no mockup pequeno). Uma cor sólida (o primeiro
+  // tom do tema) fica contínua visualmente, sem esse efeito.
+  const stickyChromeBg: React.CSSProperties | undefined = theme ? { backgroundColor: theme.backgroundColor } : undefined;
   const [categories, setCategories] = useState(initialCategories);
   const [featuredGroups, setFeaturedGroups] = useState(initialFeaturedGroups);
   const [tab, setTab] = useState<"menu" | "pedidos">("menu");
@@ -610,7 +616,7 @@ export function MenuView({
 
       <nav
         className={`sticky top-0 z-20 flex ${theme ? "" : "border-b bg-white"}`}
-        style={theme ? pageBackground : undefined}
+        style={stickyChromeBg}
       >
         <button
           className={`flex-1 py-3 text-sm font-medium ${tab === "menu" ? "border-b-2" : "text-neutral-500"}`}
@@ -681,7 +687,7 @@ export function MenuView({
           {!isFiltering && (
             <div
               className={`sticky top-[45px] z-10 flex gap-2 overflow-x-auto px-4 py-2 ${theme ? "" : "border-b bg-white"}`}
-              style={theme ? pageBackground : undefined}
+              style={stickyChromeBg}
             >
               {categories.map((category) => (
                 <button
@@ -719,7 +725,7 @@ export function MenuView({
                     {tr("MenuCategory", category.id, "description", category.description)}
                   </p>
                 )}
-                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className={`mt-3 grid gap-3 ${embedded ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3"}`}>
                   {category.items.map((item) => (
                     <ItemCard key={item.id} item={item} />
                   ))}
