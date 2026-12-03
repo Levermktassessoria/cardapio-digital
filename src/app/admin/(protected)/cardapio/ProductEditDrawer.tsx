@@ -15,6 +15,7 @@ import {
   toggleItemFeatured,
 } from "@/lib/actions/menu";
 import { ModifierGroupsPanel } from "./ModifierGroupsPanel";
+import { MenuTagsPanel } from "./MenuTagsPanel";
 
 export type ProductItem = {
   id: string;
@@ -62,6 +63,7 @@ export function ProductEditDrawer({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showModifiers, setShowModifiers] = useState(false);
+  const [showTags, setShowTags] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -383,6 +385,14 @@ export function ProductEditDrawer({
               </button>
 
               <button
+                onClick={() => setShowTags(true)}
+                className="flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-sm"
+              >
+                <span className="font-medium text-neutral-700">Tags do prato (ex: Picante, Sugestão)</span>
+                <span className="text-neutral-400">+</span>
+              </button>
+
+              <button
                 onClick={() => setConfirmingRemove(true)}
                 className="w-full rounded-lg border border-red-200 py-2 text-sm font-medium text-red-600"
               >
@@ -416,6 +426,16 @@ export function ProductEditDrawer({
           menuItemId={current.id}
           onClose={() => {
             setShowModifiers(false);
+            router.refresh();
+          }}
+        />
+      )}
+
+      {showTags && current && (
+        <MenuTagsPanel
+          menuItemId={current.id}
+          onClose={() => {
+            setShowTags(false);
             router.refresh();
           }}
         />

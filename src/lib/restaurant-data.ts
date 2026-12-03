@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { sortCategoriesBySchedule } from "@/lib/menu-schedule";
 
 export type DiscountInfo = { title: string; discountType: string; discountValue: number };
 
@@ -53,6 +54,7 @@ export async function getRestaurantMenuBySlug(slug: string) {
                   },
                 },
               },
+              tags: { include: { tag: true } },
             },
           },
         },
@@ -99,6 +101,120 @@ export async function getTableByCode(code: string) {
 // restaurantes) estiverem ativos — pausar o cliente pausa tudo dele de uma vez.
 export function isRestaurantUsable(restaurant: { isActive: boolean; client: { isActive: boolean } }) {
   return restaurant.isActive && restaurant.client.isActive;
+}
+
+// Converte a linha do banco (MenuTheme) pro formato que o MenuView espera —
+// usado tanto no cardápio público quanto na pré-visualização do painel.
+export function toMenuThemeView(theme: {
+  primaryColor: string;
+  secondaryColor: string;
+  backgroundType: string;
+  backgroundColor: string;
+  backgroundColor2: string | null;
+  backgroundImageUrl: string | null;
+  categoryTitleFont: string;
+  productTitleFont: string;
+  descriptionFont: string;
+  cardStyle: string;
+  decoration: string;
+  bannerType: string;
+  bannerText: string | null;
+  bannerImageUrls: string[];
+}) {
+  return {
+    primaryColor: theme.primaryColor,
+    secondaryColor: theme.secondaryColor,
+    backgroundType: theme.backgroundType as "COLOR" | "GRADIENT" | "IMAGE",
+    backgroundColor: theme.backgroundColor,
+    backgroundColor2: theme.backgroundColor2,
+    backgroundImageUrl: theme.backgroundImageUrl,
+    categoryTitleFont: theme.categoryTitleFont,
+    productTitleFont: theme.productTitleFont,
+    descriptionFont: theme.descriptionFont,
+    cardStyle: theme.cardStyle,
+    decoration: theme.decoration,
+    bannerType: theme.bannerType as "logo" | "text" | "carousel",
+    bannerText: theme.bannerText,
+    bannerImageUrls: theme.bannerImageUrls,
+  };
+}
+
+type MenuViewSourceCategory = {
+  id: string;
+  name: string;
+  startTime: string | null;
+  endTime: string | null;
+  items: {
+    id: string;
+    name: string;
+    description: string | null;
+    imageUrl: string | null;
+    priceCents: number;
+    isFeatured: boolean;
+    discountType: string | null;
+    discountValue: number | null;
+    dietaryTags: string | null;
+    tags: { tag: { id: string; name: string; description: string | null } }[];
+    modifierGroups: {
+      group: {
+        id: string;
+        name: string;
+        isRequired: boolean;
+        allowMultiple: boolean;
+        pricingMode: "ADDITIVE" | "ABSOLUTE";
+        options: { id: string; name: string; priceCents: number }[];
+      };
+    }[];
+  }[];
+};
+
+// Monta o formato de categorias/pratos que o MenuView espera — usado tanto
+// no cardápio público quanto na pré-visualização do painel (mesmos dados,
+// mesma transformação, pra nunca divergir).
+export function buildMenuViewCategories(
+  categories: MenuViewSourceCategory[],
+  timezone: string,
+  discountByMenuItemId: Map<string, DiscountInfo>
+) {
+  const sorted = sortCategoriesBySchedule(categories, timezone);
+  return sorted.map((category) => ({
+    id: category.id,
+    name: category.name,
+    isActiveNow: category.isActiveNow,
+    items: category.items.map((item) => {
+      const discount = effectiveDiscount(item, discountByMenuItemId.get(item.id));
+      return {
+        id: item.id,
+        name: item.name,
+        description: item.description,
+        imageUrl: item.imageUrl,
+        priceCents: item.priceCents,
+        finalPriceCents: discountedPriceCents(item.priceCents, discount),
+        promotionTitle: discount?.title ?? null,
+        isFeatured: item.isFeatured,
+        dietaryTags: item.dietaryTags
+          ? item.dietaryTags.split(",").map((t: string) => t.trim()).filter(Boolean)
+          : [],
+        tags: item.tags.map((link) => ({
+          id: link.tag.id,
+          name: link.tag.name,
+          description: link.tag.description,
+        })),
+        modifierGroups: item.modifierGroups.map((link) => ({
+          id: link.group.id,
+          name: link.group.name,
+          isRequired: link.group.isRequired,
+          allowMultiple: link.group.allowMultiple,
+          pricingMode: link.group.pricingMode,
+          options: link.group.options.map((o) => ({
+            id: o.id,
+            name: o.name,
+            priceCents: o.priceCents,
+          })),
+        })),
+      };
+    }),
+  }));
 }
 
 // Caminho que o QR code da mesa deve apontar — se a página de boas-vindas

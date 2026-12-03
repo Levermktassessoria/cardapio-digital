@@ -24,7 +24,7 @@ const ORNAMENTS = [
   { left: "86%", color: "#f8fafc", duration: 3.8 },
 ];
 
-const CONFETTI_PIECES = [
+const GOLD_CONFETTI = [
   { left: "3%", color: "#d4af37", duration: 6, delay: 0 },
   { left: "13%", color: "#111111", duration: 7.5, delay: 1.2 },
   { left: "23%", color: "#f8fafc", duration: 5.5, delay: 2.4 },
@@ -34,6 +34,31 @@ const CONFETTI_PIECES = [
   { left: "70%", color: "#f8fafc", duration: 6.3, delay: 2.9 },
   { left: "81%", color: "#d4af37", duration: 5.6, delay: 0.3 },
   { left: "91%", color: "#111111", duration: 7.2, delay: 1.5 },
+];
+
+const COLOR_CONFETTI = [
+  { left: "2%", color: "#e11d48", duration: 5.2, delay: 0 },
+  { left: "11%", color: "#2563eb", duration: 6.1, delay: 1 },
+  { left: "20%", color: "#eab308", duration: 5.6, delay: 2.1 },
+  { left: "30%", color: "#16a34a", duration: 6.6, delay: 0.4 },
+  { left: "40%", color: "#db2777", duration: 5.4, delay: 2.8 },
+  { left: "50%", color: "#2563eb", duration: 6.2, delay: 1.4 },
+  { left: "60%", color: "#eab308", duration: 5.8, delay: 3.2 },
+  { left: "70%", color: "#e11d48", duration: 6.4, delay: 0.8 },
+  { left: "80%", color: "#16a34a", duration: 5.9, delay: 2.4 },
+  { left: "90%", color: "#db2777", duration: 6.0, delay: 1.7 },
+  { left: "96%", color: "#2563eb", duration: 5.5, delay: 0.2 },
+];
+
+const EASTER_PIECES = [
+  { left: "6%", emoji: "🥚", size: 20, duration: 10, delay: 0 },
+  { left: "18%", emoji: "🌷", size: 18, duration: 8.5, delay: 1.6 },
+  { left: "30%", emoji: "🐣", size: 20, duration: 11, delay: 3.1 },
+  { left: "42%", emoji: "🥚", size: 16, duration: 9, delay: 0.6 },
+  { left: "54%", emoji: "🌷", size: 18, duration: 10.5, delay: 2.4 },
+  { left: "66%", emoji: "🐰", size: 20, duration: 12, delay: 4 },
+  { left: "78%", emoji: "🥚", size: 18, duration: 9.5, delay: 1.2 },
+  { left: "90%", emoji: "🌷", size: 16, duration: 8.8, delay: 2.9 },
 ];
 
 function Snowfall() {
@@ -72,10 +97,10 @@ function Snowfall() {
   );
 }
 
-function Confetti() {
+function ConfettiRain({ pieces }: { pieces: typeof GOLD_CONFETTI }) {
   return (
     <>
-      {CONFETTI_PIECES.map((p, i) => (
+      {pieces.map((p, i) => (
         <span
           key={i}
           className="theme-decor-piece"
@@ -94,8 +119,32 @@ function Confetti() {
   );
 }
 
+function EasterFall() {
+  return (
+    <>
+      {EASTER_PIECES.map((p, i) => (
+        <span
+          key={i}
+          className="theme-decor-piece"
+          style={{
+            left: p.left,
+            fontSize: p.size,
+            lineHeight: 1,
+            animationDuration: `${p.duration}s`,
+            animationDelay: `${p.delay}s`,
+          }}
+        >
+          {p.emoji}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function ThemeDecorations({ decoration }: { decoration: string }) {
   if (decoration === "natal") return <Snowfall />;
-  if (decoration === "ano_novo") return <Confetti />;
+  if (decoration === "ano_novo") return <ConfettiRain pieces={GOLD_CONFETTI} />;
+  if (decoration === "carnaval") return <ConfettiRain pieces={COLOR_CONFETTI} />;
+  if (decoration === "pascoa") return <EasterFall />;
   return null;
 }

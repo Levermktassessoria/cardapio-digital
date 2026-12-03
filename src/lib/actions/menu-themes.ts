@@ -18,8 +18,13 @@ const PRESETS: {
   backgroundType: string;
   backgroundColor: string;
   backgroundColor2: string;
-  headingFont: string;
+  categoryTitleFont: string;
+  productTitleFont: string;
+  descriptionFont: string;
+  cardStyle: string;
   decoration: string;
+  bannerType: string;
+  bannerText: string;
 }[] = [
   {
     name: "Natal",
@@ -29,19 +34,61 @@ const PRESETS: {
     backgroundType: "GRADIENT",
     backgroundColor: "#fff1f5",
     backgroundColor2: "#ffe4e9",
-    headingFont: "christmas_script",
+    categoryTitleFont: "christmas_script",
+    productTitleFont: "christmas_script",
+    descriptionFont: "default",
+    cardStyle: "overlay",
     decoration: "natal",
+    bannerType: "text",
+    bannerText: "Feliz Natal 🎄",
   },
   {
     name: "Ano Novo",
     seasonKey: "ano-novo",
     primaryColor: "#d4af37",
-    secondaryColor: "#111111",
+    secondaryColor: "#f8fafc",
     backgroundType: "GRADIENT",
     backgroundColor: "#0a0a0a",
     backgroundColor2: "#1f1f1f",
-    headingFont: "new_year_elegant",
+    categoryTitleFont: "new_year_elegant",
+    productTitleFont: "new_year_elegant",
+    descriptionFont: "default",
+    cardStyle: "overlay",
     decoration: "ano_novo",
+    bannerType: "text",
+    bannerText: "Feliz Ano Novo ✨",
+  },
+  {
+    name: "Páscoa",
+    seasonKey: "pascoa",
+    primaryColor: "#a855f7",
+    secondaryColor: "#f59e0b",
+    backgroundType: "GRADIENT",
+    backgroundColor: "#faf5ff",
+    backgroundColor2: "#fef9c3",
+    categoryTitleFont: "easter_soft",
+    productTitleFont: "easter_soft",
+    descriptionFont: "default",
+    cardStyle: "classic",
+    decoration: "pascoa",
+    bannerType: "text",
+    bannerText: "Feliz Páscoa 🐰",
+  },
+  {
+    name: "Carnaval",
+    seasonKey: "carnaval",
+    primaryColor: "#db2777",
+    secondaryColor: "#eab308",
+    backgroundType: "GRADIENT",
+    backgroundColor: "#fdf4ff",
+    backgroundColor2: "#fff7ed",
+    categoryTitleFont: "carnival_fun",
+    productTitleFont: "carnival_fun",
+    descriptionFont: "default",
+    cardStyle: "overlay",
+    decoration: "carnaval",
+    bannerType: "text",
+    bannerText: "É Carnaval! 🎉",
   },
 ];
 
@@ -81,6 +128,16 @@ export async function getOwnTheme(themeId: string) {
   });
 }
 
+// Pra pré-visualizar antes de usar — pode ser um modelo pronto (de qualquer
+// restaurante) ou um próprio; só não deixa ver modelo de outro restaurante.
+export async function getThemeForPreview(themeId: string) {
+  const session = await requireRestaurantSession();
+  const theme = await prisma.menuTheme.findUnique({ where: { id: themeId } });
+  if (!theme) return null;
+  if (!theme.isPreset && theme.restaurantId !== session.user.restaurantId) return null;
+  return theme;
+}
+
 // Usar um modelo: se for um modelo pronto da agência, copia pra uma linha
 // própria do restaurante (pra ele editar sem afetar o original); se já for
 // um tema próprio (ou já usado antes), só marca como ativo.
@@ -106,8 +163,14 @@ export async function applyTheme(themeId: string) {
         backgroundColor: theme.backgroundColor,
         backgroundColor2: theme.backgroundColor2,
         backgroundImageUrl: theme.backgroundImageUrl,
-        headingFont: theme.headingFont,
+        categoryTitleFont: theme.categoryTitleFont,
+        productTitleFont: theme.productTitleFont,
+        descriptionFont: theme.descriptionFont,
+        cardStyle: theme.cardStyle,
         decoration: theme.decoration,
+        bannerType: theme.bannerType,
+        bannerText: theme.bannerText,
+        bannerImageUrls: theme.bannerImageUrls,
       },
     });
     ownThemeId = clone.id;
@@ -155,8 +218,13 @@ export async function updateTheme(
     backgroundType: "COLOR" | "GRADIENT" | "IMAGE";
     backgroundColor: string;
     backgroundColor2: string;
-    headingFont: string;
+    categoryTitleFont: string;
+    productTitleFont: string;
+    descriptionFont: string;
+    cardStyle: string;
     decoration: string;
+    bannerType: string;
+    bannerText: string;
   }
 ) {
   const session = await requireRestaurantSession();
@@ -169,8 +237,13 @@ export async function updateTheme(
       backgroundType: data.backgroundType,
       backgroundColor: data.backgroundColor,
       backgroundColor2: data.backgroundColor2 || null,
-      headingFont: data.headingFont,
+      categoryTitleFont: data.categoryTitleFont,
+      productTitleFont: data.productTitleFont,
+      descriptionFont: data.descriptionFont,
+      cardStyle: data.cardStyle,
       decoration: data.decoration,
+      bannerType: data.bannerType,
+      bannerText: data.bannerText.trim() || null,
     },
   });
   revalidateThemePaths();
@@ -181,6 +254,32 @@ export async function setThemeBackgroundImage(themeId: string, url: string | nul
   await prisma.menuTheme.updateMany({
     where: { id: themeId, restaurantId: session.user.restaurantId },
     data: { backgroundImageUrl: url },
+  });
+  revalidateThemePaths();
+}
+
+export async function addThemeBannerImage(themeId: string, url: string) {
+  const session = await requireRestaurantSession();
+  const theme = await prisma.menuTheme.findFirst({
+    where: { id: themeId, restaurantId: session.user.restaurantId },
+  });
+  if (!theme) throw new Error("Modelo não encontrado");
+  await prisma.menuTheme.update({
+    where: { id: themeId },
+    data: { bannerImageUrls: { push: url } },
+  });
+  revalidateThemePaths();
+}
+
+export async function removeThemeBannerImage(themeId: string, url: string) {
+  const session = await requireRestaurantSession();
+  const theme = await prisma.menuTheme.findFirst({
+    where: { id: themeId, restaurantId: session.user.restaurantId },
+  });
+  if (!theme) throw new Error("Modelo não encontrado");
+  await prisma.menuTheme.update({
+    where: { id: themeId },
+    data: { bannerImageUrls: theme.bannerImageUrls.filter((u) => u !== url) },
   });
   revalidateThemePaths();
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MenuTheme } from "@prisma/client";
 import { applyTheme, createBlankTheme, deactivateTheme, deleteTheme } from "@/lib/actions/menu-themes";
@@ -31,20 +32,27 @@ function ThemeCard({
 }) {
   return (
     <div className="overflow-hidden rounded-xl border bg-white">
-      <div className="flex h-28 items-center justify-center p-3" style={themeBackground(theme)}>
+      <Link
+        href={`/admin/cardapio/modelos/${theme.id}/preview`}
+        className="flex h-28 items-center justify-center p-3"
+        style={themeBackground(theme)}
+      >
         <span
-          className={`text-xl font-bold ${headingFontClassName(theme.headingFont)}`}
+          className={`text-xl font-bold ${headingFontClassName(theme.productTitleFont)}`}
           style={{ color: theme.primaryColor }}
         >
           {theme.name}
         </span>
-      </div>
+      </Link>
       <div className="flex items-center justify-between gap-2 p-3">
         <div>
           <p className="text-sm font-medium text-neutral-900">{theme.name}</p>
           {isActive && <p className="text-xs text-green-700">Ativo no cardápio agora</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <Link href={`/admin/cardapio/modelos/${theme.id}/preview`} className="text-xs text-neutral-500 underline">
+            Ver modelo
+          </Link>
           {onDelete && (
             <button onClick={onDelete} disabled={pending} className="text-xs text-red-600 disabled:opacity-60">
               Excluir
@@ -116,7 +124,8 @@ export function ModelosGalleryClient({
             {activeMenuThemeId ? "Um modelo está ativo no seu cardápio." : "Nenhum modelo ativo — cardápio no visual padrão."}
           </p>
           <p className="text-xs text-neutral-500">
-            Escolher “Usar este modelo” substitui o visual sem mexer nos pratos, preços ou categorias.
+            Clique na imagem do modelo pra ver como fica antes de usar. Escolher “Usar este modelo” substitui o visual
+            sem mexer nos pratos, preços ou categorias.
           </p>
         </div>
         {activeMenuThemeId && (

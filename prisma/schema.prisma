@@ -80,6 +80,7 @@ model Restaurant {
   activeMenuThemeId String?
   activeMenuTheme   MenuTheme?  @relation("ActiveTheme", fields: [activeMenuThemeId], references: [id], onDelete: SetNull)
   menuThemes        MenuTheme[] @relation("OwnedThemes")
+  menuTags          MenuTag[]
 
   users          User[]
   tables         Table[]
@@ -122,13 +123,51 @@ model MenuTheme {
   backgroundColor  String  @default("#ffffff")
   backgroundColor2 String?
   backgroundImageUrl String?
-  // chave em src/lib/fonts.ts
-  headingFont     String  @default("default")
+  // chaves em src/lib/fonts.ts — cada elemento do cardápio tem a sua
+  categoryTitleFont String @default("default")
+  productTitleFont  String @default("default")
+  descriptionFont   String @default("default")
+  // "classic" (foto em cima, texto embaixo) | "overlay" (texto por cima da
+  // foto) — validado na aplicação, ver ItemCard em MenuView.tsx
+  cardStyle String @default("classic")
   // chave em src/components/ThemeDecorations.tsx
-  decoration      String  @default("none")
+  decoration String @default("none")
+
+  // Banner no topo do cardápio público — "logo" (logo + nome), "text" (frase
+  // grande) ou "carousel" (fotos passando sozinhas). Validado na aplicação.
+  bannerType      String   @default("logo")
+  bannerText      String?
+  bannerImageUrls String[] @default([])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Tags de cardápio — criadas livremente pelo dono (ex.: "Picante", "Sugestão
+// do chef"), com uma descrição curta, e atreladas a qualquer prato
+// independente da categoria. Diferente das dietaryTags (texto livre, só
+// filtro) — aqui cada tag é uma entidade com nome+descrição, reutilizável.
+// ---------------------------------------------------------------------------
+
+model MenuTag {
+  id           String   @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  order        Int      @default(0)
+  items        MenuItemTag[]
+  createdAt    DateTime @default(now())
+}
+
+model MenuItemTag {
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  tagId      String
+  tag        MenuTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([menuItemId, tagId])
 }
 
 model User {
@@ -300,6 +339,7 @@ model MenuItem {
   promotions     PromotionItem[]
   tableCartItems TableCartItem[]
   viewEvents     MenuItemViewEvent[]
+  tags           MenuItemTag[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -2,11 +2,10 @@ import { notFound } from "next/navigation";
 import {
   getRestaurantMenuBySlug,
   getTableByCode,
-  discountedPriceCents,
-  effectiveDiscount,
   isRestaurantUsable,
+  toMenuThemeView,
+  buildMenuViewCategories,
 } from "@/lib/restaurant-data";
-import { sortCategoriesBySchedule } from "@/lib/menu-schedule";
 import { Pixels } from "@/components/Pixels";
 import { MenuView } from "./MenuView";
 
@@ -35,54 +34,9 @@ export default async function MenuPage({
   const table = await getTableByCode(params.tableCode);
   if (!table || table.restaurantId !== restaurant.id) notFound();
 
-  const sorted = sortCategoriesBySchedule(restaurant.categories, restaurant.timezone);
+  const categories = buildMenuViewCategories(restaurant.categories, restaurant.timezone, discountByMenuItemId);
 
-  const categories = sorted.map((category) => ({
-    id: category.id,
-    name: category.name,
-    isActiveNow: category.isActiveNow,
-    items: category.items.map((item) => {
-      const discount = effectiveDiscount(item, discountByMenuItemId.get(item.id));
-      return {
-        id: item.id,
-        name: item.name,
-        description: item.description,
-        imageUrl: item.imageUrl,
-        priceCents: item.priceCents,
-        finalPriceCents: discountedPriceCents(item.priceCents, discount),
-        promotionTitle: discount?.title ?? null,
-        isFeatured: item.isFeatured,
-        dietaryTags: item.dietaryTags
-          ? item.dietaryTags.split(",").map((t) => t.trim()).filter(Boolean)
-          : [],
-        modifierGroups: item.modifierGroups.map((link) => ({
-          id: link.group.id,
-          name: link.group.name,
-          isRequired: link.group.isRequired,
-          allowMultiple: link.group.allowMultiple,
-          pricingMode: link.group.pricingMode,
-          options: link.group.options.map((o) => ({
-            id: o.id,
-            name: o.name,
-            priceCents: o.priceCents,
-          })),
-        })),
-      };
-    }),
-  }));
-
-  const theme = restaurant.activeMenuTheme
-    ? {
-        primaryColor: restaurant.activeMenuTheme.primaryColor,
-        secondaryColor: restaurant.activeMenuTheme.secondaryColor,
-        backgroundType: restaurant.activeMenuTheme.backgroundType as "COLOR" | "GRADIENT" | "IMAGE",
-        backgroundColor: restaurant.activeMenuTheme.backgroundColor,
-        backgroundColor2: restaurant.activeMenuTheme.backgroundColor2,
-        backgroundImageUrl: restaurant.activeMenuTheme.backgroundImageUrl,
-        headingFont: restaurant.activeMenuTheme.headingFont,
-        decoration: restaurant.activeMenuTheme.decoration,
-      }
-    : null;
+  const theme = restaurant.activeMenuTheme ? toMenuThemeView(restaurant.activeMenuTheme) : null;
 
   return (
     <>
@@ -92,6 +46,7 @@ export default async function MenuPage({
         restaurantId={restaurant.id}
         restaurantName={restaurant.name}
         brandColor={restaurant.brandColor}
+        logoUrl={restaurant.logoUrl}
         googleReviewUrl={restaurant.googleReviewUrl}
         tableCode={params.tableCode}
         categories={categories}

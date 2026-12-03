@@ -75,3 +75,20 @@ body {
   animation-iteration-count: infinite;
   pointer-events: none;
 }
+
+/* Abrir o card/modal do prato com uma leve animação — dispara sozinha
+   porque o modal é montado do zero (React) toda vez que abre. */
+@keyframes menu-modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.menu-modal-pop {
+  animation: menu-modal-pop 0.22s ease-out;
+}

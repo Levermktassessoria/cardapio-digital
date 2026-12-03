@@ -2,8 +2,14 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import type { MenuTheme } from "@prisma/client";
-import { updateTheme, setThemeBackgroundImage } from "@/lib/actions/menu-themes";
+import {
+  updateTheme,
+  setThemeBackgroundImage,
+  addThemeBannerImage,
+  removeThemeBannerImage,
+} from "@/lib/actions/menu-themes";
 import { HEADING_FONTS, headingFontClassName } from "@/lib/fonts";
 import { ThemeDecorations } from "@/components/ThemeDecorations";
 
@@ -51,10 +57,46 @@ function ColorField({
   );
 }
 
+function FontSelect({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (key: string) => void;
+}) {
+  return (
+    <div>
+      <label className="mb-1 block text-sm text-neutral-600">{label}</label>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm">
+        {Object.entries(HEADING_FONTS).map(([key, font]) => (
+          <option key={key} value={key}>
+            {font.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 const DECORATIONS = [
   { value: "none", label: "Nenhuma" },
   { value: "natal", label: "Neve e enfeites de Natal" },
   { value: "ano_novo", label: "Confete dourado de Ano Novo" },
+  { value: "pascoa", label: "Ovinhos e flores de Páscoa" },
+  { value: "carnaval", label: "Confete colorido de Carnaval" },
+];
+
+const CARD_STYLES = [
+  { value: "classic", label: "Clássico (foto em cima, texto embaixo)" },
+  { value: "overlay", label: "Destaque (texto por cima da foto)" },
+];
+
+const BANNER_TYPES = [
+  { value: "logo", label: "Logo + nome do restaurante" },
+  { value: "text", label: "Frase grande" },
+  { value: "carousel", label: "Carrossel de fotos (automático)" },
 ];
 
 export function ThemeEditorForm({ theme }: { theme: MenuTheme }) {
@@ -68,14 +110,31 @@ export function ThemeEditorForm({ theme }: { theme: MenuTheme }) {
   const [backgroundColor, setBackgroundColor] = useState(theme.backgroundColor);
   const [backgroundColor2, setBackgroundColor2] = useState(theme.backgroundColor2 ?? theme.backgroundColor);
   const [backgroundImageUrl, setBackgroundImageUrl] = useState(theme.backgroundImageUrl);
-  const [headingFont, setHeadingFont] = useState(theme.headingFont);
+  const [categoryTitleFont, setCategoryTitleFont] = useState(theme.categoryTitleFont);
+  const [productTitleFont, setProductTitleFont] = useState(theme.productTitleFont);
+  const [descriptionFont, setDescriptionFont] = useState(theme.descriptionFont);
+  const [cardStyle, setCardStyle] = useState(theme.cardStyle);
   const [decoration, setDecoration] = useState(theme.decoration);
+  const [bannerType, setBannerType] = useState(theme.bannerType);
+  const [bannerText, setBannerText] = useState(theme.bannerText ?? "");
+  const [bannerImageUrls, setBannerImageUrls] = useState<string[]>(theme.bannerImageUrls);
 
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
   const [bgUploading, setBgUploading] = useState(false);
+  const [bannerUploading, setBannerUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const bgInputRef = useRef<HTMLInputElement>(null);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
+
+  async function uploadFile(file: File) {
+    const formData = new FormData();
+    formData.append("file", file);
+    const res = await fetch("/api/upload", { method: "POST", body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error ?? "Falha no upload");
+    return data.url as string;
+  }
 
   async function onBackgroundImageSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -83,13 +142,9 @@ export function ThemeEditorForm({ theme }: { theme: MenuTheme }) {
     setUploadError(null);
     setBgUploading(true);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Falha no upload");
-      setBackgroundImageUrl(data.url);
-      await setThemeBackgroundImage(theme.id, data.url);
+      const url = await uploadFile(file);
+      setBackgroundImageUrl(url);
+      await setThemeBackgroundImage(theme.id, url);
       router.refresh();
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "Falha no upload");
@@ -97,6 +152,30 @@ export function ThemeEditorForm({ theme }: { theme: MenuTheme }) {
       setBgUploading(false);
       if (bgInputRef.current) bgInputRef.current.value = "";
     }
+  }
+
+  async function onBannerImageSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadError(null);
+    setBannerUploading(true);
+    try {
+      const url = await uploadFile(file);
+      setBannerImageUrls((prev) => [...prev, url]);
+      await addThemeBannerImage(theme.id, url);
+      router.refresh();
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Falha no upload");
+    } finally {
+      setBannerUploading(false);
+      if (bannerInputRef.current) bannerInputRef.current.value = "";
+    }
+  }
+
+  async function removeBannerImage(url: string) {
+    setBannerImageUrls((prev) => prev.filter((u) => u !== url));
+    await removeThemeBannerImage(theme.id, url);
+    router.refresh();
   }
 
   async function save() {
@@ -109,8 +188,13 @@ export function ThemeEditorForm({ theme }: { theme: MenuTheme }) {
       backgroundType,
       backgroundColor,
       backgroundColor2,
-      headingFont,
+      categoryTitleFont,
+      productTitleFont,
+      descriptionFont,
+      cardStyle,
       decoration,
+      bannerType,
+      bannerText,
     });
     setPending(false);
     setSaved(true);
@@ -126,9 +210,17 @@ export function ThemeEditorForm({ theme }: { theme: MenuTheme }) {
 
   return (
     <div className="space-y-4">
-      <button onClick={() => router.push("/admin/cardapio/modelos")} className="text-sm text-neutral-500">
-        ← Voltar pra central de modelos
-      </button>
+      <div className="flex items-center justify-between">
+        <button onClick={() => router.push("/admin/cardapio/modelos")} className="text-sm text-neutral-500">
+          ← Voltar pra central de modelos
+        </button>
+        <Link
+          href={`/admin/cardapio/modelos/${theme.id}/preview`}
+          className="rounded-lg border px-3 py-1.5 text-sm font-medium text-neutral-700"
+        >
+          Pré-visualizar no cardápio real →
+        </Link>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
         <div className="space-y-4 rounded-xl border bg-white p-4">
@@ -147,6 +239,65 @@ export function ThemeEditorForm({ theme }: { theme: MenuTheme }) {
 
           <ColorField label="Cor principal (preços, botões, destaques)" value={primaryColor} onChange={setPrimaryColor} />
           <ColorField label="Cor secundária (detalhes, selos)" value={secondaryColor} onChange={setSecondaryColor} />
+
+          <div className="rounded-lg border p-3">
+            <p className="mb-2 text-sm font-medium text-neutral-700">Banner do topo</p>
+            <select
+              value={bannerType}
+              onChange={(e) => setBannerType(e.target.value)}
+              className="mb-2 w-full rounded-lg border px-3 py-2 text-sm"
+            >
+              {BANNER_TYPES.map((b) => (
+                <option key={b.value} value={b.value}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+            {bannerType === "text" && (
+              <input
+                value={bannerText}
+                onChange={(e) => setBannerText(e.target.value)}
+                placeholder="Ex: Feliz Natal 🎄"
+                className="w-full rounded-lg border px-3 py-2 text-sm"
+              />
+            )}
+            {bannerType === "logo" && (
+              <p className="text-xs text-neutral-400">Usa a logo do restaurante (em Configurações ou Boas-vindas).</p>
+            )}
+            {bannerType === "carousel" && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-2">
+                  {bannerImageUrls.map((url) => (
+                    <div key={url} className="relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={url} alt="Banner" className="h-14 w-20 rounded-lg border object-cover" />
+                      <button
+                        onClick={() => removeBannerImage(url)}
+                        className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => bannerInputRef.current?.click()}
+                  disabled={bannerUploading}
+                  className="rounded-lg border px-3 py-1.5 text-sm font-medium text-neutral-700 disabled:opacity-60"
+                >
+                  {bannerUploading ? "Enviando..." : "+ Adicionar foto ao carrossel"}
+                </button>
+                <input
+                  ref={bannerInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={onBannerImageSelected}
+                />
+              </div>
+            )}
+          </div>
 
           <div>
             <p className="mb-1.5 text-sm text-neutral-600">Fundo da página</p>
@@ -206,16 +357,22 @@ export function ThemeEditorForm({ theme }: { theme: MenuTheme }) {
 
           {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
 
+          <div className="grid gap-3 sm:grid-cols-3">
+            <FontSelect label="Fonte das categorias" value={categoryTitleFont} onChange={setCategoryTitleFont} />
+            <FontSelect label="Fonte dos nomes dos pratos" value={productTitleFont} onChange={setProductTitleFont} />
+            <FontSelect label="Fonte das descrições" value={descriptionFont} onChange={setDescriptionFont} />
+          </div>
+
           <div>
-            <label className="mb-1 block text-sm text-neutral-600">Fonte de destaque (títulos e nomes dos pratos)</label>
+            <label className="mb-1 block text-sm text-neutral-600">Molde dos cards de prato</label>
             <select
-              value={headingFont}
-              onChange={(e) => setHeadingFont(e.target.value)}
+              value={cardStyle}
+              onChange={(e) => setCardStyle(e.target.value)}
               className="w-full rounded-lg border px-3 py-2 text-sm"
             >
-              {Object.entries(HEADING_FONTS).map(([key, font]) => (
-                <option key={key} value={key}>
-                  {font.label}
+              {CARD_STYLES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
                 </option>
               ))}
             </select>
@@ -254,42 +411,48 @@ export function ThemeEditorForm({ theme }: { theme: MenuTheme }) {
             <div className="relative h-[520px] w-full overflow-hidden rounded-[1.75rem]" style={previewBg}>
               <div className="absolute left-1/2 top-0 z-10 h-5 w-24 -translate-x-1/2 rounded-b-xl bg-neutral-900" />
               <ThemeDecorations decoration={decoration} />
-              <div className="relative z-[1] space-y-4 overflow-y-auto p-4 pt-8">
-                <p
-                  className={`text-xl font-bold ${headingFontClassName(headingFont)}`}
-                  style={{ color: primaryColor }}
+              <div className="relative z-[1] h-full space-y-4 overflow-y-auto pb-4">
+                <div
+                  className="flex h-16 flex-col items-center justify-center text-white"
+                  style={{ backgroundColor: primaryColor }}
                 >
-                  Cardápio Digital
-                </p>
-                <div className="flex gap-2">
-                  <span
-                    className="rounded-full px-3 py-1 text-xs font-medium text-white"
-                    style={{ backgroundColor: primaryColor }}
-                  >
-                    Entradas
-                  </span>
-                  <span className="rounded-full border px-3 py-1 text-xs font-medium text-neutral-500">
-                    Principais
-                  </span>
+                  <p className={`text-sm font-bold ${headingFontClassName(categoryTitleFont)}`}>
+                    {bannerType === "text" ? bannerText || "Cardápio Digital" : "Cardápio Digital"}
+                  </p>
                 </div>
-                <div className="overflow-hidden rounded-xl bg-white/95 shadow">
-                  <div className="flex h-24 items-center justify-center bg-neutral-100 text-3xl">🍽️</div>
-                  <div className="space-y-1 p-3">
-                    <p className={`text-sm font-semibold text-neutral-900 ${headingFontClassName(headingFont)}`}>
-                      Prato especial
-                    </p>
-                    <p className="text-xs text-neutral-500">Descrição de exemplo do prato.</p>
-                    <p className="text-sm font-bold" style={{ color: primaryColor }}>
-                      12,50 €
-                    </p>
+                <div className="space-y-4 px-4">
+                  <div className="flex gap-2">
+                    <span className="rounded-full px-3 py-1 text-xs font-medium text-white" style={{ backgroundColor: primaryColor }}>
+                      Entradas
+                    </span>
+                    <span className="rounded-full border px-3 py-1 text-xs font-medium text-neutral-500">Principais</span>
                   </div>
+                  <div className={`overflow-hidden rounded-xl bg-white/95 shadow ${cardStyle === "overlay" ? "relative" : ""}`}>
+                    <div className="flex h-24 items-center justify-center bg-neutral-200 text-3xl">🍽️</div>
+                    {cardStyle === "overlay" && (
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+                    )}
+                    <div className={`space-y-1 p-3 ${cardStyle === "overlay" ? "absolute bottom-0 left-0 right-0 text-white" : ""}`}>
+                      <p className={`text-sm font-semibold ${cardStyle === "overlay" ? "text-white" : "text-neutral-900"} ${headingFontClassName(productTitleFont)}`}>
+                        Prato especial
+                      </p>
+                      {cardStyle !== "overlay" && (
+                        <p className={`text-xs text-neutral-500 ${headingFontClassName(descriptionFont)}`}>
+                          Descrição de exemplo do prato.
+                        </p>
+                      )}
+                      <p className="text-sm font-bold" style={cardStyle === "overlay" ? undefined : { color: primaryColor }}>
+                        12,50 €
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className="inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold text-white"
+                    style={{ backgroundColor: secondaryColor }}
+                  >
+                    Mais pedido
+                  </span>
                 </div>
-                <span
-                  className="inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold text-white"
-                  style={{ backgroundColor: secondaryColor }}
-                >
-                  Mais pedido
-                </span>
               </div>
             </div>
           </div>

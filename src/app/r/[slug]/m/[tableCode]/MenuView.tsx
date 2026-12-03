@@ -6,6 +6,7 @@ import { trackAddToCart, trackOrderPlaced, trackViewContent } from "@/lib/track"
 import { computeUnitPriceCents } from "@/lib/modifier-pricing";
 import { headingFontClassName } from "@/lib/fonts";
 import { ThemeDecorations } from "@/components/ThemeDecorations";
+import { ThemeBanner } from "@/components/ThemeBanner";
 
 type MenuThemeView = {
   primaryColor: string;
@@ -14,8 +15,14 @@ type MenuThemeView = {
   backgroundColor: string;
   backgroundColor2: string | null;
   backgroundImageUrl: string | null;
-  headingFont: string;
+  categoryTitleFont: string;
+  productTitleFont: string;
+  descriptionFont: string;
+  cardStyle: string;
   decoration: string;
+  bannerType: "logo" | "text" | "carousel";
+  bannerText: string | null;
+  bannerImageUrls: string[];
 };
 
 type ModifierOptionView = { id: string; name: string; priceCents: number };
@@ -28,6 +35,8 @@ type ModifierGroupView = {
   options: ModifierOptionView[];
 };
 
+type MenuTagView = { id: string; name: string; description: string | null };
+
 type MenuItemView = {
   id: string;
   name: string;
@@ -38,6 +47,7 @@ type MenuItemView = {
   promotionTitle: string | null;
   isFeatured: boolean;
   dietaryTags: string[];
+  tags: MenuTagView[];
   modifierGroups: ModifierGroupView[];
 };
 
@@ -69,27 +79,52 @@ const STATUS_LABEL: Record<string, string> = {
   CANCELLED: "Cancelado",
 };
 
+function TagBadges({ tags }: { tags: MenuTagView[] }) {
+  if (tags.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {tags.map((tag) => (
+        <span
+          key={tag.id}
+          title={tag.description ?? undefined}
+          className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800"
+        >
+          {tag.name}
+          {tag.description && <span className="ml-1 text-amber-500">ⓘ</span>}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function MenuView({
   restaurantSlug,
   restaurantId,
   restaurantName,
   brandColor,
+  logoUrl,
   googleReviewUrl,
   tableCode,
   categories,
   theme,
+  previewMode = false,
 }: {
   restaurantSlug: string;
   restaurantId: string;
   restaurantName: string;
   brandColor: string;
+  logoUrl?: string | null;
   googleReviewUrl: string | null;
   tableCode: string;
   categories: Category[];
   theme?: MenuThemeView | null;
+  previewMode?: boolean;
 }) {
   const accentColor = theme?.primaryColor ?? brandColor;
-  const headingFont = headingFontClassName(theme?.headingFont ?? "default");
+  const categoryFont = headingFontClassName(theme?.categoryTitleFont ?? "default");
+  const productFont = headingFontClassName(theme?.productTitleFont ?? "default");
+  const descriptionFont = headingFontClassName(theme?.descriptionFont ?? "default");
+  const cardStyle = theme?.cardStyle ?? "classic";
   const pageBackground: React.CSSProperties = theme
     ? theme.backgroundType === "IMAGE" && theme.backgroundImageUrl
       ? { backgroundImage: `url(${theme.backgroundImageUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
@@ -113,6 +148,7 @@ export function MenuView({
   const trackedView = useRef(false);
 
   useEffect(() => {
+    if (previewMode) return;
     trackViewContent({ restaurant: restaurantSlug });
     if (!trackedView.current) {
       trackedView.current = true;
@@ -175,6 +211,7 @@ export function MenuView({
   const cartCount = cartItems.reduce((sum, line) => sum + line.quantity, 0);
 
   async function loadCart() {
+    if (previewMode) return;
     const res = await fetch(`/api/cart?tableCode=${tableCode}`, { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
@@ -182,6 +219,7 @@ export function MenuView({
   }
 
   useEffect(() => {
+    if (previewMode) return;
     loadCart();
     const interval = setInterval(loadCart, 3000);
     return () => clearInterval(interval);
@@ -194,6 +232,15 @@ export function MenuView({
     setModalNotes("");
     setModalSelections({});
     setAddError(null);
+    // conta como visualização do prato específico (diferente do carregamento
+    // geral do cardápio) — alimenta o dashboard de mais vistos
+    if (!previewMode) {
+      fetch("/api/menu-items/view", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ itemIds: [item.id] }),
+      }).catch(() => null);
+    }
   }
 
   function toggleOption(group: ModifierGroupView, optionId: string) {
@@ -240,6 +287,10 @@ export function MenuView({
     if (!selectedItem) return;
     if (missingRequiredGroup) {
       setAddError(`Escolha uma opção em "${missingRequiredGroup.name}"`);
+      return;
+    }
+    if (previewMode) {
+      setAddError("Isso é só uma pré-visualização — nada é adicionado de verdade.");
       return;
     }
     const modifierOptionIds = Object.values(modalSelections).flat();
@@ -306,6 +357,7 @@ export function MenuView({
   }
 
   async function loadOrders() {
+    if (previewMode) return;
     const res = await fetch(
       `/api/orders?restaurantId=${restaurantId}&tableCode=${tableCode}&activeOnly=false`,
       { cache: "no-store" }
@@ -316,7 +368,7 @@ export function MenuView({
   }
 
   useEffect(() => {
-    if (tab !== "pedidos") return;
+    if (previewMode || tab !== "pedidos") return;
     loadOrders();
     const interval = setInterval(loadOrders, 5000);
     return () => clearInterval(interval);
@@ -333,6 +385,47 @@ export function MenuView({
   }
 
   function ItemCard({ item }: { item: MenuItemView }) {
+    const badge = item.isFeatured || item.promotionTitle;
+    const badgeLabel = item.promotionTitle ?? "Mais pedido";
+    const badgeColor = item.promotionTitle ? "#d97706" : accentColor;
+
+    if (cardStyle === "overlay") {
+      return (
+        <button
+          onClick={() => openItem(item)}
+          className="relative flex aspect-[3/4] flex-col overflow-hidden rounded-2xl text-left shadow-sm transition active:scale-[0.98]"
+        >
+          {item.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.imageUrl} alt={item.name} className="absolute inset-0 h-full w-full object-cover" />
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center bg-neutral-200 text-3xl text-neutral-400">
+              🍽️
+            </div>
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+          {badge && (
+            <span
+              className="absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-semibold text-white shadow"
+              style={{ backgroundColor: badgeColor }}
+            >
+              {badgeLabel}
+            </span>
+          )}
+          <div className="relative mt-auto flex flex-col gap-0.5 p-3 text-white">
+            {item.tags.length > 0 && <TagBadges tags={item.tags} />}
+            <p className={`line-clamp-1 text-sm font-semibold drop-shadow ${productFont}`}>{item.name}</p>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-sm font-semibold drop-shadow">{formatCents(item.finalPriceCents)}</span>
+              {item.finalPriceCents !== item.priceCents && (
+                <span className="text-xs text-white/70 line-through">{formatCents(item.priceCents)}</span>
+              )}
+            </div>
+          </div>
+        </button>
+      );
+    }
+
     return (
       <button
         onClick={() => openItem(item)}
@@ -347,19 +440,20 @@ export function MenuView({
               🍽️
             </div>
           )}
-          {(item.isFeatured || item.promotionTitle) && (
+          {badge && (
             <span
               className="absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-semibold text-white shadow"
-              style={{ backgroundColor: item.promotionTitle ? "#d97706" : accentColor }}
+              style={{ backgroundColor: badgeColor }}
             >
-              {item.promotionTitle ?? "Mais pedido"}
+              {badgeLabel}
             </span>
           )}
         </div>
         <div className="flex flex-1 flex-col gap-1 p-3">
-          <p className={`line-clamp-1 text-sm font-medium text-neutral-900 ${headingFont}`}>{item.name}</p>
+          {item.tags.length > 0 && <TagBadges tags={item.tags} />}
+          <p className={`line-clamp-1 text-sm font-medium text-neutral-900 ${productFont}`}>{item.name}</p>
           {item.description && (
-            <p className="line-clamp-2 text-xs text-neutral-500">{item.description}</p>
+            <p className={`line-clamp-2 text-xs text-neutral-500 ${descriptionFont}`}>{item.description}</p>
           )}
           <div className="mt-auto flex items-baseline gap-1.5 pt-1">
             <span className="font-semibold" style={{ color: accentColor }}>
@@ -379,10 +473,31 @@ export function MenuView({
   return (
     <div className={`min-h-screen pb-28 ${theme ? "" : "bg-neutral-50"}`} style={pageBackground}>
       {theme && <ThemeDecorations decoration={theme.decoration} />}
-      <header className="relative px-4 py-5 text-white" style={{ backgroundColor: accentColor }}>
-        <h1 className={`text-xl font-semibold ${headingFont}`}>{restaurantName}</h1>
-        <p className="text-sm opacity-80">Mesa: {tableCode}</p>
-      </header>
+
+      {previewMode && (
+        <div className="sticky top-0 z-30 bg-neutral-900 px-4 py-1.5 text-center text-xs font-medium text-white">
+          Pré-visualização — nada aqui é salvo ou enviado de verdade
+        </div>
+      )}
+
+      {theme ? (
+        <ThemeBanner
+          banner={{
+            bannerType: theme.bannerType,
+            bannerText: theme.bannerText,
+            bannerImageUrls: theme.bannerImageUrls,
+            primaryColor: accentColor,
+            logoUrl: logoUrl ?? null,
+            headingFontClassName: categoryFont,
+          }}
+          restaurantName={restaurantName}
+        />
+      ) : (
+        <header className="relative px-4 py-5 text-white" style={{ backgroundColor: accentColor }}>
+          <h1 className="text-xl font-semibold">{restaurantName}</h1>
+          <p className="text-sm opacity-80">Mesa: {tableCode}</p>
+        </header>
+      )}
 
       <nav className="sticky top-0 z-20 flex border-b bg-white">
         <button
@@ -432,7 +547,7 @@ export function MenuView({
 
           {!isFiltering && highlightItems.length > 0 && (
             <div className="border-b bg-white p-4">
-              <h2 className={`text-lg font-semibold text-neutral-900 ${headingFont}`}>Sugestões da casa</h2>
+              <h2 className={`text-lg font-semibold text-neutral-900 ${categoryFont}`}>Sugestões da casa</h2>
               <p className="mb-3 text-xs text-neutral-500">O que a gente mais recomenda</p>
               <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
                 {highlightItems.map((item) => (
@@ -474,7 +589,7 @@ export function MenuView({
           <main className="space-y-8 p-4">
             {filteredCategories.map((category) => (
               <section key={category.id} id={`cat-${category.id}`} className="scroll-mt-28">
-                <h2 className={`mb-3 text-lg font-semibold text-neutral-900 ${headingFont}`}>{category.name}</h2>
+                <h2 className={`mb-3 text-lg font-semibold text-neutral-900 ${categoryFont}`}>{category.name}</h2>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {category.items.map((item) => (
                     <ItemCard key={item.id} item={item} />
@@ -528,7 +643,7 @@ export function MenuView({
         </main>
       )}
 
-      {tab === "menu" && cartCount > 0 && (
+      {tab === "menu" && cartCount > 0 && !previewMode && (
         <div className="fixed inset-x-0 bottom-0 border-t bg-white p-4 shadow-lg">
           {confirmation && <p className="mb-2 text-center text-sm">{confirmation}</p>}
           <p className="mb-2 text-center text-xs text-neutral-400">
@@ -571,7 +686,7 @@ export function MenuView({
           onClick={() => setSelectedItem(null)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white sm:rounded-2xl"
+            className="menu-modal-pop max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white sm:rounded-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative aspect-video w-full bg-neutral-100">
@@ -597,9 +712,14 @@ export function MenuView({
               )}
             </div>
             <div className="p-4">
-              <h3 className={`text-lg font-semibold text-neutral-900 ${headingFont}`}>{selectedItem.name}</h3>
+              <h3 className={`text-lg font-semibold text-neutral-900 ${productFont}`}>{selectedItem.name}</h3>
               {selectedItem.description && (
-                <p className="mt-1 text-sm text-neutral-600">{selectedItem.description}</p>
+                <p className={`mt-1 text-sm text-neutral-600 ${descriptionFont}`}>{selectedItem.description}</p>
+              )}
+              {selectedItem.tags.length > 0 && (
+                <div className="mt-2">
+                  <TagBadges tags={selectedItem.tags} />
+                </div>
               )}
               {selectedItem.dietaryTags.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
