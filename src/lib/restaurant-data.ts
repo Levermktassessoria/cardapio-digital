@@ -175,6 +175,7 @@ export function toMenuThemeView(theme: {
 type MenuViewSourceCategory = {
   id: string;
   name: string;
+  description: string | null;
   startTime: string | null;
   endTime: string | null;
   items: {
@@ -213,6 +214,7 @@ export function buildMenuViewCategories(
   return sorted.map((category) => ({
     id: category.id,
     name: category.name,
+    description: category.description,
     isActiveNow: category.isActiveNow,
     items: category.items.map((item) => {
       const discount = effectiveDiscount(item, discountByMenuItemId.get(item.id));

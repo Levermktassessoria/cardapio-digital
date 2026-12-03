@@ -23,7 +23,7 @@ type TextRef = { key: string; text: string };
 
 async function collectTranslatableTexts(restaurantId: string): Promise<TextRef[]> {
   const [categories, items, tags, groups, options, promotions, restaurant] = await Promise.all([
-    prisma.menuCategory.findMany({ where: { restaurantId }, select: { id: true, name: true } }),
+    prisma.menuCategory.findMany({ where: { restaurantId }, select: { id: true, name: true, description: true } }),
     prisma.menuItem.findMany({
       where: { restaurantId },
       select: { id: true, name: true, description: true, dietaryTags: true },
@@ -51,7 +51,10 @@ async function collectTranslatableTexts(restaurantId: string): Promise<TextRef[]
     if (text && text.trim()) texts.push({ key: `${entityType}:${entityId}:${field}`, text });
   };
 
-  categories.forEach((c) => push("MenuCategory", c.id, "name", c.name));
+  categories.forEach((c) => {
+    push("MenuCategory", c.id, "name", c.name);
+    push("MenuCategory", c.id, "description", c.description);
+  });
   const dietaryTagValues = new Set<string>();
   items.forEach((i) => {
     push("MenuItem", i.id, "name", i.name);
@@ -171,7 +174,7 @@ export async function listTranslationsForReview(language: Lang) {
 
   const [translations, categories, items, tags, groups, options, promotions] = await Promise.all([
     prisma.translation.findMany({ where: { restaurantId, language } }),
-    prisma.menuCategory.findMany({ where: { restaurantId }, select: { id: true, name: true } }),
+    prisma.menuCategory.findMany({ where: { restaurantId }, select: { id: true, name: true, description: true } }),
     prisma.menuItem.findMany({
       where: { restaurantId },
       select: { id: true, name: true, description: true, dietaryTags: true },
@@ -203,7 +206,10 @@ export async function listTranslationsForReview(language: Lang) {
     });
   };
 
-  categories.forEach((c) => add("MenuCategory", c.id, "name", c.name, "Categorias"));
+  categories.forEach((c) => {
+    add("MenuCategory", c.id, "name", c.name, "Categorias");
+    add("MenuCategory", c.id, "description", c.description, "Categorias");
+  });
   const dietaryTagValues = new Set<string>();
   items.forEach((i) => {
     add("MenuItem", i.id, "name", i.name, "Pratos");

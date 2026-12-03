@@ -32,6 +32,7 @@ export default async function CardapioPage() {
   const categoriesView = categories.map((category) => ({
     id: category.id,
     name: category.name,
+    description: category.description,
     startTime: category.startTime,
     endTime: category.endTime,
     items: category.items.map((item) => ({

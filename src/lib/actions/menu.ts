@@ -211,6 +211,39 @@ export async function setCategorySchedule(categoryId: string, startTime: string,
   revalidatePath("/admin/cardapio");
 }
 
+export async function updateCategory(categoryId: string, name: string, description: string) {
+  const session = await requireRestaurantSession();
+  await prisma.menuCategory.updateMany({
+    where: { id: categoryId, restaurantId: session.user.restaurantId },
+    data: {
+      name: name.trim(),
+      description: description.trim() || null,
+    },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
+export async function deleteCategory(categoryId: string) {
+  const session = await requireRestaurantSession();
+  const category = await prisma.menuCategory.findFirst({
+    where: { id: categoryId, restaurantId: session.user.restaurantId },
+    include: { _count: { select: { items: true } } },
+  });
+  if (!category) return;
+  await prisma.menuCategory.deleteMany({
+    where: { id: categoryId, restaurantId: session.user.restaurantId },
+  });
+  await logAudit({
+    actorEmail: session.user.email!,
+    actorRole: session.user.role,
+    action: "menu.category_delete",
+    targetType: "Restaurant",
+    targetId: session.user.restaurantId,
+    details: `${category.name} (${category._count.items} prato(s) junto)`,
+  });
+  revalidatePath("/admin/cardapio");
+}
+
 // Título/descrição da seção automática que junta os pratos "Destacar" e com
 // promoção ativa no cardápio público — editável pra poder traduzir/ajustar
 // o texto em vez de ficar preso ao padrão em português.

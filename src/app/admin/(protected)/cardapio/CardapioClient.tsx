@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatCents } from "@/lib/money";
 import { AddCategoryForm } from "./AddCategoryForm";
+import { CategoryEditForm } from "./CategoryEditForm";
 import { CategoryScheduleForm } from "./CategoryScheduleForm";
 import { ProductEditDrawer, type ProductItem } from "./ProductEditDrawer";
 import { ModifierGroupsPanel } from "./ModifierGroupsPanel";
@@ -12,6 +13,7 @@ import { HighlightSectionForm } from "./HighlightSectionForm";
 type CategoryView = {
   id: string;
   name: string;
+  description: string | null;
   startTime: string | null;
   endTime: string | null;
   items: ProductItem[];
@@ -60,7 +62,12 @@ export function CardapioClient({
 
       {categories.map((category) => (
         <div key={category.id} className="rounded-xl border bg-white p-4">
-          <h2 className="mb-1 font-medium">{category.name}</h2>
+          <CategoryEditForm
+            categoryId={category.id}
+            name={category.name}
+            description={category.description}
+            itemCount={category.items.length}
+          />
           <CategoryScheduleForm
             categoryId={category.id}
             startTime={category.startTime}

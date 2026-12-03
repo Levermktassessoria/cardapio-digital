@@ -56,7 +56,13 @@ type MenuItemView = {
   modifierGroups: ModifierGroupView[];
 };
 
-type Category = { id: string; name: string; isActiveNow: boolean; items: MenuItemView[] };
+type Category = {
+  id: string;
+  name: string;
+  description: string | null;
+  isActiveNow: boolean;
+  items: MenuItemView[];
+};
 
 type CartItemView = {
   id: string;
@@ -559,7 +565,10 @@ export function MenuView({
         </header>
       )}
 
-      <nav className="sticky top-0 z-20 flex border-b bg-white">
+      <nav
+        className={`sticky top-0 z-20 flex ${theme ? "" : "border-b bg-white"}`}
+        style={theme ? pageBackground : undefined}
+      >
         <button
           className={`flex-1 py-3 text-sm font-medium ${tab === "menu" ? "border-b-2" : "text-neutral-500"}`}
           style={tab === "menu" ? { borderColor: accentColor, color: accentColor } : undefined}
@@ -578,7 +587,7 @@ export function MenuView({
 
       {tab === "menu" && (
         <>
-          <div className="space-y-2 border-b bg-white p-4">
+          <div className={theme ? "space-y-2 p-4" : "space-y-2 border-b bg-white p-4"}>
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -622,7 +631,10 @@ export function MenuView({
           )}
 
           {!isFiltering && (
-            <div className="sticky top-[45px] z-10 flex gap-2 overflow-x-auto border-b bg-white px-4 py-2">
+            <div
+              className={`sticky top-[45px] z-10 flex gap-2 overflow-x-auto px-4 py-2 ${theme ? "" : "border-b bg-white"}`}
+              style={theme ? pageBackground : undefined}
+            >
               {categories.map((category) => (
                 <button
                   key={category.id}
@@ -651,10 +663,15 @@ export function MenuView({
           <main className="space-y-8 p-4">
             {filteredCategories.map((category) => (
               <section key={category.id} id={`cat-${category.id}`} className="scroll-mt-28">
-                <h2 className={`mb-3 text-lg font-semibold text-neutral-900 ${categoryFont}`}>
+                <h2 className={`mb-1 text-lg font-semibold text-neutral-900 ${categoryFont}`}>
                   {tr("MenuCategory", category.id, "name", category.name)}
                 </h2>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {category.description && (
+                  <p className="mb-3 text-xs text-neutral-500">
+                    {tr("MenuCategory", category.id, "description", category.description)}
+                  </p>
+                )}
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {category.items.map((item) => (
                     <ItemCard key={item.id} item={item} />
                   ))}

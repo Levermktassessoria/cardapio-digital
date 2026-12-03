@@ -319,9 +319,12 @@ model Environment {
 // ---------------------------------------------------------------------------
 
 model MenuCategory {
-  id    String @id @default(cuid())
-  name  String
-  order Int    @default(0)
+  id          String  @id @default(cuid())
+  name        String
+  // texto curto opcional mostrado embaixo do título da categoria no
+  // cardápio público (igual a "Sugestões da casa"); nulo = não mostra nada
+  description String?
+  order       Int     @default(0)
 
   // janela do dia em que esta categoria deve aparecer primeiro no cardápio
   // (ex.: "07:00"/"11:00" pro café da manhã). Formato "HH:mm". Nulo = sem horário fixo.
