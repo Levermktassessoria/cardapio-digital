@@ -87,6 +87,10 @@ model Restaurant {
   activeMenuTheme   MenuTheme?  @relation("ActiveTheme", fields: [activeMenuThemeId], references: [id], onDelete: SetNull)
   menuThemes        MenuTheme[] @relation("OwnedThemes")
   menuTags          MenuTag[]
+  translations      Translation[]
+  // idiomas extras "adquiridos" além do português (sempre disponível), ex.:
+  // ["en", "es"] — controla quais aparecem no seletor de idioma pro cliente
+  enabledLanguages String[] @default([])
 
   users          User[]
   tables         Table[]
@@ -174,6 +178,32 @@ model MenuItemTag {
   tag        MenuTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([menuItemId, tagId])
+}
+
+// ---------------------------------------------------------------------------
+// Traduções — guarda a versão de cada texto (nome de prato, descrição,
+// categoria, tag, modificador, banner...) num idioma adquirido. Uma tabela
+// só, genérica, em vez de uma coluna por idioma em cada modelo: entityType +
+// entityId identificam QUAL registo original (sempre em português) está
+// sendo traduzido, field diz qual campo dele (ex.: "name", "description").
+// Geradas automaticamente por IA ao adquirir o idioma (ver
+// src/lib/actions/languages.ts); nunca a fonte da verdade — o texto em
+// português no próprio registo sempre continua sendo editado normalmente.
+// ---------------------------------------------------------------------------
+
+model Translation {
+  id           String   @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  entityType   String
+  entityId     String
+  field        String
+  language     String
+  text         String
+  updatedAt    DateTime @updatedAt
+
+  @@unique([restaurantId, entityType, entityId, field, language])
+  @@index([restaurantId, language])
 }
 
 model User {

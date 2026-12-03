@@ -5,7 +5,9 @@ import {
   isRestaurantUsable,
   toMenuThemeView,
   buildMenuViewCategories,
+  buildTranslationMap,
 } from "@/lib/restaurant-data";
+import { prisma } from "@/lib/prisma";
 import { Pixels } from "@/components/Pixels";
 import { MenuView } from "./MenuView";
 
@@ -38,6 +40,12 @@ export default async function MenuPage({
 
   const theme = restaurant.activeMenuTheme ? toMenuThemeView(restaurant.activeMenuTheme) : null;
 
+  const translationRows =
+    restaurant.enabledLanguages.length > 0
+      ? await prisma.translation.findMany({ where: { restaurantId: restaurant.id } })
+      : [];
+  const translations = buildTranslationMap(translationRows);
+
   return (
     <>
       <Pixels metaPixelId={restaurant.metaPixelId} gaMeasurementId={restaurant.gaMeasurementId} />
@@ -53,6 +61,8 @@ export default async function MenuPage({
         theme={theme}
         highlightTitle={restaurant.highlightSectionTitle}
         highlightDescription={restaurant.highlightSectionDescription}
+        enabledLanguages={restaurant.enabledLanguages}
+        translations={translations}
       />
     </>
   );

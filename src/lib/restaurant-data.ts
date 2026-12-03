@@ -1,6 +1,21 @@
 import { prisma } from "@/lib/prisma";
 import { sortCategoriesBySchedule } from "@/lib/menu-schedule";
 
+// Organiza as linhas de Translation num mapa idioma -> "entityType:entityId:field" ->
+// texto, pra consulta instantânea no cliente ao trocar de idioma (sem bater
+// no servidor de novo a cada troca).
+export function buildTranslationMap(
+  rows: { language: string; entityType: string; entityId: string; field: string; text: string }[]
+): Record<string, Record<string, string>> {
+  const map: Record<string, Record<string, string>> = {};
+  for (const row of rows) {
+    const key = `${row.entityType}:${row.entityId}:${row.field}`;
+    if (!map[row.language]) map[row.language] = {};
+    map[row.language][key] = row.text;
+  }
+  return map;
+}
+
 export type DiscountInfo = {
   title: string;
   discountType: string;
@@ -117,6 +132,7 @@ export function isRestaurantUsable(restaurant: { isActive: boolean; client: { is
 // Converte a linha do banco (MenuTheme) pro formato que o MenuView espera —
 // usado tanto no cardápio público quanto na pré-visualização do painel.
 export function toMenuThemeView(theme: {
+  id: string;
   primaryColor: string;
   secondaryColor: string;
   backgroundType: string;
@@ -133,6 +149,7 @@ export function toMenuThemeView(theme: {
   bannerImageUrls: string[];
 }) {
   return {
+    id: theme.id,
     primaryColor: theme.primaryColor,
     secondaryColor: theme.secondaryColor,
     backgroundType: theme.backgroundType as "COLOR" | "GRADIENT" | "IMAGE",
