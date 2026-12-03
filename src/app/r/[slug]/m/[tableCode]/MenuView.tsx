@@ -56,7 +56,7 @@ type MenuItemView = {
   modifierGroups: ModifierGroupView[];
 };
 
-type Category = {
+export type Category = {
   id: string;
   name: string;
   description: string | null;
@@ -64,7 +64,8 @@ type Category = {
   items: MenuItemView[];
 };
 
-type FeaturedGroupView = { id: string; name: string; description: string | null };
+export type FeaturedGroupView = { id: string; name: string; description: string | null };
+export type { MenuThemeView };
 
 type CartItemView = {
   id: string;
@@ -121,6 +122,7 @@ export function MenuView({
   enabledLanguages = [],
   translations = {},
   previewMode = false,
+  embedded = false,
 }: {
   restaurantSlug: string;
   restaurantId: string;
@@ -135,6 +137,11 @@ export function MenuView({
   enabledLanguages?: string[];
   translations?: Record<string, Record<string, string>>;
   previewMode?: boolean;
+  // true quando renderizado dentro do mockup de celular (Central de
+  // modelos, pré-visualização ao vivo) — troca unidades/posicionamento que
+  // assumem o viewport real da tela (min-h-screen, position:fixed, 90vh)
+  // por versões que respeitam o tamanho do próprio mockup.
+  embedded?: boolean;
 }) {
   const availableLanguages = useMemo(
     () => ["pt", ...enabledLanguages.filter((l) => l !== "pt")] as Lang[],
@@ -178,6 +185,12 @@ export function MenuView({
         ? { background: `linear-gradient(160deg, ${theme.backgroundColor}, ${theme.backgroundColor2 || theme.backgroundColor})` }
         : { backgroundColor: theme.backgroundColor }
     : {};
+  // Barras fixas (nav, filtro de categoria) não podem repetir o degradê/
+  // imagem inteiros — cada uma reiniciaria o gradiente na própria altura
+  // pequena, criando "costuras" (parece cardápio cortado em pedaços,
+  // principalmente visível no mockup pequeno). Uma cor sólida (o primeiro
+  // tom do tema) fica contínua visualmente, sem esse efeito.
+  const stickyChromeBg: React.CSSProperties | undefined = theme ? { backgroundColor: theme.backgroundColor } : undefined;
   const [categories, setCategories] = useState(initialCategories);
   const [featuredGroups, setFeaturedGroups] = useState(initialFeaturedGroups);
   const [tab, setTab] = useState<"menu" | "pedidos">("menu");
@@ -568,7 +581,10 @@ export function MenuView({
   const translatedBannerText = theme?.bannerText ? tr("MenuTheme", theme.id, "bannerText", theme.bannerText) : null;
 
   return (
-    <div className={`relative min-h-screen pb-28 ${theme ? "" : "bg-neutral-50"}`} style={pageBackground}>
+    <div
+      className={`relative ${embedded ? "h-full pb-4" : "min-h-screen pb-28"} ${theme ? "" : "bg-neutral-50"}`}
+      style={pageBackground}
+    >
       {theme && <ThemeDecorations decoration={theme.decoration} />}
 
       {previewMode && (
@@ -600,7 +616,7 @@ export function MenuView({
 
       <nav
         className={`sticky top-0 z-20 flex ${theme ? "" : "border-b bg-white"}`}
-        style={theme ? pageBackground : undefined}
+        style={stickyChromeBg}
       >
         <button
           className={`flex-1 py-3 text-sm font-medium ${tab === "menu" ? "border-b-2" : "text-neutral-500"}`}
@@ -671,7 +687,7 @@ export function MenuView({
           {!isFiltering && (
             <div
               className={`sticky top-[45px] z-10 flex gap-2 overflow-x-auto px-4 py-2 ${theme ? "" : "border-b bg-white"}`}
-              style={theme ? pageBackground : undefined}
+              style={stickyChromeBg}
             >
               {categories.map((category) => (
                 <button
@@ -709,7 +725,7 @@ export function MenuView({
                     {tr("MenuCategory", category.id, "description", category.description)}
                   </p>
                 )}
-                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className={`mt-3 grid gap-3 ${embedded ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3"}`}>
                   {category.items.map((item) => (
                     <ItemCard key={item.id} item={item} />
                   ))}
@@ -800,11 +816,11 @@ export function MenuView({
 
       {selectedItem && (
         <div
-          className="fixed inset-0 z-30 flex items-end justify-center bg-black/50 sm:items-center"
+          className={`${embedded ? "absolute" : "fixed"} inset-0 z-30 flex items-end justify-center bg-black/50 sm:items-center`}
           onClick={() => setSelectedItem(null)}
         >
           <div
-            className="menu-modal-pop max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white sm:rounded-2xl"
+            className={`menu-modal-pop ${embedded ? "max-h-[90%]" : "max-h-[90vh]"} w-full max-w-md overflow-y-auto rounded-t-2xl bg-white sm:rounded-2xl`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative aspect-video w-full bg-neutral-100">

@@ -5,6 +5,7 @@ import { listSwitchableRestaurants } from "@/lib/actions/account";
 import { SignOutButton } from "./SignOutButton";
 import { RestaurantSwitcher } from "@/components/RestaurantSwitcher";
 import { ClientRestaurantPicker } from "@/components/ClientRestaurantPicker";
+import { AdminSidebarNavItem } from "./AdminSidebarNavItem";
 
 const BASE_NAV: { href: string; label: string; children?: { href: string; label: string }[] }[] = [
   { href: "/admin", label: "Dashboard" },
@@ -13,6 +14,7 @@ const BASE_NAV: { href: string; label: string; children?: { href: string; label:
     href: "/admin/cardapio",
     label: "Cardápio",
     children: [
+      { href: "/admin/cardapio", label: "Gerir cardápio" },
       { href: "/admin/cardapio/boas-vindas", label: "Boas-vindas" },
       { href: "/admin/cardapio/modelos", label: "Central de modelos" },
     ],
@@ -92,7 +94,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             {item.label}
           </Link>
         ))}
-        {NAV.flatMap((item) => item.children ?? []).map((child) => (
+        {NAV.flatMap((item) => (item.children ?? []).filter((c) => c.href !== item.href)).map((child) => (
           <Link key={child.href} href={child.href} className="shrink-0 px-3 py-2 text-sm text-neutral-500">
             ↳ {child.label}
           </Link>
@@ -112,23 +114,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <div className="flex">
         <nav className="hidden w-48 shrink-0 border-r bg-white p-3 md:block">
           {NAV.map((item) => (
-            <div key={item.href}>
-              <Link
-                href={item.href}
-                className="block rounded-lg px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-100"
-              >
-                {item.label}
-              </Link>
-              {item.children?.map((child) => (
-                <Link
-                  key={child.href}
-                  href={child.href}
-                  className="block rounded-lg py-1.5 pl-7 pr-3 text-sm text-neutral-500 hover:bg-neutral-100"
-                >
-                  {child.label}
-                </Link>
-              ))}
-            </div>
+            <AdminSidebarNavItem key={item.href} item={item} />
           ))}
           {kitchenScreens.length > 0 && (
             <>

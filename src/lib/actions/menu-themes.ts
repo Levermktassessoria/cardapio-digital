@@ -192,6 +192,8 @@ export async function applyTheme(themeId: string) {
   return ownThemeId;
 }
 
+// Criar um modelo do zero é só um rascunho — nunca troca o que está em uso
+// sozinho. Só vira ativo se o dono clicar em "Usar este modelo" depois.
 export async function createBlankTheme(name: string) {
   const session = await requireRestaurantSession();
   const theme = await prisma.menuTheme.create({
@@ -200,10 +202,6 @@ export async function createBlankTheme(name: string) {
       isPreset: false,
       name: name.trim() || "Meu modelo",
     },
-  });
-  await prisma.restaurant.update({
-    where: { id: session.user.restaurantId },
-    data: { activeMenuThemeId: theme.id },
   });
   revalidateThemePaths();
   return theme.id;

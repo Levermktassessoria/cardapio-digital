@@ -18,6 +18,16 @@ body {
   .text-balance {
     text-wrap: balance;
   }
+
+  /* Esconde a barrinha de rolagem visual mas deixa o scroll funcionando —
+     usado no mockup de celular, pra parecer um app de verdade. */
+  .scrollbar-hide {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @media print {
