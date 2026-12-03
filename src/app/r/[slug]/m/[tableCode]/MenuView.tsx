@@ -50,13 +50,21 @@ type MenuItemView = {
   promotionTitle: string | null;
   promotionId: string | null;
   promotionBadgeColor: string | null;
-  isFeatured: boolean;
+  featuredGroupId: string | null;
   dietaryTags: string[];
   tags: MenuTagView[];
   modifierGroups: ModifierGroupView[];
 };
 
-type Category = { id: string; name: string; isActiveNow: boolean; items: MenuItemView[] };
+type Category = {
+  id: string;
+  name: string;
+  description: string | null;
+  isActiveNow: boolean;
+  items: MenuItemView[];
+};
+
+type FeaturedGroupView = { id: string; name: string; description: string | null };
 
 type CartItemView = {
   id: string;
@@ -107,10 +115,9 @@ export function MenuView({
   logoUrl,
   googleReviewUrl,
   tableCode,
-  categories,
+  categories: initialCategories,
   theme,
-  highlightTitle = "Sugestões da casa",
-  highlightDescription = "O que a gente mais recomenda",
+  featuredGroups: initialFeaturedGroups = [],
   enabledLanguages = [],
   translations = {},
   previewMode = false,
@@ -124,8 +131,7 @@ export function MenuView({
   tableCode: string;
   categories: Category[];
   theme?: MenuThemeView | null;
-  highlightTitle?: string;
-  highlightDescription?: string;
+  featuredGroups?: FeaturedGroupView[];
   enabledLanguages?: string[];
   translations?: Record<string, Record<string, string>>;
   previewMode?: boolean;
@@ -172,6 +178,8 @@ export function MenuView({
         ? { background: `linear-gradient(160deg, ${theme.backgroundColor}, ${theme.backgroundColor2 || theme.backgroundColor})` }
         : { backgroundColor: theme.backgroundColor }
     : {};
+  const [categories, setCategories] = useState(initialCategories);
+  const [featuredGroups, setFeaturedGroups] = useState(initialFeaturedGroups);
   const [tab, setTab] = useState<"menu" | "pedidos">("menu");
   const [cartItems, setCartItems] = useState<CartItemView[]>([]);
   const [activeCategory, setActiveCategory] = useState(categories[0]?.id);
@@ -210,19 +218,22 @@ export function MenuView({
     return Array.from(set);
   }, [categories]);
 
-  const highlightItems = useMemo(() => {
-    const seen = new Set<string>();
-    const items: MenuItemView[] = [];
-    for (const category of categories) {
-      for (const item of category.items) {
-        if ((item.isFeatured || item.promotionTitle) && !seen.has(item.id)) {
-          seen.add(item.id);
-          items.push(item);
-        }
-      }
-    }
-    return items.slice(0, 8);
-  }, [categories]);
+  // Cada grupo de destaque já vem filtrado (do servidor) só com os que
+  // estão no horário ativo agora — aqui só juntamos os pratos que apontam
+  // pra cada um. O prato nunca sai da categoria de verdade dele; isso é só
+  // uma segunda vitrine em cima do mesmo item (mesmo id, mesmo preço).
+  const featuredShelves = useMemo(() => {
+    const allItems = categories.flatMap((c) => c.items);
+    return featuredGroups
+      .map((group) => ({ group, items: allItems.filter((item) => item.featuredGroupId === group.id).slice(0, 8) }))
+      .filter((shelf) => shelf.items.length > 0);
+  }, [categories, featuredGroups]);
+
+  // Grupos de destaque ATIVOS agora (featuredGroups já vem só com esses, do
+  // servidor) — fora do horário do grupo dele, o prato perde o selo de
+  // destaque na categoria normal, mesmo continuando com featuredGroupId
+  // setado (só volta a mostrar o selo quando o horário do grupo reabrir).
+  const activeFeaturedGroupIds = useMemo(() => new Set(featuredGroups.map((g) => g.id)), [featuredGroups]);
 
   const isFiltering = search.trim().length > 0 || selectedTags.length > 0;
 
@@ -417,6 +428,38 @@ export function MenuView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
+  // Categoria e grupo de destaque trocam de hora sozinhos (ex.: almoço vira
+  // jantar) sem o cliente recarregar a página — mesmo esquema de polling dos
+  // pedidos na cozinha/balcão. Só muda a ORDEM/visibilidade; nunca mexe no
+  // carrinho nem no que já foi enviado, então nunca atrapalha um pedido em
+  // andamento (o envio sempre valida o prato pelo id dele, não pela categoria).
+  useEffect(() => {
+    if (previewMode || tab !== "menu") return;
+    let cancelled = false;
+
+    async function loadSchedule() {
+      const res = await fetch(`/api/menu/schedule?restaurantId=${restaurantId}`, { cache: "no-store" });
+      if (!res.ok || cancelled) return;
+      const data: { categoryOrder: { id: string; isActiveNow: boolean }[]; featuredGroups: FeaturedGroupView[] } =
+        await res.json();
+
+      setFeaturedGroups(data.featuredGroups);
+      setCategories((prev) => {
+        const info = new Map(data.categoryOrder.map((c, index) => [c.id, { isActiveNow: c.isActiveNow, index }]));
+        return [...prev]
+          .map((c) => ({ ...c, isActiveNow: info.get(c.id)?.isActiveNow ?? c.isActiveNow }))
+          .sort((a, b) => (info.get(a.id)?.index ?? 0) - (info.get(b.id)?.index ?? 0));
+      });
+    }
+
+    const interval = setInterval(loadSchedule, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
+
   function scrollToCategory(id: string) {
     setActiveCategory(id);
     document.getElementById(`cat-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -435,7 +478,7 @@ export function MenuView({
   };
 
   function ItemCard({ item }: { item: MenuItemView }) {
-    const badge = item.isFeatured || item.promotionTitle;
+    const badge = (item.featuredGroupId !== null && activeFeaturedGroupIds.has(item.featuredGroupId)) || item.promotionTitle;
     const badgeLabel = item.promotionTitle
       ? tr("Promotion", item.promotionId ?? "", "title", item.promotionTitle)
       : t(lang, "badge_bestseller");
@@ -522,10 +565,6 @@ export function MenuView({
     );
   }
 
-  const translatedHighlightTitle = tr("Restaurant", restaurantId, "highlightSectionTitle", highlightTitle);
-  const translatedHighlightDescription = highlightDescription
-    ? tr("Restaurant", restaurantId, "highlightSectionDescription", highlightDescription)
-    : "";
   const translatedBannerText = theme?.bannerText ? tr("MenuTheme", theme.id, "bannerText", theme.bannerText) : null;
 
   return (
@@ -559,7 +598,10 @@ export function MenuView({
         </header>
       )}
 
-      <nav className="sticky top-0 z-20 flex border-b bg-white">
+      <nav
+        className={`sticky top-0 z-20 flex ${theme ? "" : "border-b bg-white"}`}
+        style={theme ? pageBackground : undefined}
+      >
         <button
           className={`flex-1 py-3 text-sm font-medium ${tab === "menu" ? "border-b-2" : "text-neutral-500"}`}
           style={tab === "menu" ? { borderColor: accentColor, color: accentColor } : undefined}
@@ -578,7 +620,7 @@ export function MenuView({
 
       {tab === "menu" && (
         <>
-          <div className="space-y-2 border-b bg-white p-4">
+          <div className={theme ? "space-y-2 p-4" : "space-y-2 border-b bg-white p-4"}>
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -605,24 +647,32 @@ export function MenuView({
             )}
           </div>
 
-          {!isFiltering && highlightItems.length > 0 && (
-            <div className={theme ? "p-4" : "border-b bg-white p-4"}>
-              <h2 className={`text-lg font-semibold text-neutral-900 ${categoryFont}`}>{translatedHighlightTitle}</h2>
-              {translatedHighlightDescription && (
-                <p className="mb-3 text-xs text-neutral-500">{translatedHighlightDescription}</p>
-              )}
-              <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
-                {highlightItems.map((item) => (
-                  <div key={item.id} className="w-40 shrink-0">
-                    <ItemCard item={item} />
+          {!isFiltering &&
+            featuredShelves.map(({ group, items }) => {
+              const shelfTitle = tr("FeaturedGroup", group.id, "name", group.name);
+              const shelfDescription = group.description
+                ? tr("FeaturedGroup", group.id, "description", group.description)
+                : null;
+              return (
+                <div key={group.id} className={theme ? "p-4" : "border-b bg-white p-4"}>
+                  <h2 className={`text-lg font-semibold text-neutral-900 ${categoryFont}`}>{shelfTitle}</h2>
+                  {shelfDescription && <p className="mb-3 text-xs text-neutral-500">{shelfDescription}</p>}
+                  <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+                    {items.map((item) => (
+                      <div key={item.id} className="w-40 shrink-0">
+                        <ItemCard item={item} />
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
+                </div>
+              );
+            })}
 
           {!isFiltering && (
-            <div className="sticky top-[45px] z-10 flex gap-2 overflow-x-auto border-b bg-white px-4 py-2">
+            <div
+              className={`sticky top-[45px] z-10 flex gap-2 overflow-x-auto px-4 py-2 ${theme ? "" : "border-b bg-white"}`}
+              style={theme ? pageBackground : undefined}
+            >
               {categories.map((category) => (
                 <button
                   key={category.id}
@@ -651,10 +701,15 @@ export function MenuView({
           <main className="space-y-8 p-4">
             {filteredCategories.map((category) => (
               <section key={category.id} id={`cat-${category.id}`} className="scroll-mt-28">
-                <h2 className={`mb-3 text-lg font-semibold text-neutral-900 ${categoryFont}`}>
+                <h2 className={`mb-1 text-lg font-semibold text-neutral-900 ${categoryFont}`}>
                   {tr("MenuCategory", category.id, "name", category.name)}
                 </h2>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {category.description && (
+                  <p className="mb-3 text-xs text-neutral-500">
+                    {tr("MenuCategory", category.id, "description", category.description)}
+                  </p>
+                )}
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {category.items.map((item) => (
                     <ItemCard key={item.id} item={item} />
                   ))}
@@ -769,7 +824,8 @@ export function MenuView({
               >
                 ✕
               </button>
-              {(selectedItem.isFeatured || selectedItem.promotionTitle) && (
+              {((selectedItem.featuredGroupId !== null && activeFeaturedGroupIds.has(selectedItem.featuredGroupId)) ||
+                selectedItem.promotionTitle) && (
                 <span
                   className="absolute left-3 top-3 rounded-full px-2 py-1 text-xs font-semibold text-white shadow"
                   style={{

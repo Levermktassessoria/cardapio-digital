@@ -6,6 +6,7 @@ import {
   getRestaurantMenuBySlug,
   getActivePromotionDiscountMap,
   buildMenuViewCategories,
+  buildFeaturedGroupsView,
   toMenuThemeView,
 } from "@/lib/restaurant-data";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
@@ -23,6 +24,7 @@ export default async function ThemePreviewPage({ params }: { params: { themeId: 
 
   const discountByMenuItemId = await getActivePromotionDiscountMap(ctx.restaurantId);
   const categories = buildMenuViewCategories(data.restaurant.categories, data.restaurant.timezone, discountByMenuItemId);
+  const featuredGroups = buildFeaturedGroupsView(data.restaurant.featuredGroups, data.restaurant.timezone);
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-neutral-900">
@@ -43,8 +45,7 @@ export default async function ThemePreviewPage({ params }: { params: { themeId: 
           tableCode="preview"
           categories={categories}
           theme={toMenuThemeView(theme)}
-          highlightTitle={data.restaurant.highlightSectionTitle}
-          highlightDescription={data.restaurant.highlightSectionDescription}
+          featuredGroups={featuredGroups}
           previewMode
         />
       </div>

@@ -5,6 +5,7 @@ import {
   isRestaurantUsable,
   toMenuThemeView,
   buildMenuViewCategories,
+  buildFeaturedGroupsView,
   buildTranslationMap,
 } from "@/lib/restaurant-data";
 import { prisma } from "@/lib/prisma";
@@ -37,6 +38,7 @@ export default async function MenuPage({
   if (!table || table.restaurantId !== restaurant.id) notFound();
 
   const categories = buildMenuViewCategories(restaurant.categories, restaurant.timezone, discountByMenuItemId);
+  const featuredGroups = buildFeaturedGroupsView(restaurant.featuredGroups, restaurant.timezone);
 
   const theme = restaurant.activeMenuTheme ? toMenuThemeView(restaurant.activeMenuTheme) : null;
 
@@ -59,8 +61,7 @@ export default async function MenuPage({
         tableCode={params.tableCode}
         categories={categories}
         theme={theme}
-        highlightTitle={restaurant.highlightSectionTitle}
-        highlightDescription={restaurant.highlightSectionDescription}
+        featuredGroups={featuredGroups}
         enabledLanguages={restaurant.enabledLanguages}
         translations={translations}
       />

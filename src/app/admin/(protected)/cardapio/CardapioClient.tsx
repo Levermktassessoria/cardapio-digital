@@ -4,14 +4,16 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatCents } from "@/lib/money";
 import { AddCategoryForm } from "./AddCategoryForm";
+import { CategoryEditForm } from "./CategoryEditForm";
 import { CategoryScheduleForm } from "./CategoryScheduleForm";
 import { ProductEditDrawer, type ProductItem } from "./ProductEditDrawer";
 import { ModifierGroupsPanel } from "./ModifierGroupsPanel";
-import { HighlightSectionForm } from "./HighlightSectionForm";
+import { FeaturedGroupsPanel, type FeaturedGroupData } from "./FeaturedGroupsPanel";
 
 type CategoryView = {
   id: string;
   name: string;
+  description: string | null;
   startTime: string | null;
   endTime: string | null;
   items: ProductItem[];
@@ -20,13 +22,11 @@ type CategoryView = {
 export function CardapioClient({
   categories,
   environments,
-  highlightSectionTitle,
-  highlightSectionDescription,
+  featuredGroups,
 }: {
   categories: CategoryView[];
   environments: { id: string; name: string }[];
-  highlightSectionTitle: string;
-  highlightSectionDescription: string;
+  featuredGroups: FeaturedGroupData[];
 }) {
   const router = useRouter();
   const [editingItem, setEditingItem] = useState<ProductItem | null>(null);
@@ -49,18 +49,22 @@ export function CardapioClient({
         </button>
       </div>
 
-      <HighlightSectionForm
-        highlightSectionTitle={highlightSectionTitle}
-        highlightSectionDescription={highlightSectionDescription}
-      />
+      <FeaturedGroupsPanel groups={featuredGroups} />
 
       {categories.length === 0 && (
         <p className="text-sm text-neutral-500">Crie uma categoria pra começar a adicionar pratos.</p>
       )}
 
-      {categories.map((category) => (
+      {categories.map((category, index) => (
         <div key={category.id} className="rounded-xl border bg-white p-4">
-          <h2 className="mb-1 font-medium">{category.name}</h2>
+          <CategoryEditForm
+            categoryId={category.id}
+            name={category.name}
+            description={category.description}
+            itemCount={category.items.length}
+            isFirst={index === 0}
+            isLast={index === categories.length - 1}
+          />
           <CategoryScheduleForm
             categoryId={category.id}
             startTime={category.startTime}
@@ -88,7 +92,7 @@ export function CardapioClient({
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-neutral-900">
                     {item.name}
-                    {item.isFeatured && <span className="ml-1 text-amber-500">★</span>}
+                    {item.featuredGroupId && <span className="ml-1 text-amber-500">★</span>}
                   </p>
                   {item.description && (
                     <p className="truncate text-xs text-neutral-500">{item.description}</p>
@@ -118,6 +122,7 @@ export function CardapioClient({
           item={editingItem}
           categoryId={creatingCategoryId ?? ""}
           environments={environments}
+          featuredGroups={featuredGroups}
           onClose={() => {
             setEditingItem(null);
             setCreatingCategoryId(null);

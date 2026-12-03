@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { sortCategoriesBySchedule } from "@/lib/menu-schedule";
+import { sortCategoriesBySchedule, isFeaturedGroupActiveNow, getCurrentMinutesInTimezone } from "@/lib/menu-schedule";
 
 // Organiza as linhas de Translation num mapa idioma -> "entityType:entityId:field" ->
 // texto, pra consulta instantânea no cliente ao trocar de idioma (sem bater
@@ -60,6 +60,7 @@ export async function getRestaurantMenuBySlug(slug: string) {
     include: {
       client: { select: { isActive: true } },
       activeMenuTheme: true,
+      featuredGroups: { orderBy: { order: "asc" } },
       categories: {
         orderBy: { order: "asc" },
         include: {
@@ -134,6 +135,21 @@ export function isRestaurantUsable(restaurant: { isActive: boolean; client: { is
   return restaurant.isActive && restaurant.client.isActive;
 }
 
+// Só devolve os grupos de destaque ATIVOS agora (ordem já é a ordem
+// configurada no painel) — fora do horário, o grupo nem chega no MenuView,
+// some inteiro do cardápio público (os pratos dele continuam normais na
+// categoria de verdade deles).
+export function buildFeaturedGroupsView(
+  groups: { id: string; name: string; description: string | null; startTime: string | null; endTime: string | null }[],
+  timezone: string,
+  now: Date = new Date()
+) {
+  const nowMinutes = getCurrentMinutesInTimezone(timezone, now);
+  return groups
+    .filter((g) => isFeaturedGroupActiveNow(g.startTime, g.endTime, nowMinutes))
+    .map((g) => ({ id: g.id, name: g.name, description: g.description }));
+}
+
 // Converte a linha do banco (MenuTheme) pro formato que o MenuView espera —
 // usado tanto no cardápio público quanto na pré-visualização do painel.
 export function toMenuThemeView(theme: {
@@ -175,6 +191,7 @@ export function toMenuThemeView(theme: {
 type MenuViewSourceCategory = {
   id: string;
   name: string;
+  description: string | null;
   startTime: string | null;
   endTime: string | null;
   items: {
@@ -183,7 +200,7 @@ type MenuViewSourceCategory = {
     description: string | null;
     imageUrl: string | null;
     priceCents: number;
-    isFeatured: boolean;
+    featuredGroupId: string | null;
     discountType: string | null;
     discountValue: number | null;
     dietaryTags: string | null;
@@ -213,6 +230,7 @@ export function buildMenuViewCategories(
   return sorted.map((category) => ({
     id: category.id,
     name: category.name,
+    description: category.description,
     isActiveNow: category.isActiveNow,
     items: category.items.map((item) => {
       const discount = effectiveDiscount(item, discountByMenuItemId.get(item.id));
@@ -226,7 +244,7 @@ export function buildMenuViewCategories(
         promotionTitle: discount?.title ?? null,
         promotionId: discount?.promotionId ?? null,
         promotionBadgeColor: discount?.badgeColor ?? null,
-        isFeatured: item.isFeatured,
+        featuredGroupId: item.featuredGroupId,
         dietaryTags: item.dietaryTags
           ? item.dietaryTags.split(",").map((t: string) => t.trim()).filter(Boolean)
           : [],

@@ -40,6 +40,17 @@ export function isWindowActive(
   return nowMinutes >= start || nowMinutes < end;
 }
 
+// Diferente de MenuCategory: aqui nulo em startTime/endTime significa
+// "sempre ativo" (sem horário = nunca esconde), em vez de "sem prioridade".
+export function isFeaturedGroupActiveNow(
+  startTime: string | null,
+  endTime: string | null,
+  nowMinutes: number
+): boolean {
+  if (!startTime || !endTime) return true;
+  return isWindowActive(startTime, endTime, nowMinutes);
+}
+
 export function sortCategoriesBySchedule<T extends { startTime: string | null; endTime: string | null }>(
   categories: T[],
   timezone: string,
