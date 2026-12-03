@@ -1,11 +1,34 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MenuTheme } from "@prisma/client";
 import { applyTheme, createBlankTheme, deactivateTheme, deleteTheme } from "@/lib/actions/menu-themes";
 import { headingFontClassName } from "@/lib/fonts";
+import { PhoneMockup } from "@/components/PhoneMockup";
+import { MenuView, type Category, type FeaturedGroupView, type MenuThemeView } from "@/app/r/[slug]/m/[tableCode]/MenuView";
+
+// Conversão local (não importa de src/lib/restaurant-data.ts aqui — esse
+// módulo puxa o Prisma Client, que não pode ir pro bundle do navegador).
+function toMenuThemeView(theme: MenuTheme): MenuThemeView {
+  return {
+    id: theme.id,
+    primaryColor: theme.primaryColor,
+    secondaryColor: theme.secondaryColor,
+    backgroundType: theme.backgroundType as "COLOR" | "GRADIENT" | "IMAGE",
+    backgroundColor: theme.backgroundColor,
+    backgroundColor2: theme.backgroundColor2,
+    backgroundImageUrl: theme.backgroundImageUrl,
+    categoryTitleFont: theme.categoryTitleFont,
+    productTitleFont: theme.productTitleFont,
+    descriptionFont: theme.descriptionFont,
+    cardStyle: theme.cardStyle,
+    decoration: theme.decoration,
+    bannerType: theme.bannerType as "logo" | "text" | "carousel",
+    bannerText: theme.bannerText,
+    bannerImageUrls: theme.bannerImageUrls,
+  };
+}
 
 function themeBackground(theme: MenuTheme): React.CSSProperties {
   if (theme.backgroundType === "GRADIENT") {
@@ -21,20 +44,22 @@ function ThemeCard({
   theme,
   isActive,
   onUse,
+  onPreview,
   onDelete,
   pending,
 }: {
   theme: MenuTheme;
   isActive: boolean;
   onUse: () => void;
+  onPreview: () => void;
   onDelete?: () => void;
   pending: boolean;
 }) {
   return (
     <div className="overflow-hidden rounded-xl border bg-white">
-      <Link
-        href={`/admin/cardapio/modelos/${theme.id}/preview`}
-        className="flex h-28 items-center justify-center p-3"
+      <button
+        onClick={onPreview}
+        className="flex h-28 w-full items-center justify-center p-3"
         style={themeBackground(theme)}
       >
         <span
@@ -43,16 +68,16 @@ function ThemeCard({
         >
           {theme.name}
         </span>
-      </Link>
+      </button>
       <div className="flex items-center justify-between gap-2 p-3">
         <div>
           <p className="text-sm font-medium text-neutral-900">{theme.name}</p>
           {isActive && <p className="text-xs text-green-700">Ativo no cardápio agora</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Link href={`/admin/cardapio/modelos/${theme.id}/preview`} className="text-xs text-neutral-500 underline">
+          <button onClick={onPreview} className="text-xs text-neutral-500 underline">
             Ver modelo
-          </Link>
+          </button>
           {onDelete && (
             <button onClick={onDelete} disabled={pending} className="text-xs text-red-600 disabled:opacity-60">
               Excluir
@@ -75,20 +100,35 @@ export function ModelosGalleryClient({
   presets,
   own,
   activeMenuThemeId,
+  restaurant,
+  categories,
+  featuredGroups,
 }: {
   presets: MenuTheme[];
   own: MenuTheme[];
   activeMenuThemeId: string | null;
+  restaurant: {
+    slug: string;
+    id: string;
+    name: string;
+    brandColor: string;
+    logoUrl: string | null;
+    googleReviewUrl: string | null;
+  };
+  categories: Category[];
+  featuredGroups: FeaturedGroupView[];
 }) {
   const router = useRouter();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
+  const [previewTheme, setPreviewTheme] = useState<MenuTheme | null>(null);
 
   async function handleUse(themeId: string) {
     setPendingId(themeId);
     const ownThemeId = await applyTheme(themeId);
     setPendingId(null);
+    setPreviewTheme(null);
     router.refresh();
     router.push(`/admin/cardapio/modelos/${ownThemeId}`);
   }
@@ -151,6 +191,7 @@ export function ModelosGalleryClient({
               isActive={false}
               pending={pendingId === theme.id}
               onUse={() => handleUse(theme.id)}
+              onPreview={() => setPreviewTheme(theme)}
             />
           ))}
         </div>
@@ -166,6 +207,7 @@ export function ModelosGalleryClient({
               isActive={theme.id === activeMenuThemeId}
               pending={pendingId === theme.id}
               onUse={() => handleUse(theme.id)}
+              onPreview={() => setPreviewTheme(theme)}
               onDelete={() => handleDelete(theme.id)}
             />
           ))}
@@ -193,6 +235,45 @@ export function ModelosGalleryClient({
           )}
         </div>
       </div>
+
+      {previewTheme && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setPreviewTheme(null)}
+        >
+          <div className="max-h-[95vh] overflow-y-auto rounded-2xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <p className="font-medium text-neutral-900">{previewTheme.name}</p>
+              <button onClick={() => setPreviewTheme(null)} className="text-neutral-500">
+                ✕
+              </button>
+            </div>
+            <PhoneMockup>
+              <MenuView
+                embedded
+                previewMode
+                restaurantSlug={restaurant.slug}
+                restaurantId={restaurant.id}
+                restaurantName={restaurant.name}
+                brandColor={restaurant.brandColor}
+                logoUrl={restaurant.logoUrl}
+                googleReviewUrl={restaurant.googleReviewUrl}
+                tableCode="preview"
+                categories={categories}
+                theme={toMenuThemeView(previewTheme)}
+                featuredGroups={featuredGroups}
+              />
+            </PhoneMockup>
+            <button
+              onClick={() => handleUse(previewTheme.id)}
+              disabled={pendingId === previewTheme.id || previewTheme.id === activeMenuThemeId}
+              className="mt-4 w-full rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+            >
+              {previewTheme.id === activeMenuThemeId ? "Já em uso" : "Usar este modelo"}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

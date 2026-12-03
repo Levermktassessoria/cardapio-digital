@@ -56,7 +56,7 @@ type MenuItemView = {
   modifierGroups: ModifierGroupView[];
 };
 
-type Category = {
+export type Category = {
   id: string;
   name: string;
   description: string | null;
@@ -64,7 +64,8 @@ type Category = {
   items: MenuItemView[];
 };
 
-type FeaturedGroupView = { id: string; name: string; description: string | null };
+export type FeaturedGroupView = { id: string; name: string; description: string | null };
+export type { MenuThemeView };
 
 type CartItemView = {
   id: string;
@@ -121,6 +122,7 @@ export function MenuView({
   enabledLanguages = [],
   translations = {},
   previewMode = false,
+  embedded = false,
 }: {
   restaurantSlug: string;
   restaurantId: string;
@@ -135,6 +137,11 @@ export function MenuView({
   enabledLanguages?: string[];
   translations?: Record<string, Record<string, string>>;
   previewMode?: boolean;
+  // true quando renderizado dentro do mockup de celular (Central de
+  // modelos, pré-visualização ao vivo) — troca unidades/posicionamento que
+  // assumem o viewport real da tela (min-h-screen, position:fixed, 90vh)
+  // por versões que respeitam o tamanho do próprio mockup.
+  embedded?: boolean;
 }) {
   const availableLanguages = useMemo(
     () => ["pt", ...enabledLanguages.filter((l) => l !== "pt")] as Lang[],
@@ -568,7 +575,10 @@ export function MenuView({
   const translatedBannerText = theme?.bannerText ? tr("MenuTheme", theme.id, "bannerText", theme.bannerText) : null;
 
   return (
-    <div className={`relative min-h-screen pb-28 ${theme ? "" : "bg-neutral-50"}`} style={pageBackground}>
+    <div
+      className={`relative ${embedded ? "h-full pb-4" : "min-h-screen pb-28"} ${theme ? "" : "bg-neutral-50"}`}
+      style={pageBackground}
+    >
       {theme && <ThemeDecorations decoration={theme.decoration} />}
 
       {previewMode && (
@@ -800,11 +810,11 @@ export function MenuView({
 
       {selectedItem && (
         <div
-          className="fixed inset-0 z-30 flex items-end justify-center bg-black/50 sm:items-center"
+          className={`${embedded ? "absolute" : "fixed"} inset-0 z-30 flex items-end justify-center bg-black/50 sm:items-center`}
           onClick={() => setSelectedItem(null)}
         >
           <div
-            className="menu-modal-pop max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white sm:rounded-2xl"
+            className={`menu-modal-pop ${embedded ? "max-h-[90%]" : "max-h-[90vh]"} w-full max-w-md overflow-y-auto rounded-t-2xl bg-white sm:rounded-2xl`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative aspect-video w-full bg-neutral-100">

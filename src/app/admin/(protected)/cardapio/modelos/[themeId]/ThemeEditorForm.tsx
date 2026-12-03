@@ -9,9 +9,11 @@ import {
   setThemeBackgroundImage,
   addThemeBannerImage,
   removeThemeBannerImage,
+  applyTheme,
 } from "@/lib/actions/menu-themes";
-import { HEADING_FONTS, headingFontClassName } from "@/lib/fonts";
-import { ThemeDecorations } from "@/components/ThemeDecorations";
+import { HEADING_FONTS } from "@/lib/fonts";
+import { PhoneMockup } from "@/components/PhoneMockup";
+import { MenuView, type Category, type FeaturedGroupView } from "@/app/r/[slug]/m/[tableCode]/MenuView";
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -86,6 +88,15 @@ const DECORATIONS = [
   { value: "ano_novo", label: "Confete dourado de Ano Novo" },
   { value: "pascoa", label: "Ovinhos e flores de Páscoa" },
   { value: "carnaval", label: "Confete colorido de Carnaval" },
+  { value: "neve", label: "Neve caindo" },
+  { value: "caixas_presente", label: "Caixas de presente caindo" },
+  { value: "caixas_presente_neve", label: "Caixas de presente + neve caindo" },
+  { value: "purpurina", label: "Brilho sutil (purpurina) caindo" },
+  { value: "rosas", label: "Rosas vermelhas caindo" },
+  { value: "flores", label: "Flores caindo" },
+  { value: "outono", label: "Folhas de outono caindo" },
+  { value: "coracoes", label: "Corações caindo" },
+  { value: "estrelas", label: "Estrelinhas brilhantes caindo" },
 ];
 
 const CARD_STYLES = [
@@ -99,7 +110,26 @@ const BANNER_TYPES = [
   { value: "carousel", label: "Carrossel de fotos (automático)" },
 ];
 
-export function ThemeEditorForm({ theme }: { theme: MenuTheme }) {
+export function ThemeEditorForm({
+  theme,
+  isActive,
+  restaurant,
+  categories,
+  featuredGroups,
+}: {
+  theme: MenuTheme;
+  isActive: boolean;
+  restaurant: {
+    slug: string;
+    id: string;
+    name: string;
+    brandColor: string;
+    logoUrl: string | null;
+    googleReviewUrl: string | null;
+  };
+  categories: Category[];
+  featuredGroups: FeaturedGroupView[];
+}) {
   const router = useRouter();
   const [name, setName] = useState(theme.name);
   const [primaryColor, setPrimaryColor] = useState(theme.primaryColor);
@@ -121,6 +151,7 @@ export function ThemeEditorForm({ theme }: { theme: MenuTheme }) {
 
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [applying, setApplying] = useState(false);
   const [bgUploading, setBgUploading] = useState(false);
   const [bannerUploading, setBannerUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -201,12 +232,33 @@ export function ThemeEditorForm({ theme }: { theme: MenuTheme }) {
     router.refresh();
   }
 
-  const previewBg: React.CSSProperties =
-    backgroundType === "IMAGE" && backgroundImageUrl
-      ? { backgroundImage: `url(${backgroundImageUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
-      : backgroundType === "GRADIENT"
-        ? { background: `linear-gradient(160deg, ${backgroundColor}, ${backgroundColor2})` }
-        : { backgroundColor };
+  async function useThisTheme() {
+    setApplying(true);
+    await applyTheme(theme.id);
+    setApplying(false);
+    router.refresh();
+  }
+
+  // Tema "ao vivo" montado do estado do formulário (não do banco) — é o que
+  // alimenta o mockup de celular, pra qualquer alteração aparecer na hora,
+  // sem precisar salvar nem recarregar a página.
+  const liveTheme = {
+    id: theme.id,
+    primaryColor,
+    secondaryColor,
+    backgroundType,
+    backgroundColor,
+    backgroundColor2,
+    backgroundImageUrl,
+    categoryTitleFont,
+    productTitleFont,
+    descriptionFont,
+    cardStyle,
+    decoration,
+    bannerType: bannerType as "logo" | "text" | "carousel",
+    bannerText: bannerText || null,
+    bannerImageUrls,
+  };
 
   return (
     <div className="space-y-4">
@@ -224,9 +276,22 @@ export function ThemeEditorForm({ theme }: { theme: MenuTheme }) {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
         <div className="space-y-4 rounded-xl border bg-white p-4">
-          <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
-            Este é o tema ativo do seu cardápio agora.
-          </p>
+          {isActive ? (
+            <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
+              Este é o tema ativo do seu cardápio agora.
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              <span>Este modelo ainda é só um rascunho — não está sendo usado no seu cardápio.</span>
+              <button
+                onClick={useThisTheme}
+                disabled={applying}
+                className="shrink-0 rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60"
+              >
+                {applying ? "Ativando..." : "Usar este modelo agora"}
+              </button>
+            </div>
+          )}
 
           <div>
             <label className="mb-1 block text-sm text-neutral-600">Nome do modelo</label>
@@ -406,56 +471,25 @@ export function ThemeEditorForm({ theme }: { theme: MenuTheme }) {
         </div>
 
         <div className="lg:sticky lg:top-4 lg:self-start">
-          <p className="mb-2 text-center text-xs font-medium uppercase text-neutral-400">Pré-visualização ao vivo</p>
-          <div className="mx-auto w-[260px] rounded-[2.5rem] border-[10px] border-neutral-900 bg-neutral-900 shadow-xl">
-            <div className="relative h-[520px] w-full overflow-hidden rounded-[1.75rem]" style={previewBg}>
-              <div className="absolute left-1/2 top-0 z-10 h-5 w-24 -translate-x-1/2 rounded-b-xl bg-neutral-900" />
-              <ThemeDecorations decoration={decoration} />
-              <div className="relative z-[1] h-full space-y-4 overflow-y-auto pb-4">
-                <div
-                  className="flex h-16 flex-col items-center justify-center text-white"
-                  style={{ backgroundColor: primaryColor }}
-                >
-                  <p className={`text-sm font-bold ${headingFontClassName(categoryTitleFont)}`}>
-                    {bannerType === "text" ? bannerText || "Cardápio Digital" : "Cardápio Digital"}
-                  </p>
-                </div>
-                <div className="space-y-4 px-4">
-                  <div className="flex gap-2">
-                    <span className="rounded-full px-3 py-1 text-xs font-medium text-white" style={{ backgroundColor: primaryColor }}>
-                      Entradas
-                    </span>
-                    <span className="rounded-full border px-3 py-1 text-xs font-medium text-neutral-500">Principais</span>
-                  </div>
-                  <div className={`overflow-hidden rounded-xl bg-white/95 shadow ${cardStyle === "overlay" ? "relative" : ""}`}>
-                    <div className="flex h-24 items-center justify-center bg-neutral-200 text-3xl">🍽️</div>
-                    {cardStyle === "overlay" && (
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
-                    )}
-                    <div className={`space-y-1 p-3 ${cardStyle === "overlay" ? "absolute bottom-0 left-0 right-0 text-white" : ""}`}>
-                      <p className={`text-sm font-semibold ${cardStyle === "overlay" ? "text-white" : "text-neutral-900"} ${headingFontClassName(productTitleFont)}`}>
-                        Prato especial
-                      </p>
-                      {cardStyle !== "overlay" && (
-                        <p className={`text-xs text-neutral-500 ${headingFontClassName(descriptionFont)}`}>
-                          Descrição de exemplo do prato.
-                        </p>
-                      )}
-                      <p className="text-sm font-bold" style={cardStyle === "overlay" ? undefined : { color: primaryColor }}>
-                        12,50 €
-                      </p>
-                    </div>
-                  </div>
-                  <span
-                    className="inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold text-white"
-                    style={{ backgroundColor: secondaryColor }}
-                  >
-                    Mais pedido
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
+          <p className="mb-2 text-center text-xs font-medium uppercase text-neutral-400">
+            Pré-visualização ao vivo — cardápio de verdade
+          </p>
+          <PhoneMockup>
+            <MenuView
+              embedded
+              previewMode
+              restaurantSlug={restaurant.slug}
+              restaurantId={restaurant.id}
+              restaurantName={restaurant.name}
+              brandColor={restaurant.brandColor}
+              logoUrl={restaurant.logoUrl}
+              googleReviewUrl={restaurant.googleReviewUrl}
+              tableCode="preview"
+              categories={categories}
+              theme={liveTheme}
+              featuredGroups={featuredGroups}
+            />
+          </PhoneMockup>
         </div>
       </div>
     </div>
