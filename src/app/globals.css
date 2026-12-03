@@ -26,3 +26,52 @@ body {
     margin: 0;
   }
 }
+
+/* Temas sazonais do cardápio — efeitos ambiente (neve, confete), puro CSS,
+   sem bibliotecas; posições fixas (não aleatórias) pra não dar mismatch
+   entre o HTML do servidor e o do navegador. */
+@keyframes theme-fall {
+  0% {
+    transform: translateY(-10vh) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(110vh) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes theme-sway {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+.theme-decor-piece {
+  position: fixed;
+  top: -5vh;
+  animation-name: theme-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  pointer-events: none;
+}
+
+.theme-decor-ornament {
+  position: absolute;
+  top: 0;
+  transform-origin: top center;
+  animation-name: theme-sway;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  pointer-events: none;
+}

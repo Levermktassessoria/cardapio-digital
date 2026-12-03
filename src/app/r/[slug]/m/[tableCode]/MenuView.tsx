@@ -4,6 +4,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { formatCents } from "@/lib/money";
 import { trackAddToCart, trackOrderPlaced, trackViewContent } from "@/lib/track";
 import { computeUnitPriceCents } from "@/lib/modifier-pricing";
+import { headingFontClassName } from "@/lib/fonts";
+import { ThemeDecorations } from "@/components/ThemeDecorations";
+
+type MenuThemeView = {
+  primaryColor: string;
+  secondaryColor: string;
+  backgroundType: "COLOR" | "GRADIENT" | "IMAGE";
+  backgroundColor: string;
+  backgroundColor2: string | null;
+  backgroundImageUrl: string | null;
+  headingFont: string;
+  decoration: string;
+};
 
 type ModifierOptionView = { id: string; name: string; priceCents: number };
 type ModifierGroupView = {
@@ -64,6 +77,7 @@ export function MenuView({
   googleReviewUrl,
   tableCode,
   categories,
+  theme,
 }: {
   restaurantSlug: string;
   restaurantId: string;
@@ -72,7 +86,17 @@ export function MenuView({
   googleReviewUrl: string | null;
   tableCode: string;
   categories: Category[];
+  theme?: MenuThemeView | null;
 }) {
+  const accentColor = theme?.primaryColor ?? brandColor;
+  const headingFont = headingFontClassName(theme?.headingFont ?? "default");
+  const pageBackground: React.CSSProperties = theme
+    ? theme.backgroundType === "IMAGE" && theme.backgroundImageUrl
+      ? { backgroundImage: `url(${theme.backgroundImageUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
+      : theme.backgroundType === "GRADIENT"
+        ? { background: `linear-gradient(160deg, ${theme.backgroundColor}, ${theme.backgroundColor2 || theme.backgroundColor})` }
+        : { backgroundColor: theme.backgroundColor }
+    : {};
   const [tab, setTab] = useState<"menu" | "pedidos">("menu");
   const [cartItems, setCartItems] = useState<CartItemView[]>([]);
   const [activeCategory, setActiveCategory] = useState(categories[0]?.id);
@@ -326,19 +350,19 @@ export function MenuView({
           {(item.isFeatured || item.promotionTitle) && (
             <span
               className="absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-semibold text-white shadow"
-              style={{ backgroundColor: item.promotionTitle ? "#d97706" : brandColor }}
+              style={{ backgroundColor: item.promotionTitle ? "#d97706" : accentColor }}
             >
               {item.promotionTitle ?? "Mais pedido"}
             </span>
           )}
         </div>
         <div className="flex flex-1 flex-col gap-1 p-3">
-          <p className="line-clamp-1 text-sm font-medium text-neutral-900">{item.name}</p>
+          <p className={`line-clamp-1 text-sm font-medium text-neutral-900 ${headingFont}`}>{item.name}</p>
           {item.description && (
             <p className="line-clamp-2 text-xs text-neutral-500">{item.description}</p>
           )}
           <div className="mt-auto flex items-baseline gap-1.5 pt-1">
-            <span className="font-semibold" style={{ color: brandColor }}>
+            <span className="font-semibold" style={{ color: accentColor }}>
               {formatCents(item.finalPriceCents)}
             </span>
             {item.finalPriceCents !== item.priceCents && (
@@ -353,23 +377,24 @@ export function MenuView({
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 pb-28">
-      <header className="px-4 py-5 text-white" style={{ backgroundColor: brandColor }}>
-        <h1 className="text-xl font-semibold">{restaurantName}</h1>
+    <div className={`min-h-screen pb-28 ${theme ? "" : "bg-neutral-50"}`} style={pageBackground}>
+      {theme && <ThemeDecorations decoration={theme.decoration} />}
+      <header className="relative px-4 py-5 text-white" style={{ backgroundColor: accentColor }}>
+        <h1 className={`text-xl font-semibold ${headingFont}`}>{restaurantName}</h1>
         <p className="text-sm opacity-80">Mesa: {tableCode}</p>
       </header>
 
       <nav className="sticky top-0 z-20 flex border-b bg-white">
         <button
           className={`flex-1 py-3 text-sm font-medium ${tab === "menu" ? "border-b-2" : "text-neutral-500"}`}
-          style={tab === "menu" ? { borderColor: brandColor, color: brandColor } : undefined}
+          style={tab === "menu" ? { borderColor: accentColor, color: accentColor } : undefined}
           onClick={() => setTab("menu")}
         >
           Cardápio
         </button>
         <button
           className={`flex-1 py-3 text-sm font-medium ${tab === "pedidos" ? "border-b-2" : "text-neutral-500"}`}
-          style={tab === "pedidos" ? { borderColor: brandColor, color: brandColor } : undefined}
+          style={tab === "pedidos" ? { borderColor: accentColor, color: accentColor } : undefined}
           onClick={() => setTab("pedidos")}
         >
           Meus pedidos
@@ -394,7 +419,7 @@ export function MenuView({
                     className="shrink-0 rounded-full border px-3 py-1 text-xs font-medium capitalize"
                     style={
                       selectedTags.includes(tag)
-                        ? { backgroundColor: brandColor, borderColor: brandColor, color: "white" }
+                        ? { backgroundColor: accentColor, borderColor: accentColor, color: "white" }
                         : { borderColor: "#e5e5e5", color: "#525252" }
                     }
                   >
@@ -407,7 +432,7 @@ export function MenuView({
 
           {!isFiltering && highlightItems.length > 0 && (
             <div className="border-b bg-white p-4">
-              <h2 className="text-lg font-semibold text-neutral-900">Sugestões da casa</h2>
+              <h2 className={`text-lg font-semibold text-neutral-900 ${headingFont}`}>Sugestões da casa</h2>
               <p className="mb-3 text-xs text-neutral-500">O que a gente mais recomenda</p>
               <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
                 {highlightItems.map((item) => (
@@ -428,7 +453,7 @@ export function MenuView({
                   className="shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium"
                   style={
                     activeCategory === category.id
-                      ? { backgroundColor: brandColor, borderColor: brandColor, color: "white" }
+                      ? { backgroundColor: accentColor, borderColor: accentColor, color: "white" }
                       : { borderColor: "#e5e5e5", color: "#525252" }
                   }
                 >
@@ -436,7 +461,7 @@ export function MenuView({
                   {category.isActiveNow && (
                     <span
                       className="ml-1.5 text-[10px] font-semibold"
-                      style={{ color: activeCategory === category.id ? "white" : brandColor }}
+                      style={{ color: activeCategory === category.id ? "white" : accentColor }}
                     >
                       • agora
                     </span>
@@ -449,7 +474,7 @@ export function MenuView({
           <main className="space-y-8 p-4">
             {filteredCategories.map((category) => (
               <section key={category.id} id={`cat-${category.id}`} className="scroll-mt-28">
-                <h2 className="mb-3 text-lg font-semibold text-neutral-900">{category.name}</h2>
+                <h2 className={`mb-3 text-lg font-semibold text-neutral-900 ${headingFont}`}>{category.name}</h2>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {category.items.map((item) => (
                     <ItemCard key={item.id} item={item} />
@@ -485,7 +510,7 @@ export function MenuView({
                 <span className="font-medium">Pedido #{order.id.slice(-5).toUpperCase()}</span>
                 <span
                   className="rounded-full px-2 py-1 text-xs font-medium text-white"
-                  style={{ backgroundColor: brandColor }}
+                  style={{ backgroundColor: accentColor }}
                 >
                   {STATUS_LABEL[order.status] ?? order.status}
                 </span>
@@ -513,7 +538,7 @@ export function MenuView({
             onClick={submitOrder}
             disabled={submitting}
             className="w-full rounded-xl py-3 font-semibold text-white disabled:opacity-60"
-            style={{ backgroundColor: brandColor }}
+            style={{ backgroundColor: accentColor }}
           >
             {submitting
               ? "Enviando..."
@@ -565,14 +590,14 @@ export function MenuView({
               {(selectedItem.isFeatured || selectedItem.promotionTitle) && (
                 <span
                   className="absolute left-3 top-3 rounded-full px-2 py-1 text-xs font-semibold text-white shadow"
-                  style={{ backgroundColor: selectedItem.promotionTitle ? "#d97706" : brandColor }}
+                  style={{ backgroundColor: selectedItem.promotionTitle ? "#d97706" : accentColor }}
                 >
                   {selectedItem.promotionTitle ?? "Mais pedido"}
                 </span>
               )}
             </div>
             <div className="p-4">
-              <h3 className="text-lg font-semibold text-neutral-900">{selectedItem.name}</h3>
+              <h3 className={`text-lg font-semibold text-neutral-900 ${headingFont}`}>{selectedItem.name}</h3>
               {selectedItem.description && (
                 <p className="mt-1 text-sm text-neutral-600">{selectedItem.description}</p>
               )}
@@ -586,7 +611,7 @@ export function MenuView({
                 </div>
               )}
               <div className="mt-3 flex items-baseline gap-2">
-                <span className="text-xl font-semibold" style={{ color: brandColor }}>
+                <span className="text-xl font-semibold" style={{ color: accentColor }}>
                   {formatCents(selectedItem.finalPriceCents)}
                 </span>
                 {selectedItem.finalPriceCents !== selectedItem.priceCents && (
@@ -621,7 +646,7 @@ export function MenuView({
                               className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm ${
                                 checked ? "border-current bg-neutral-50" : "border-neutral-200"
                               }`}
-                              style={checked ? { color: brandColor, borderColor: brandColor } : undefined}
+                              style={checked ? { color: accentColor, borderColor: accentColor } : undefined}
                             >
                               <span className="flex items-center gap-2 text-neutral-900">
                                 <span
@@ -629,8 +654,8 @@ export function MenuView({
                                     group.allowMultiple ? "rounded" : "rounded-full"
                                   }`}
                                   style={{
-                                    backgroundColor: checked ? brandColor : "white",
-                                    borderColor: checked ? brandColor : "#d4d4d4",
+                                    backgroundColor: checked ? accentColor : "white",
+                                    borderColor: checked ? accentColor : "#d4d4d4",
                                   }}
                                 >
                                   {checked ? "✓" : ""}
@@ -688,7 +713,7 @@ export function MenuView({
               <button
                 onClick={confirmAddFromModal}
                 className="mt-4 w-full rounded-xl py-3 font-semibold text-white"
-                style={{ backgroundColor: brandColor }}
+                style={{ backgroundColor: accentColor }}
               >
                 Adicionar · {formatCents(modalUnitPriceCents * modalQty)}
               </button>

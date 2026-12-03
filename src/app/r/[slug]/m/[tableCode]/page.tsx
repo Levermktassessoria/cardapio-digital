@@ -71,6 +71,19 @@ export default async function MenuPage({
     }),
   }));
 
+  const theme = restaurant.activeMenuTheme
+    ? {
+        primaryColor: restaurant.activeMenuTheme.primaryColor,
+        secondaryColor: restaurant.activeMenuTheme.secondaryColor,
+        backgroundType: restaurant.activeMenuTheme.backgroundType as "COLOR" | "GRADIENT" | "IMAGE",
+        backgroundColor: restaurant.activeMenuTheme.backgroundColor,
+        backgroundColor2: restaurant.activeMenuTheme.backgroundColor2,
+        backgroundImageUrl: restaurant.activeMenuTheme.backgroundImageUrl,
+        headingFont: restaurant.activeMenuTheme.headingFont,
+        decoration: restaurant.activeMenuTheme.decoration,
+      }
+    : null;
+
   return (
     <>
       <Pixels metaPixelId={restaurant.metaPixelId} gaMeasurementId={restaurant.gaMeasurementId} />
@@ -82,6 +95,7 @@ export default async function MenuPage({
         googleReviewUrl={restaurant.googleReviewUrl}
         tableCode={params.tableCode}
         categories={categories}
+        theme={theme}
       />
     </>
   );

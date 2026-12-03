@@ -35,6 +35,7 @@ export async function getRestaurantMenuBySlug(slug: string) {
     where: { slug },
     include: {
       client: { select: { isActive: true } },
+      activeMenuTheme: true,
       categories: {
         orderBy: { order: "asc" },
         include: {

@@ -75,6 +75,12 @@ model Restaurant {
   welcomeInstagramUrl        String?
   welcomeInstagramButtonText String  @default("Seguir no Instagram")
 
+  // Tema visual do cardápio (sazonal ou criado do zero) — opcional. Nulo =
+  // cardápio no visual padrão, sem nenhum tema aplicado.
+  activeMenuThemeId String?
+  activeMenuTheme   MenuTheme?  @relation("ActiveTheme", fields: [activeMenuThemeId], references: [id], onDelete: SetNull)
+  menuThemes        MenuTheme[] @relation("OwnedThemes")
+
   users          User[]
   tables         Table[]
   categories     MenuCategory[]
@@ -84,6 +90,42 @@ model Restaurant {
   promotions     Promotion[]
   orders         Order[]
   reviews        Review[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Temas do cardápio — "roupa" visual (cores, fonte de destaque, fundo,
+// decoração) aplicada em cima do cardápio real (categorias/pratos/preços),
+// sem mexer nos dados. Modelo pronto (isPreset=true, restaurantId nulo)
+// aparece pra todo mundo na Central de Modelos; ao "usar" um modelo pronto,
+// ele é COPIADO pra uma linha própria do restaurante (restaurantId
+// preenchido) — assim o dono edita a cópia à vontade sem afetar o modelo
+// original nem outros restaurantes que também usaram o mesmo modelo.
+model MenuTheme {
+  id             String  @id @default(cuid())
+  restaurantId   String?
+  restaurant     Restaurant? @relation("OwnedThemes", fields: [restaurantId], references: [id], onDelete: Cascade)
+  activeFor      Restaurant[] @relation("ActiveTheme")
+
+  isPreset        Boolean @default(false)
+  name            String
+  // chave livre só pra organizar a central (ex.: "natal", "ano-novo") —
+  // não precisa ser única
+  seasonKey       String?
+
+  primaryColor    String  @default("#111111")
+  secondaryColor  String  @default("#ffffff")
+  // "COLOR" | "GRADIENT" | "IMAGE" — validado na aplicação
+  backgroundType   String  @default("COLOR")
+  backgroundColor  String  @default("#ffffff")
+  backgroundColor2 String?
+  backgroundImageUrl String?
+  // chave em src/lib/fonts.ts
+  headingFont     String  @default("default")
+  // chave em src/components/ThemeDecorations.tsx
+  decoration      String  @default("none")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
