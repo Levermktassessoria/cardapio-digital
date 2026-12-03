@@ -6,6 +6,7 @@ import { SettingsForm } from "./SettingsForm";
 import { ClientesForm } from "./ClientesForm";
 import { ToggleActiveButton } from "./ToggleActiveButton";
 import { AddRestaurantForm } from "./AddRestaurantForm";
+import { ResetOwnerPasswordButton } from "./ResetOwnerPasswordButton";
 
 export default async function ConfiguracoesPage() {
   const { session, restaurantId } = await getRestaurantFilter();
@@ -113,7 +114,14 @@ async function ClientsList() {
                       </span>
                     </td>
                     <td className="px-4 py-2">
-                      <ToggleActiveButton kind="restaurant" id={r.id} name={r.name} isActive={r.isActive} />
+                      <div className="flex gap-1.5">
+                        <ResetOwnerPasswordButton
+                          restaurantId={r.id}
+                          restaurantName={r.name}
+                          ownerEmail={r.ownerEmail}
+                        />
+                        <ToggleActiveButton kind="restaurant" id={r.id} name={r.name} isActive={r.isActive} />
+                      </div>
                     </td>
                   </tr>
                 ))}
