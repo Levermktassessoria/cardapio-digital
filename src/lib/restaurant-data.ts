@@ -60,6 +60,7 @@ export async function getRestaurantMenuBySlug(slug: string) {
     include: {
       client: { select: { isActive: true } },
       activeMenuTheme: true,
+      activeSeasonalTheme: true,
       featuredGroups: { orderBy: { order: "asc" } },
       categories: {
         orderBy: { order: "asc" },
@@ -150,43 +151,6 @@ export function buildFeaturedGroupsView(
     .map((g) => ({ id: g.id, name: g.name, description: g.description }));
 }
 
-// Converte a linha do banco (MenuTheme) pro formato que o MenuView espera —
-// usado tanto no cardápio público quanto na pré-visualização do painel.
-export function toMenuThemeView(theme: {
-  id: string;
-  primaryColor: string;
-  secondaryColor: string;
-  backgroundType: string;
-  backgroundColor: string;
-  backgroundColor2: string | null;
-  backgroundImageUrl: string | null;
-  categoryTitleFont: string;
-  productTitleFont: string;
-  descriptionFont: string;
-  cardStyle: string;
-  decoration: string;
-  bannerType: string;
-  bannerText: string | null;
-  bannerImageUrls: string[];
-}) {
-  return {
-    id: theme.id,
-    primaryColor: theme.primaryColor,
-    secondaryColor: theme.secondaryColor,
-    backgroundType: theme.backgroundType as "COLOR" | "GRADIENT" | "IMAGE",
-    backgroundColor: theme.backgroundColor,
-    backgroundColor2: theme.backgroundColor2,
-    backgroundImageUrl: theme.backgroundImageUrl,
-    categoryTitleFont: theme.categoryTitleFont,
-    productTitleFont: theme.productTitleFont,
-    descriptionFont: theme.descriptionFont,
-    cardStyle: theme.cardStyle,
-    decoration: theme.decoration,
-    bannerType: theme.bannerType as "logo" | "text" | "carousel",
-    bannerText: theme.bannerText,
-    bannerImageUrls: theme.bannerImageUrls,
-  };
-}
 
 type MenuViewSourceCategory = {
   id: string;

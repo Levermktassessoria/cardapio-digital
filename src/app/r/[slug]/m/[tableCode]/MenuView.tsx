@@ -26,6 +26,12 @@ type MenuThemeView = {
   bannerType: "logo" | "text" | "carousel";
   bannerText: string | null;
   bannerImageUrls: string[];
+  // "estiloso" | "luxo" | "classico" | null (sem layout específico, visual
+  // de sempre) — já resolvido (camada sazonal já aplicada) por resolveTheme()
+  layoutKey: string | null;
+  // frase cursiva acima do título do hero (ex.: "Boas Festas"), vinda do
+  // tema sazonal ativo, se algum
+  bannerRibbonText: string | null;
 };
 
 type ModifierOptionView = { id: string; name: string; priceCents: number };

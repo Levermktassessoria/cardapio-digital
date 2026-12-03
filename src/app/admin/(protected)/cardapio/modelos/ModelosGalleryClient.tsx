@@ -6,28 +6,14 @@ import type { MenuTheme } from "@prisma/client";
 import { applyTheme, createBlankTheme, deactivateTheme, deleteTheme } from "@/lib/actions/menu-themes";
 import { headingFontClassName } from "@/lib/fonts";
 import { PhoneMockup } from "@/components/PhoneMockup";
-import { MenuView, type Category, type FeaturedGroupView, type MenuThemeView } from "@/app/r/[slug]/m/[tableCode]/MenuView";
+import { MenuView, type Category, type FeaturedGroupView } from "@/app/r/[slug]/m/[tableCode]/MenuView";
+import { resolveTheme } from "@/lib/theme-resolve";
 
-// Conversão local (não importa de src/lib/restaurant-data.ts aqui — esse
-// módulo puxa o Prisma Client, que não pode ir pro bundle do navegador).
-function toMenuThemeView(theme: MenuTheme): MenuThemeView {
-  return {
-    id: theme.id,
-    primaryColor: theme.primaryColor,
-    secondaryColor: theme.secondaryColor,
-    backgroundType: theme.backgroundType as "COLOR" | "GRADIENT" | "IMAGE",
-    backgroundColor: theme.backgroundColor,
-    backgroundColor2: theme.backgroundColor2,
-    backgroundImageUrl: theme.backgroundImageUrl,
-    categoryTitleFont: theme.categoryTitleFont,
-    productTitleFont: theme.productTitleFont,
-    descriptionFont: theme.descriptionFont,
-    cardStyle: theme.cardStyle,
-    decoration: theme.decoration,
-    bannerType: theme.bannerType as "logo" | "text" | "carousel",
-    bannerText: theme.bannerText,
-    bannerImageUrls: theme.bannerImageUrls,
-  };
+// resolveTheme() é puro (sem Prisma), por isso dá pra importar aqui direto
+// — sem precisar duplicar a conversão como antes. Sem tema sazonal ainda
+// (null), então o resultado é só o layout/modelo em si.
+function toMenuThemeView(theme: MenuTheme) {
+  return resolveTheme(theme, null)!;
 }
 
 function themeBackground(theme: MenuTheme): React.CSSProperties {

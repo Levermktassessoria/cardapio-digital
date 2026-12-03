@@ -3,11 +3,11 @@ import {
   getRestaurantMenuBySlug,
   getTableByCode,
   isRestaurantUsable,
-  toMenuThemeView,
   buildMenuViewCategories,
   buildFeaturedGroupsView,
   buildTranslationMap,
 } from "@/lib/restaurant-data";
+import { resolveTheme } from "@/lib/theme-resolve";
 import { prisma } from "@/lib/prisma";
 import { Pixels } from "@/components/Pixels";
 import { MenuView } from "./MenuView";
@@ -40,7 +40,7 @@ export default async function MenuPage({
   const categories = buildMenuViewCategories(restaurant.categories, restaurant.timezone, discountByMenuItemId);
   const featuredGroups = buildFeaturedGroupsView(restaurant.featuredGroups, restaurant.timezone);
 
-  const theme = restaurant.activeMenuTheme ? toMenuThemeView(restaurant.activeMenuTheme) : null;
+  const theme = resolveTheme(restaurant.activeMenuTheme, restaurant.activeSeasonalTheme);
 
   const translationRows =
     restaurant.enabledLanguages.length > 0

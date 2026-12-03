@@ -7,8 +7,8 @@ import {
   getActivePromotionDiscountMap,
   buildMenuViewCategories,
   buildFeaturedGroupsView,
-  toMenuThemeView,
 } from "@/lib/restaurant-data";
+import { resolveTheme } from "@/lib/theme-resolve";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
 import { MenuView } from "@/app/r/[slug]/m/[tableCode]/MenuView";
 
@@ -44,7 +44,7 @@ export default async function ThemePreviewPage({ params }: { params: { themeId: 
           googleReviewUrl={data.restaurant.googleReviewUrl}
           tableCode="preview"
           categories={categories}
-          theme={toMenuThemeView(theme)}
+          theme={resolveTheme(theme, null)}
           featuredGroups={featuredGroups}
           previewMode
         />

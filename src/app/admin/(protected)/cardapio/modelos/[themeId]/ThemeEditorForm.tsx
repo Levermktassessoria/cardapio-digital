@@ -258,6 +258,10 @@ export function ThemeEditorForm({
     bannerType: bannerType as "logo" | "text" | "carousel",
     bannerText: bannerText || null,
     bannerImageUrls,
+    // layout/camada sazonal ainda não são editáveis aqui — só repassa o que
+    // o tema já tem salvo, pra bater com o formato que o MenuView espera
+    layoutKey: theme.layoutKey,
+    bannerRibbonText: theme.bannerRibbonText,
   };
 
   return (
