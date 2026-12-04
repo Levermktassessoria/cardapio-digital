@@ -10,6 +10,7 @@ import {
 } from "@/lib/order-analytics";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { SalesCalendarChart } from "@/components/SalesCalendarChart";
+import { getCancellationReasonStats } from "@/lib/actions/cancellation-reasons";
 
 export default async function DashboardPage({
   searchParams,
@@ -56,6 +57,10 @@ export default async function DashboardPage({
       },
     }),
   ]);
+
+  const cancellationReasonStats = restaurantId
+    ? await getCancellationReasonStats(restaurantId, fromDate, toDate)
+    : [];
 
   const nameById = new Map(menuItems.map((m) => [m.id, m.name]));
   const soldById = new Map(soldByItem.map((s) => [s.menuItemId, s._sum.quantity ?? 0]));
@@ -289,6 +294,30 @@ export default async function DashboardPage({
           ))}
         </ol>
       </div>
+
+      {cancelledCount > 0 && (
+        <div className="rounded-xl border bg-white p-4">
+          <h2 className="mb-1 font-medium">Motivos de cancelamento</h2>
+          <p className="mb-3 text-xs text-neutral-400">
+            {cancelledCount} pedido{cancelledCount === 1 ? "" : "s"} cancelado{cancelledCount === 1 ? "" : "s"} nesse
+            período — veja e edite os motivos em Configurações → Formulário de cancelamento.
+          </p>
+          {cancellationReasonStats.length === 0 ? (
+            <p className="text-sm text-neutral-500">Nenhum motivo registado nesse período.</p>
+          ) : (
+            <ol className="space-y-2">
+              {cancellationReasonStats.map((r, i) => (
+                <li key={r.label} className="flex items-center justify-between text-sm">
+                  <span>
+                    {i + 1}. {r.label}
+                  </span>
+                  <span className="font-medium">{r.count}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-xl border bg-white p-4">

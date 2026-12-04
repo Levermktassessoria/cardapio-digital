@@ -2,32 +2,19 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import type { MenuTheme } from "@prisma/client";
 import { applyTheme, createBlankTheme, deactivateTheme, deleteTheme } from "@/lib/actions/menu-themes";
 import { headingFontClassName } from "@/lib/fonts";
 import { PhoneMockup } from "@/components/PhoneMockup";
-import { MenuView, type Category, type FeaturedGroupView, type MenuThemeView } from "@/app/r/[slug]/m/[tableCode]/MenuView";
+import { MenuView, type Category, type FeaturedGroupView } from "@/app/r/[slug]/m/[tableCode]/MenuView";
+import { resolveTheme } from "@/lib/theme-resolve";
 
-// Conversão local (não importa de src/lib/restaurant-data.ts aqui — esse
-// módulo puxa o Prisma Client, que não pode ir pro bundle do navegador).
-function toMenuThemeView(theme: MenuTheme): MenuThemeView {
-  return {
-    id: theme.id,
-    primaryColor: theme.primaryColor,
-    secondaryColor: theme.secondaryColor,
-    backgroundType: theme.backgroundType as "COLOR" | "GRADIENT" | "IMAGE",
-    backgroundColor: theme.backgroundColor,
-    backgroundColor2: theme.backgroundColor2,
-    backgroundImageUrl: theme.backgroundImageUrl,
-    categoryTitleFont: theme.categoryTitleFont,
-    productTitleFont: theme.productTitleFont,
-    descriptionFont: theme.descriptionFont,
-    cardStyle: theme.cardStyle,
-    decoration: theme.decoration,
-    bannerType: theme.bannerType as "logo" | "text" | "carousel",
-    bannerText: theme.bannerText,
-    bannerImageUrls: theme.bannerImageUrls,
-  };
+// resolveTheme() é puro (sem Prisma), por isso dá pra importar aqui direto
+// — sem precisar duplicar a conversão como antes. Sem tema sazonal ainda
+// (null), então o resultado é só o layout/modelo em si.
+function toMenuThemeView(theme: MenuTheme) {
+  return resolveTheme(theme, null)!;
 }
 
 function themeBackground(theme: MenuTheme): React.CSSProperties {
@@ -46,6 +33,7 @@ function ThemeCard({
   onUse,
   onPreview,
   onDelete,
+  editHref,
   pending,
 }: {
   theme: MenuTheme;
@@ -53,6 +41,9 @@ function ThemeCard({
   onUse: () => void;
   onPreview: () => void;
   onDelete?: () => void;
+  // Só nos modelos próprios (não presets) — abre o editor direto nesse
+  // modelo, pra não precisar escolher um pronto do zero pra mudar algo.
+  editHref?: string;
   pending: boolean;
 }) {
   return (
@@ -74,10 +65,15 @@ function ThemeCard({
           <p className="text-sm font-medium text-neutral-900">{theme.name}</p>
           {isActive && <p className="text-xs text-green-700">Ativo no cardápio agora</p>}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           <button onClick={onPreview} className="text-xs text-neutral-500 underline">
             Ver modelo
           </button>
+          {editHref && (
+            <Link href={editHref} className="text-xs text-neutral-500 underline">
+              Editar
+            </Link>
+          )}
           {onDelete && (
             <button onClick={onDelete} disabled={pending} className="text-xs text-red-600 disabled:opacity-60">
               Excluir
@@ -114,6 +110,8 @@ export function ModelosGalleryClient({
     brandColor: string;
     logoUrl: string | null;
     googleReviewUrl: string | null;
+    address: string | null;
+    openingHoursText: string | null;
   };
   categories: Category[];
   featuredGroups: FeaturedGroupView[];
@@ -123,6 +121,10 @@ export function ModelosGalleryClient({
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
   const [previewTheme, setPreviewTheme] = useState<MenuTheme | null>(null);
+  // Modelos de LAYOUT (Estiloso/Luxo/Clássico) têm layoutKey; os sazonais
+  // (Natal, Carnaval...) não — vão em seções separadas na galeria.
+  const layoutPresets = presets.filter((theme) => theme.layoutKey);
+  const seasonalPresets = presets.filter((theme) => !theme.layoutKey);
 
   async function handleUse(themeId: string) {
     setPendingId(themeId);
@@ -180,11 +182,27 @@ export function ModelosGalleryClient({
       </div>
 
       <div>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-500">Modelos de layout</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {layoutPresets.map((theme) => (
+            <ThemeCard
+              key={theme.id}
+              theme={theme}
+              isActive={false}
+              pending={pendingId === theme.id}
+              onUse={() => handleUse(theme.id)}
+              onPreview={() => setPreviewTheme(theme)}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-500">
           Modelos prontos (sazonais)
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {presets.map((theme) => (
+          {seasonalPresets.map((theme) => (
             <ThemeCard
               key={theme.id}
               theme={theme}
@@ -209,6 +227,7 @@ export function ModelosGalleryClient({
               onUse={() => handleUse(theme.id)}
               onPreview={() => setPreviewTheme(theme)}
               onDelete={() => handleDelete(theme.id)}
+              editHref={`/admin/cardapio/modelos/${theme.id}`}
             />
           ))}
           <div className="flex flex-col justify-center gap-2 rounded-xl border border-dashed bg-white p-4">
@@ -262,6 +281,8 @@ export function ModelosGalleryClient({
                 categories={categories}
                 theme={toMenuThemeView(previewTheme)}
                 featuredGroups={featuredGroups}
+                address={restaurant.address}
+                openingHoursText={restaurant.openingHoursText}
               />
             </PhoneMockup>
             <button
@@ -271,6 +292,14 @@ export function ModelosGalleryClient({
             >
               {previewTheme.id === activeMenuThemeId ? "Já em uso" : "Usar este modelo"}
             </button>
+            {!previewTheme.isPreset && (
+              <Link
+                href={`/admin/cardapio/modelos/${previewTheme.id}`}
+                className="mt-2 block w-full rounded-lg border px-4 py-2 text-center text-sm font-medium text-neutral-700"
+              >
+                Editar este modelo
+              </Link>
+            )}
           </div>
         </div>
       )}

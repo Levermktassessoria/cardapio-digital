@@ -36,7 +36,7 @@ function ColorField({
 
   return (
     <div>
-      <label className="mb-1 block text-sm text-neutral-600">{label}</label>
+      {label && <label className="mb-1 block text-sm text-neutral-600">{label}</label>}
       <div className="flex items-center gap-2">
         <input
           type="color"
@@ -55,6 +55,42 @@ function ColorField({
           className="w-28 rounded-lg border px-3 py-2 text-sm uppercase"
         />
       </div>
+    </div>
+  );
+}
+
+// Cor de texto opcional — null (padrão) ajusta sozinha pra ficar legível no
+// fundo escolhido; o dono só liga "Personalizar" se quiser escolher a cor
+// na mão.
+function OptionalColorField({
+  label,
+  value,
+  onChange,
+  hint,
+}: {
+  label: string;
+  value: string | null;
+  onChange: (hex: string | null) => void;
+  hint: string;
+}) {
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <span className="text-sm text-neutral-600">{label}</span>
+        <label className="flex items-center gap-1.5 text-xs font-normal text-neutral-500">
+          <input
+            type="checkbox"
+            checked={value !== null}
+            onChange={(e) => onChange(e.target.checked ? "#1a1a1a" : null)}
+          />
+          Personalizar
+        </label>
+      </div>
+      {value !== null ? (
+        <ColorField label="" value={value} onChange={onChange} />
+      ) : (
+        <p className="text-xs text-neutral-400">{hint}</p>
+      )}
     </div>
   );
 }
@@ -102,6 +138,7 @@ const DECORATIONS = [
 const CARD_STYLES = [
   { value: "classic", label: "Clássico (foto em cima, texto embaixo)" },
   { value: "overlay", label: "Destaque (texto por cima da foto)" },
+  { value: "lista", label: "Lista (nome e preço numa linha, foto pequena)" },
 ];
 
 const BANNER_TYPES = [
@@ -126,6 +163,8 @@ export function ThemeEditorForm({
     brandColor: string;
     logoUrl: string | null;
     googleReviewUrl: string | null;
+    address: string | null;
+    openingHoursText: string | null;
   };
   categories: Category[];
   featuredGroups: FeaturedGroupView[];
@@ -148,6 +187,13 @@ export function ThemeEditorForm({
   const [bannerType, setBannerType] = useState(theme.bannerType);
   const [bannerText, setBannerText] = useState(theme.bannerText ?? "");
   const [bannerImageUrls, setBannerImageUrls] = useState<string[]>(theme.bannerImageUrls);
+  const [marqueeText, setMarqueeText] = useState(theme.marqueeText ?? "");
+  const [categoryTitleColor, setCategoryTitleColor] = useState<string | null>(theme.categoryTitleColor);
+  const [productTitleColor, setProductTitleColor] = useState<string | null>(theme.productTitleColor);
+  const [descriptionColor, setDescriptionColor] = useState<string | null>(theme.descriptionColor);
+  const [tagTextColor, setTagTextColor] = useState<string | null>(theme.tagTextColor);
+  const [bannerBackgroundColor, setBannerBackgroundColor] = useState<string | null>(theme.bannerBackgroundColor);
+  const [filterTextColor, setFilterTextColor] = useState<string | null>(theme.filterTextColor);
 
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -226,6 +272,13 @@ export function ThemeEditorForm({
       decoration,
       bannerType,
       bannerText,
+      marqueeText,
+      categoryTitleColor,
+      productTitleColor,
+      descriptionColor,
+      tagTextColor,
+      bannerBackgroundColor,
+      filterTextColor,
     });
     setPending(false);
     setSaved(true);
@@ -258,6 +311,17 @@ export function ThemeEditorForm({
     bannerType: bannerType as "logo" | "text" | "carousel",
     bannerText: bannerText || null,
     bannerImageUrls,
+    // layout/camada sazonal ainda não são editáveis aqui — só repassa o que
+    // o tema já tem salvo, pra bater com o formato que o MenuView espera
+    layoutKey: theme.layoutKey,
+    bannerRibbonText: theme.bannerRibbonText,
+    marqueeText: marqueeText || null,
+    categoryTitleColor,
+    productTitleColor,
+    descriptionColor,
+    tagTextColor,
+    bannerBackgroundColor,
+    filterTextColor,
   };
 
   return (
@@ -303,7 +367,26 @@ export function ThemeEditorForm({
           </div>
 
           <ColorField label="Cor principal (preços, botões, destaques)" value={primaryColor} onChange={setPrimaryColor} />
-          <ColorField label="Cor secundária (detalhes, selos)" value={secondaryColor} onChange={setSecondaryColor} />
+          <ColorField
+            label={theme.layoutKey === "estiloso" ? "Cor secundária (detalhes, selos e faixa rolante)" : "Cor secundária (detalhes, selos)"}
+            value={secondaryColor}
+            onChange={setSecondaryColor}
+          />
+
+          {theme.layoutKey === "estiloso" && (
+            <div>
+              <label className="mb-1 block text-sm text-neutral-600">
+                Textos da faixa rolante do herói (separados por vírgula)
+              </label>
+              <input
+                value={marqueeText}
+                onChange={(e) => setMarqueeText(e.target.value)}
+                placeholder="Ex: Carnes nobres, Drinks autorais, Sobremesas da casa"
+                className="w-full rounded-lg border px-3 py-2 text-sm"
+              />
+              <p className="mt-1 text-xs text-neutral-400">Em branco, usa os nomes das categorias do cardápio.</p>
+            </div>
+          )}
 
           <div className="rounded-lg border p-3">
             <p className="mb-2 text-sm font-medium text-neutral-700">Banner do topo</p>
@@ -318,6 +401,14 @@ export function ThemeEditorForm({
                 </option>
               ))}
             </select>
+            <div className="mb-3">
+              <OptionalColorField
+                label="Cor de fundo do banner"
+                value={bannerBackgroundColor}
+                onChange={setBannerBackgroundColor}
+                hint="Usa o padrão do modelo — independente da cor de fundo da página."
+              />
+            </div>
             {bannerType === "text" && (
               <input
                 value={bannerText}
@@ -428,6 +519,40 @@ export function ThemeEditorForm({
             <FontSelect label="Fonte das descrições" value={descriptionFont} onChange={setDescriptionFont} />
           </div>
 
+          <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
+            <p className="text-sm font-medium text-neutral-700 sm:col-span-2">Cor dos textos</p>
+            <OptionalColorField
+              label="Título das categorias"
+              value={categoryTitleColor}
+              onChange={setCategoryTitleColor}
+              hint="Ajusta sozinho pra ficar legível no fundo escolhido."
+            />
+            <OptionalColorField
+              label="Nome dos pratos"
+              value={productTitleColor}
+              onChange={setProductTitleColor}
+              hint="Ajusta sozinho pra ficar legível no fundo escolhido."
+            />
+            <OptionalColorField
+              label="Descrição dos pratos"
+              value={descriptionColor}
+              onChange={setDescriptionColor}
+              hint="Ajusta sozinho pra ficar legível no fundo escolhido."
+            />
+            <OptionalColorField
+              label="Tags (vegetariano, sem lactose...)"
+              value={tagTextColor}
+              onChange={setTagTextColor}
+              hint="Usa um tom âmbar por padrão."
+            />
+            <OptionalColorField
+              label="Filtros de categoria e dieta, abas do topo"
+              value={filterTextColor}
+              onChange={setFilterTextColor}
+              hint="Cor quando NÃO está selecionado — ajusta sozinho pra ficar legível no fundo escolhido."
+            />
+          </div>
+
           <div>
             <label className="mb-1 block text-sm text-neutral-600">Molde dos cards de prato</label>
             <select
@@ -488,6 +613,8 @@ export function ThemeEditorForm({
               categories={categories}
               theme={liveTheme}
               featuredGroups={featuredGroups}
+              address={restaurant.address}
+              openingHoursText={restaurant.openingHoursText}
             />
           </PhoneMockup>
         </div>

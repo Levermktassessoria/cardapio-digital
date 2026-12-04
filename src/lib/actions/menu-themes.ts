@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRestaurantSession } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
@@ -92,12 +93,84 @@ const PRESETS: {
   },
 ];
 
+// Modelos de LAYOUT (estrutura visual base, sempre ativa via
+// activeMenuThemeId) — diferente dos temas sazonais acima, que são uma
+// camada aplicada por cima via activeSeasonalThemeId. bannerImageUrls fica
+// vazio de propósito: as fotos reais são o dono do restaurante que sobe.
+const LAYOUT_PRESETS: {
+  name: string;
+  layoutKey: string;
+  primaryColor: string;
+  secondaryColor: string;
+  backgroundType: string;
+  backgroundColor: string;
+  backgroundColor2?: string;
+  categoryTitleFont: string;
+  productTitleFont: string;
+  descriptionFont: string;
+  cardStyle: string;
+  bannerType: string;
+  bannerText: string;
+}[] = [
+  {
+    name: "Estiloso",
+    layoutKey: "estiloso",
+    primaryColor: "#ff5a36",
+    secondaryColor: "#ffd23f",
+    backgroundType: "COLOR",
+    backgroundColor: "#141414",
+    categoryTitleFont: "syne",
+    productTitleFont: "syne",
+    descriptionFont: "manrope",
+    cardStyle: "overlay",
+    bannerType: "carousel",
+    bannerText: "Comida de verdade, servida com atitude",
+  },
+  {
+    name: "Luxo",
+    layoutKey: "luxo",
+    primaryColor: "#c9a96e",
+    secondaryColor: "#7c5c3b",
+    backgroundType: "GRADIENT",
+    backgroundColor: "#100e0b",
+    backgroundColor2: "#1c1812",
+    categoryTitleFont: "cormorant",
+    productTitleFont: "cormorant",
+    descriptionFont: "jost",
+    cardStyle: "lista",
+    bannerType: "carousel",
+    bannerText: "Uma experiência à mesa, sem pressa",
+  },
+  {
+    name: "Clássico",
+    layoutKey: "classico",
+    primaryColor: "#1f4d3a",
+    secondaryColor: "#8c2232",
+    backgroundType: "COLOR",
+    backgroundColor: "#faf6ee",
+    categoryTitleFont: "dmSerif",
+    productTitleFont: "dmSerif",
+    descriptionFont: "lora",
+    cardStyle: "classic",
+    bannerType: "carousel",
+    bannerText: "Cozinha portuguesa de sempre, feita com tempo",
+  },
+];
+
 // Garante que os modelos prontos da agência existem — roda sempre que a
 // Central de Modelos é aberta, idempotente (não duplica se já existirem).
 export async function ensurePresetThemes() {
   for (const preset of PRESETS) {
     const existing = await prisma.menuTheme.findFirst({
       where: { isPreset: true, seasonKey: preset.seasonKey },
+    });
+    if (!existing) {
+      await prisma.menuTheme.create({ data: { ...preset, isPreset: true } });
+    }
+  }
+  for (const preset of LAYOUT_PRESETS) {
+    const existing = await prisma.menuTheme.findFirst({
+      where: { isPreset: true, layoutKey: preset.layoutKey },
     });
     if (!existing) {
       await prisma.menuTheme.create({ data: { ...preset, isPreset: true } });
@@ -157,6 +230,16 @@ export async function applyTheme(themeId: string) {
         isPreset: false,
         name: theme.name,
         seasonKey: theme.seasonKey,
+        layoutKey: theme.layoutKey,
+        layoutOverrides: theme.layoutOverrides as Prisma.InputJsonValue | undefined,
+        bannerRibbonText: theme.bannerRibbonText,
+        marqueeText: theme.marqueeText,
+        categoryTitleColor: theme.categoryTitleColor,
+        productTitleColor: theme.productTitleColor,
+        descriptionColor: theme.descriptionColor,
+        tagTextColor: theme.tagTextColor,
+        bannerBackgroundColor: theme.bannerBackgroundColor,
+        filterTextColor: theme.filterTextColor,
         primaryColor: theme.primaryColor,
         secondaryColor: theme.secondaryColor,
         backgroundType: theme.backgroundType,
@@ -223,6 +306,13 @@ export async function updateTheme(
     decoration: string;
     bannerType: string;
     bannerText: string;
+    marqueeText: string;
+    categoryTitleColor: string | null;
+    productTitleColor: string | null;
+    descriptionColor: string | null;
+    tagTextColor: string | null;
+    bannerBackgroundColor: string | null;
+    filterTextColor: string | null;
   }
 ) {
   const session = await requireRestaurantSession();
@@ -242,6 +332,13 @@ export async function updateTheme(
       decoration: data.decoration,
       bannerType: data.bannerType,
       bannerText: data.bannerText.trim() || null,
+      marqueeText: data.marqueeText.trim() || null,
+      categoryTitleColor: data.categoryTitleColor,
+      productTitleColor: data.productTitleColor,
+      descriptionColor: data.descriptionColor,
+      tagTextColor: data.tagTextColor,
+      bannerBackgroundColor: data.bannerBackgroundColor,
+      filterTextColor: data.filterTextColor,
     },
   });
   revalidateThemePaths();

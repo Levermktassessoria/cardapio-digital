@@ -75,27 +75,43 @@ model Restaurant {
   welcomeInstagramUrl        String?
   welcomeInstagramButtonText String  @default("Seguir no Instagram")
 
-  // Tema visual do cardápio (sazonal ou criado do zero) — opcional. Nulo =
-  // cardápio no visual padrão, sem nenhum tema aplicado.
+  // Tema visual do cardápio (layout: Estiloso/Luxo/Clássico/criado do zero)
+  // — opcional. Nulo = cardápio no visual padrão, sem nenhum tema aplicado.
   activeMenuThemeId String?
   activeMenuTheme   MenuTheme?  @relation("ActiveTheme", fields: [activeMenuThemeId], references: [id], onDelete: SetNull)
-  menuThemes        MenuTheme[] @relation("OwnedThemes")
-  menuTags          MenuTag[]
-  featuredGroups    FeaturedGroup[]
-  translations      Translation[]
+  // Tema SAZONAL (ex.: Natal) ligado por cima do layout ativo, opcional e
+  // independente — trocar o sazonal nunca mexe no layout, e vice-versa. Ver
+  // resolveTheme() em src/lib/theme-resolve.ts.
+  activeSeasonalThemeId String?
+  activeSeasonalTheme   MenuTheme?      @relation("ActiveSeasonalTheme", fields: [activeSeasonalThemeId], references: [id], onDelete: SetNull)
+  menuThemes            MenuTheme[]     @relation("OwnedThemes")
+  menuTags              MenuTag[]
+  featuredGroups        FeaturedGroup[]
+  translations          Translation[]
+  // pro hero do layout Clássico (morada + horário) — opcionais, a linha
+  // some no cardápio se estiverem vazios
+  address          String?
+  openingHoursText String?
   // idiomas extras "adquiridos" além do português (sempre disponível), ex.:
   // ["en", "es"] — controla quais aparecem no seletor de idioma pro cliente
   enabledLanguages String[] @default([])
 
-  users          User[]
-  tables         Table[]
-  categories     MenuCategory[]
-  items          MenuItem[]
-  environments   Environment[]
-  modifierGroups ModifierGroup[]
-  promotions     Promotion[]
-  orders         Order[]
-  reviews        Review[]
+  // Formulário de cancelamento (pergunta principal customizável; os motivos
+  // de múltipla escolha ficam em CancellationReason) — pedido/prato só pode
+  // ser cancelado (cliente ou restaurante) enquanto ainda está "RECEIVED".
+  cancellationFormTitle String?
+
+  users               User[]
+  tables              Table[]
+  categories          MenuCategory[]
+  items               MenuItem[]
+  environments        Environment[]
+  modifierGroups      ModifierGroup[]
+  promotions          Promotion[]
+  orders              Order[]
+  reviews             Review[]
+  cancellationReasons CancellationReason[]
+  cancellationRecords CancellationRecord[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -113,13 +129,44 @@ model MenuTheme {
   id             String  @id @default(cuid())
   restaurantId   String?
   restaurant     Restaurant? @relation("OwnedThemes", fields: [restaurantId], references: [id], onDelete: Cascade)
-  activeFor      Restaurant[] @relation("ActiveTheme")
+  activeFor         Restaurant[] @relation("ActiveTheme")
+  activeForSeasonal Restaurant[] @relation("ActiveSeasonalTheme")
 
   isPreset        Boolean @default(false)
   name            String
   // chave livre só pra organizar a central (ex.: "natal", "ano-novo") —
   // não precisa ser única
   seasonKey       String?
+  // "estiloso" | "luxo" | "classico" — só em temas de LAYOUT (a estrutura
+  // visual base). Nulo em temas sazonais (ex.: Natal), que não são um
+  // layout, são uma camada aplicada por cima do layout ativo.
+  layoutKey String?
+  // só em temas SAZONAIS: cores por layout, ex. { "luxo": { "primaryColor":
+  // "#d6b46f" } } — se o layout ativo não estiver aqui, usa as cores do
+  // próprio tema sazonal. Ver resolveTheme().
+  layoutOverrides Json?
+  // frase curta em letra cursiva acima do título do hero (ex.: "Boas
+  // Festas") — normalmente só usada por temas sazonais
+  bannerRibbonText String?
+  // textos separados por vírgula pra faixa que rola sem parar no herói do
+  // layout Estiloso (ex.: "Carnes nobres, Drinks autorais, Sobremesas") —
+  // vazio usa os nomes das categorias do cardápio automaticamente
+  marqueeText String?
+
+  // Cores de texto — todas opcionais; nulo = ajusta sozinho (preto/branco
+  // conforme o fundo escolhido, ver src/lib/color.ts) pra nunca ficar
+  // ilegível. Dono só define se quiser personalizar além do automático.
+  categoryTitleColor String?
+  productTitleColor  String?
+  descriptionColor   String?
+  tagTextColor       String?
+  // fundo do herói/banner (quando não tem foto de carrossel) — independente
+  // da cor de fundo da página; nulo usa o padrão de cada layout
+  bannerBackgroundColor String?
+  // cor (texto/contorno) dos chips de categoria, tags de dieta (sem
+  // lactose, vegano...) e das abas Cardápio/Meus pedidos QUANDO não estão
+  // selecionados — nulo ajusta sozinho pro fundo da página
+  filterTextColor String?
 
   primaryColor    String  @default("#111111")
   secondaryColor  String  @default("#ffffff")
@@ -133,7 +180,8 @@ model MenuTheme {
   productTitleFont  String @default("default")
   descriptionFont   String @default("default")
   // "classic" (foto em cima, texto embaixo) | "overlay" (texto por cima da
-  // foto) — validado na aplicação, ver ItemCard em MenuView.tsx
+  // foto) | "lista" (nome + preço numa linha, miniatura redonda) —
+  // validado na aplicação, ver ItemCard em MenuView.tsx
   cardStyle String @default("classic")
   // chave em src/components/ThemeDecorations.tsx
   decoration String @default("none")
@@ -223,6 +271,12 @@ model Table {
   id    String @id @default(cuid())
   label String // ex.: "Mesa 5"
   code  String @unique // usado na URL pública do QR code
+
+  // "mesa" virtual usada por Cardápio → Fazer pedido manualmente — não tem
+  // QR code físico, não aparece em Mesas/QR codes nem na impressão; só
+  // existe pra dar um Table/tableCode válido pros pedidos feitos no balcão
+  // (aparecem na cozinha com o label desta linha, ex. "Balcão")
+  isStaffOrderTable Boolean @default(false)
 
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
@@ -543,6 +597,7 @@ model Order {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   items OrderItem[]
+  cancellationRecords CancellationRecord[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -569,7 +624,8 @@ model OrderItem {
   // por prato, não pelo pedido inteiro. O relógio só começa quando a
   // cozinha/balcão/outro ambiente clica em "iniciar preparo" NESTE prato, e
   // continua contando até o prato ser marcado pronto (não pausa).
-  // "RECEIVED" | "PREPARING" | "READY" | "DELIVERED"
+  // "RECEIVED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED" — só pode
+  // virar CANCELLED enquanto ainda está "RECEIVED" (preparo não começou)
   status    String    @default("RECEIVED")
   startedAt DateTime?
   readyAt   DateTime?
@@ -599,6 +655,46 @@ model OrderItemModifier {
   // congela o modo de preço do grupo (soma ou substitui) no momento da
   // escolha — se o dono mudar o grupo depois, não afeta pedidos já feitos
   pricingModeSnapshot ModifierPricingMode @default(ADDITIVE)
+}
+
+// ---------------------------------------------------------------------------
+// Cancelamento de pedidos — formulário de motivos customizável pelo dono
+// (pergunta principal em Restaurant.cancellationFormTitle + motivos de
+// múltipla escolha aqui) e o histórico de cada cancelamento, que alimenta a
+// taxa de cancelamento e os motivos mais comuns no dashboard. Cliente só
+// cancela enquanto o pedido está "RECEIVED"; o restaurante também só
+// cancela nessa janela (ver regra no KdsBoard e nas rotas de cancelamento).
+// ---------------------------------------------------------------------------
+
+model CancellationReason {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  label        String
+
+  createdAt DateTime @default(now())
+}
+
+model CancellationRecord {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orderId      String
+  order        Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  // "ORDER" (pedido inteiro) | "ITEM" (um ou mais pratos específicos)
+  scope String
+  // nomes snapshot dos pratos cancelados (só quando scope = "ITEM") — não
+  // depende do OrderItem sobreviver pra manter o histórico legível
+  itemNames String[] @default([])
+  // "CUSTOMER" | "RESTAURANT"
+  cancelledBy String
+  // snapshot dos textos dos motivos escolhidos — não depende do
+  // CancellationReason sobreviver se o dono editar/apagar depois
+  reasonLabels String[] @default([])
+  note         String?
+
+  createdAt DateTime @default(now())
 }
 
 // ---------------------------------------------------------------------------

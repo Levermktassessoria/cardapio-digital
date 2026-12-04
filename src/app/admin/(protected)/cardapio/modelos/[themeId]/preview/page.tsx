@@ -7,8 +7,8 @@ import {
   getActivePromotionDiscountMap,
   buildMenuViewCategories,
   buildFeaturedGroupsView,
-  toMenuThemeView,
 } from "@/lib/restaurant-data";
+import { resolveTheme } from "@/lib/theme-resolve";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
 import { MenuView } from "@/app/r/[slug]/m/[tableCode]/MenuView";
 
@@ -27,28 +27,35 @@ export default async function ThemePreviewPage({ params }: { params: { themeId: 
   const featuredGroups = buildFeaturedGroupsView(data.restaurant.featuredGroups, data.restaurant.timezone);
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-neutral-900">
-      <div className="flex shrink-0 items-center justify-between bg-neutral-900 px-4 py-2 text-white">
+    // No celular, fica no fluxo normal da página (sticky de propósito —
+    // fixed+inset:0 com a barra de endereço do celular aparecendo/sumindo
+    // pode deixar o cabeçalho fora da área visível). A partir de md:, o
+    // painel admin tem uma barra lateral fixa do lado — sem escapar dela,
+    // o cardápio ficava espremido numa coluna estreita com um vazio do
+    // lado; md:fixed+inset:0 cobre a tela toda (sem esse problema de
+    // celular, que só existe em telas pequenas).
+    <div className="relative min-h-screen bg-neutral-900 md:fixed md:inset-0 md:z-40 md:overflow-y-auto">
+      <div className="sticky top-0 z-50 flex items-center justify-between bg-neutral-900 px-4 py-2 text-white">
         <Link href="/admin/cardapio/modelos" className="text-sm">
           ← Voltar pra central de modelos
         </Link>
         <p className="text-sm font-medium">Pré-visualizando: {theme.name}</p>
       </div>
-      <div className="flex-1 overflow-y-auto">
-        <MenuView
-          restaurantSlug={data.restaurant.slug}
-          restaurantId={data.restaurant.id}
-          restaurantName={data.restaurant.name}
-          brandColor={data.restaurant.brandColor}
-          logoUrl={data.restaurant.logoUrl}
-          googleReviewUrl={data.restaurant.googleReviewUrl}
-          tableCode="preview"
-          categories={categories}
-          theme={toMenuThemeView(theme)}
-          featuredGroups={featuredGroups}
-          previewMode
-        />
-      </div>
+      <MenuView
+        restaurantSlug={data.restaurant.slug}
+        restaurantId={data.restaurant.id}
+        restaurantName={data.restaurant.name}
+        brandColor={data.restaurant.brandColor}
+        logoUrl={data.restaurant.logoUrl}
+        googleReviewUrl={data.restaurant.googleReviewUrl}
+        tableCode="preview"
+        categories={categories}
+        theme={resolveTheme(theme, null)}
+        featuredGroups={featuredGroups}
+        previewMode
+        address={data.restaurant.address}
+        openingHoursText={data.restaurant.openingHoursText}
+      />
     </div>
   );
 }

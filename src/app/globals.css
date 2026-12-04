@@ -14,6 +14,16 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+/* Sem isso, arrastar o dedo numa área sem nada pra rolar (ex.: um card de
+   prato que já mostra tudo, sem precisar de scroll) ainda dispara o
+   "elástico" nativo do celular — ele puxa a página inteira junto e às
+   vezes trava fora da posição certa, parecendo que o card "grudou" e não
+   fecha mais. Não afeta rolagem normal nem o desktop. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
 @layer utilities {
   .text-balance {
     text-wrap: balance;
@@ -104,4 +114,53 @@ body {
 
 .menu-modal-pop {
   animation: menu-modal-pop 0.22s ease-out;
+}
+
+/* Heróis dos layouts (Estiloso/Luxo/Clássico) */
+@keyframes hero-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.hero-marquee-track {
+  animation: hero-marquee 26s linear infinite;
+}
+
+@keyframes hero-kenburns {
+  from {
+    transform: scale(1.12);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+.hero-kenburns {
+  animation: hero-kenburns 9s ease-out both;
+}
+
+@keyframes hero-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.hero-fade-up {
+  animation: hero-fade-up 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-marquee-track,
+  .hero-kenburns,
+  .hero-fade-up {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
 }

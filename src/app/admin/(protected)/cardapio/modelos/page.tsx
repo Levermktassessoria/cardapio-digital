@@ -36,6 +36,8 @@ export default async function ModelosPage() {
         brandColor: data.restaurant.brandColor,
         logoUrl: data.restaurant.logoUrl,
         googleReviewUrl: data.restaurant.googleReviewUrl,
+        address: data.restaurant.address,
+        openingHoursText: data.restaurant.openingHoursText,
       }}
       categories={categories}
       featuredGroups={featuredGroups}

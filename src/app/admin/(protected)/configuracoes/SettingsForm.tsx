@@ -11,6 +11,8 @@ export function SettingsForm({ restaurant }: { restaurant: Restaurant }) {
   const [metaPixelId, setMetaPixelId] = useState(restaurant.metaPixelId ?? "");
   const [gaMeasurementId, setGaMeasurementId] = useState(restaurant.gaMeasurementId ?? "");
   const [googleReviewUrl, setGoogleReviewUrl] = useState(restaurant.googleReviewUrl ?? "");
+  const [address, setAddress] = useState(restaurant.address ?? "");
+  const [openingHoursText, setOpeningHoursText] = useState(restaurant.openingHoursText ?? "");
   const [saved, setSaved] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -18,7 +20,16 @@ export function SettingsForm({ restaurant }: { restaurant: Restaurant }) {
     e.preventDefault();
     setPending(true);
     setSaved(false);
-    await updateSettings({ name, brandColor, timezone, metaPixelId, gaMeasurementId, googleReviewUrl });
+    await updateSettings({
+      name,
+      brandColor,
+      timezone,
+      metaPixelId,
+      gaMeasurementId,
+      googleReviewUrl,
+      address,
+      openingHoursText,
+    });
     setPending(false);
     setSaved(true);
   }
@@ -72,6 +83,28 @@ export function SettingsForm({ restaurant }: { restaurant: Restaurant }) {
           value={googleReviewUrl}
           onChange={(e) => setGoogleReviewUrl(e.target.value)}
           placeholder="https://g.page/r/..."
+          className="w-full rounded-lg border px-3 py-2 text-sm"
+        />
+      </div>
+      <div>
+        <label className="mb-1 block text-sm text-neutral-600">
+          Morada (usada pelo layout Clássico do cardápio)
+        </label>
+        <input
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="Ex: Rua das Flores, 123, Lisboa"
+          className="w-full rounded-lg border px-3 py-2 text-sm"
+        />
+      </div>
+      <div>
+        <label className="mb-1 block text-sm text-neutral-600">
+          Horário de funcionamento (usado pelo layout Clássico do cardápio)
+        </label>
+        <input
+          value={openingHoursText}
+          onChange={(e) => setOpeningHoursText(e.target.value)}
+          placeholder="Ex: Seg a Sáb, 12h–23h"
           className="w-full rounded-lg border px-3 py-2 text-sm"
         />
       </div>
