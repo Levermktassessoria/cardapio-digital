@@ -37,7 +37,16 @@ type UIKey =
   | "required_label"
   | "optional_label"
   | "choose_option_error"
-  | "hero_see_menu";
+  | "hero_see_menu"
+  | "cart_review_cta"
+  | "cart_review_title"
+  | "cart_back"
+  | "cart_table_note"
+  | "cart_remove_item"
+  | "cart_duplicate_item"
+  | "submit_confirm_title"
+  | "submit_confirm_confirm"
+  | "submit_confirm_cancel";
 
 export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
   pt: {
@@ -67,6 +76,16 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     optional_label: "Opcional",
     choose_option_error: "Escolha uma opção em",
     hero_see_menu: "Ver cardápio",
+    cart_review_cta: "Ver pedido",
+    cart_review_title: "Seu pedido",
+    cart_back: "Voltar",
+    cart_table_note:
+      "Antes de enviar, confirme que toda a sua mesa já fez o pedido — assim evita erros na cozinha.",
+    cart_remove_item: "Remover",
+    cart_duplicate_item: "Duplicar",
+    submit_confirm_title: "Enviar pedido para a cozinha?",
+    submit_confirm_confirm: "Confirmar",
+    submit_confirm_cancel: "Cancelar",
   },
   en: {
     tab_menu: "Menu",
@@ -95,6 +114,15 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     optional_label: "Optional",
     choose_option_error: "Choose an option in",
     hero_see_menu: "See menu",
+    cart_review_cta: "View order",
+    cart_review_title: "Your order",
+    cart_back: "Back",
+    cart_table_note: "Before sending, make sure everyone at your table has already ordered — this avoids mistakes in the kitchen.",
+    cart_remove_item: "Remove",
+    cart_duplicate_item: "Duplicate",
+    submit_confirm_title: "Send order to the kitchen?",
+    submit_confirm_confirm: "Confirm",
+    submit_confirm_cancel: "Cancel",
   },
   es: {
     tab_menu: "Carta",
@@ -123,6 +151,15 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     optional_label: "Opcional",
     choose_option_error: "Elige una opción en",
     hero_see_menu: "Ver carta",
+    cart_review_cta: "Ver pedido",
+    cart_review_title: "Tu pedido",
+    cart_back: "Volver",
+    cart_table_note: "Antes de enviar, confirma que toda tu mesa ya ha hecho el pedido — así evitas errores en la cocina.",
+    cart_remove_item: "Quitar",
+    cart_duplicate_item: "Duplicar",
+    submit_confirm_title: "¿Enviar pedido a la cocina?",
+    submit_confirm_confirm: "Confirmar",
+    submit_confirm_cancel: "Cancelar",
   },
   fr: {
     tab_menu: "Carte",
@@ -151,6 +188,15 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     optional_label: "Facultatif",
     choose_option_error: "Choisissez une option dans",
     hero_see_menu: "Voir la carte",
+    cart_review_cta: "Voir la commande",
+    cart_review_title: "Votre commande",
+    cart_back: "Retour",
+    cart_table_note: "Avant d'envoyer, vérifiez que toute votre table a déjà commandé — cela évite les erreurs en cuisine.",
+    cart_remove_item: "Retirer",
+    cart_duplicate_item: "Dupliquer",
+    submit_confirm_title: "Envoyer la commande en cuisine ?",
+    submit_confirm_confirm: "Confirmer",
+    submit_confirm_cancel: "Annuler",
   },
 };
 

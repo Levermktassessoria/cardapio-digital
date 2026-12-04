@@ -5,6 +5,7 @@ import { formatCents } from "@/lib/money";
 import { trackAddToCart, trackOrderPlaced, trackViewContent } from "@/lib/track";
 import { computeUnitPriceCents } from "@/lib/modifier-pricing";
 import { headingFontClassName } from "@/lib/fonts";
+import { readableTextColor } from "@/lib/color";
 import { ThemeDecorations } from "@/components/ThemeDecorations";
 import { ThemeBanner } from "@/components/ThemeBanner";
 import { HeroEstiloso, HeroLuxo, HeroClassico } from "@/components/MenuHeroes";
@@ -36,6 +37,12 @@ type MenuThemeView = {
   // textos customizados da faixa rolante do herói Estiloso (separados por
   // vírgula) — null usa os nomes das categorias automaticamente
   marqueeText: string | null;
+  // cores de texto customizadas — null usa a cor automática (ver
+  // readableTextColor) ou o padrão de cada lugar (ver *TextColor abaixo)
+  categoryTitleColor: string | null;
+  productTitleColor: string | null;
+  descriptionColor: string | null;
+  tagTextColor: string | null;
 };
 
 type ModifierOptionView = { id: string; name: string; priceCents: number };
@@ -97,7 +104,7 @@ type OrderStatusView = {
 
 type TrFn = (entityType: string, entityId: string, field: string, fallback: string) => string;
 
-function TagBadges({ tags, tr }: { tags: MenuTagView[]; tr: TrFn }) {
+function TagBadges({ tags, tr, color }: { tags: MenuTagView[]; tr: TrFn; color: string }) {
   if (tags.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -107,7 +114,8 @@ function TagBadges({ tags, tr }: { tags: MenuTagView[]; tr: TrFn }) {
           <span
             key={tag.id}
             title={description ?? undefined}
-            className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800"
+            className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium"
+            style={{ color }}
           >
             {tr("MenuTag", tag.id, "name", tag.name)}
             {description && <span className="ml-1 text-amber-500">ⓘ</span>}
@@ -194,6 +202,17 @@ export function MenuView({
   const productFont = headingFontClassName(theme?.productTitleFont ?? "default");
   const descriptionFont = headingFontClassName(theme?.descriptionFont ?? "default");
   const cardStyle = theme?.cardStyle ?? "classic";
+  // Cores de texto — por padrão (dono não personalizou) se ajustam sozinhas
+  // pra ficar legível em cima do fundo do tema; em cima de um card branco
+  // (molde "classic"), o padrão continua escuro, já que o card é sempre
+  // branco independente da cor de fundo da página.
+  const pageTextDefault = readableTextColor(theme?.backgroundColor ?? "#fafafa");
+  const categoryTitleColor = theme?.categoryTitleColor ?? pageTextDefault;
+  const productTitleColorOnPage = theme?.productTitleColor ?? pageTextDefault;
+  const productTitleColorOnCard = theme?.productTitleColor ?? "#171717";
+  const descriptionColorOnPage = theme?.descriptionColor ?? pageTextDefault;
+  const descriptionColorOnCard = theme?.descriptionColor ?? "#737373";
+  const tagTextColor = theme?.tagTextColor ?? "#92400e";
   const layoutKey = theme?.layoutKey ?? null;
   // Aparência de chips/títulos varia por layout (Estiloso: caixa alta e
   // ousada; Luxo: centrado e itálico; Clássico: centrado, cor de destaque) —
@@ -212,13 +231,15 @@ export function MenuView({
       : { borderColor: "#e5e5e5", color: "#525252" };
   }
   function sectionHeadingClassName() {
-    if (layoutKey === "estiloso") return `text-lg font-extrabold uppercase text-neutral-900 ${categoryFont}`;
-    if (layoutKey === "luxo") return `text-2xl font-medium italic text-neutral-900 ${categoryFont}`;
+    if (layoutKey === "estiloso") return `text-lg font-extrabold uppercase ${categoryFont}`;
+    if (layoutKey === "luxo") return `text-2xl font-medium italic ${categoryFont}`;
     if (layoutKey === "classico") return `text-xl font-normal ${categoryFont}`;
-    return `text-lg font-semibold text-neutral-900 ${categoryFont}`;
+    return `text-lg font-semibold ${categoryFont}`;
   }
-  function sectionHeadingStyle(): React.CSSProperties | undefined {
-    return layoutKey === "classico" ? { color: accentColor } : undefined;
+  function sectionHeadingStyle(): React.CSSProperties {
+    if (theme?.categoryTitleColor) return { color: theme.categoryTitleColor };
+    if (layoutKey === "classico") return { color: accentColor };
+    return { color: categoryTitleColor };
   }
   const sectionIsCentered = layoutKey === "luxo" || layoutKey === "classico";
   const pageBackground: React.CSSProperties = theme
@@ -237,6 +258,10 @@ export function MenuView({
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState<string | null>(null);
+  // "closed" = carrinho fechado; "review" = etapa de revisar o pedido (com
+  // quantidade/lixeira/duplicar por item); "confirmSubmit" = popup final
+  // antes de enviar pra cozinha de verdade
+  const [cartStep, setCartStep] = useState<"closed" | "review" | "confirmSubmit">("closed");
   const [orders, setOrders] = useState<OrderStatusView[]>([]);
   const [selectedItem, setSelectedItem] = useState<MenuItemView | null>(null);
   const [modalQty, setModalQty] = useState(1);
@@ -423,6 +448,13 @@ export function MenuView({
     loadCart();
   }
 
+  // Removeu o último item enquanto revisava o pedido — não faz sentido
+  // continuar numa etapa de revisão/confirmação de um carrinho vazio.
+  useEffect(() => {
+    if (cartItems.length === 0 && cartStep !== "closed") setCartStep("closed");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartItems.length]);
+
   async function changeQuantity(cartItemId: string, newQuantity: number) {
     setCartItems((prev) =>
       newQuantity <= 0
@@ -450,10 +482,12 @@ export function MenuView({
       trackOrderPlaced({ value: cartTotalCents / 100, currency: "EUR" });
       setConfirmation("Pedido enviado! Acompanhe em \"Meus pedidos\".");
       setCartItems([]);
+      setCartStep("closed");
       setTab("pedidos");
       await loadOrders();
     } catch {
       setConfirmation("Não foi possível enviar o pedido. Tente novamente.");
+      setCartStep("review");
     } finally {
       setSubmitting(false);
     }
@@ -560,7 +594,7 @@ export function MenuView({
             </span>
           )}
           <div className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-3 text-white">
-            {item.tags.length > 0 && <TagBadges tags={item.tags} tr={tr} />}
+            {item.tags.length > 0 && <TagBadges tags={item.tags} tr={tr} color={tagTextColor} />}
             <p className={`line-clamp-1 text-sm font-semibold drop-shadow ${productFont}`}>{name}</p>
             <div className="flex items-baseline gap-1.5">
               <span className="text-sm font-semibold drop-shadow">{formatCents(item.finalPriceCents)}</span>
@@ -582,7 +616,9 @@ export function MenuView({
         >
           <div className="min-w-0">
             <div className="flex items-baseline gap-2">
-              <span className={`font-semibold ${productFont}`}>{name}</span>
+              <span className={`font-semibold ${productFont}`} style={{ color: productTitleColorOnPage }}>
+                {name}
+              </span>
               <span className="h-0 flex-1 border-b border-dotted" style={{ borderColor: `${accentColor}99` }} />
               <span className="shrink-0 whitespace-nowrap font-semibold" style={{ color: accentColor }}>
                 {item.finalPriceCents !== item.priceCents && (
@@ -594,7 +630,12 @@ export function MenuView({
               </span>
             </div>
             {description && (
-              <p className={`mt-1 line-clamp-2 text-sm font-light text-neutral-500 ${descriptionFont}`}>{description}</p>
+              <p
+                className={`mt-1 line-clamp-2 text-sm font-light ${descriptionFont}`}
+                style={{ color: descriptionColorOnPage }}
+              >
+                {description}
+              </p>
             )}
             {(badge || item.tags.length > 0) && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -606,7 +647,7 @@ export function MenuView({
                     {badgeLabel}
                   </span>
                 )}
-                {item.tags.length > 0 && <TagBadges tags={item.tags} tr={tr} />}
+                {item.tags.length > 0 && <TagBadges tags={item.tags} tr={tr} color={tagTextColor} />}
               </div>
             )}
           </div>
@@ -646,9 +687,15 @@ export function MenuView({
           )}
         </div>
         <div className="flex flex-1 flex-col gap-1 p-3">
-          {item.tags.length > 0 && <TagBadges tags={item.tags} tr={tr} />}
-          <p className={`line-clamp-1 text-sm font-medium text-neutral-900 ${productFont}`}>{name}</p>
-          {description && <p className={`line-clamp-2 text-xs text-neutral-500 ${descriptionFont}`}>{description}</p>}
+          {item.tags.length > 0 && <TagBadges tags={item.tags} tr={tr} color={tagTextColor} />}
+          <p className={`line-clamp-1 text-sm font-medium ${productFont}`} style={{ color: productTitleColorOnCard }}>
+            {name}
+          </p>
+          {description && (
+            <p className={`line-clamp-2 text-xs ${descriptionFont}`} style={{ color: descriptionColorOnCard }}>
+              {description}
+            </p>
+          )}
           <div className="mt-auto flex items-baseline gap-1.5 pt-1">
             <span className="font-semibold" style={{ color: accentColor }}>
               {formatCents(item.finalPriceCents)}
@@ -788,7 +835,12 @@ export function MenuView({
                       {shelfTitle}
                     </h2>
                     {shelfDescription && (
-                      <p className={`mb-3 text-xs text-neutral-500 ${sectionIsCentered ? "italic" : ""}`}>{shelfDescription}</p>
+                      <p
+                        className={`mb-3 text-xs ${sectionIsCentered ? "italic" : ""}`}
+                        style={{ color: descriptionColorOnPage }}
+                      >
+                        {shelfDescription}
+                      </p>
                     )}
                   </div>
                   <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
@@ -846,7 +898,10 @@ export function MenuView({
                   )}
                 </div>
                 {category.description && (
-                  <p className={`mb-3 text-xs text-neutral-500 ${sectionIsCentered ? "italic" : ""}`}>
+                  <p
+                    className={`mb-3 text-xs ${sectionIsCentered ? "italic" : ""}`}
+                    style={{ color: descriptionColorOnPage }}
+                  >
                     {tr("MenuCategory", category.id, "description", category.description)}
                   </p>
                 )}
@@ -908,38 +963,134 @@ export function MenuView({
         </main>
       )}
 
-      {tab === "menu" && cartCount > 0 && !previewMode && (
-        <div className="fixed inset-x-0 bottom-0 border-t bg-white p-4 shadow-lg">
-          {confirmation && <p className="mb-2 text-center text-sm">{confirmation}</p>}
+      {tab === "menu" && cartCount > 0 && !previewMode && cartStep === "closed" && (
+        <div className={`${embedded ? "absolute" : "fixed"} inset-x-0 bottom-0 border-t bg-white p-4 shadow-lg`}>
           <p className="mb-2 text-center text-xs text-neutral-400">{t(lang, "cart_visible_note")}</p>
           <button
-            onClick={submitOrder}
-            disabled={submitting}
-            className="w-full rounded-xl py-3 font-semibold text-white disabled:opacity-60"
+            onClick={() => setCartStep("review")}
+            className="w-full rounded-xl py-3 font-semibold text-white"
             style={{ backgroundColor: accentColor }}
           >
-            {submitting
-              ? t(lang, "sending")
-              : `${t(lang, "send_order")} · ${cartCount} ${cartCount === 1 ? t(lang, "cart_item_singular") : t(lang, "cart_item_plural")} · ${formatCents(cartTotalCents)}`}
+            {t(lang, "cart_review_cta")} · {cartCount}{" "}
+            {cartCount === 1 ? t(lang, "cart_item_singular") : t(lang, "cart_item_plural")} · {formatCents(cartTotalCents)}
           </button>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {cartItems.map((line) => (
-              <span key={line.id} className="flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-1 text-xs">
-                {line.quantity}x {line.menuItem.name}
-                {line.modifiers.length > 0 && (
-                  <span className="text-neutral-400">
-                    ({line.modifiers.map((m) => m.nameSnapshot).join(", ")})
-                  </span>
-                )}
-                <button onClick={() => changeQuantity(line.id, line.quantity - 1)} className="px-1 text-neutral-500">
-                  −
-                </button>
-                <button onClick={() => changeQuantity(line.id, line.quantity + 1)} className="px-1 text-neutral-500">
-                  +
-                </button>
-              </span>
-            ))}
+        </div>
+      )}
+
+      {cartStep !== "closed" && !previewMode && (
+        <div
+          className={`${embedded ? "absolute" : "fixed"} inset-0 z-40 flex flex-col justify-end bg-black/50`}
+          onClick={() => setCartStep("closed")}
+        >
+          <div
+            className={`menu-modal-pop flex max-h-[85%] flex-col overflow-hidden rounded-t-2xl bg-white ${
+              embedded ? "" : "sm:mx-auto sm:max-h-[85vh] sm:w-full sm:max-w-md sm:rounded-2xl"
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b p-4">
+              <button onClick={() => setCartStep("closed")} className="text-sm text-neutral-500">
+                ← {t(lang, "cart_back")}
+              </button>
+              <p className="font-semibold text-neutral-900">{t(lang, "cart_review_title")}</p>
+              <span className="w-10" />
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4">
+              {cartItems.map((line) => (
+                <div key={line.id} className="flex items-start justify-between gap-3 border-b py-3 last:border-b-0">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-neutral-900">{line.menuItem.name}</p>
+                    {line.modifiers.length > 0 && (
+                      <p className="text-xs text-neutral-500">
+                        {line.modifiers.map((m) => m.nameSnapshot).join(", ")}
+                      </p>
+                    )}
+                    {line.notes && <p className="text-xs italic text-neutral-400">&ldquo;{line.notes}&rdquo;</p>}
+                    <p className="mt-1 text-sm font-semibold" style={{ color: accentColor }}>
+                      {formatCents(line.unitPriceCents * line.quantity)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-2">
+                    <div className="flex items-center gap-1 rounded-full border">
+                      <button
+                        onClick={() => changeQuantity(line.id, line.quantity - 1)}
+                        className="flex h-7 w-7 items-center justify-center text-neutral-600"
+                      >
+                        −
+                      </button>
+                      <span className="w-5 text-center text-sm font-medium">{line.quantity}</span>
+                      <button
+                        onClick={() => changeQuantity(line.id, line.quantity + 1)}
+                        className="flex h-7 w-7 items-center justify-center text-neutral-600"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        onClick={() => changeQuantity(line.id, 0)}
+                        aria-label={t(lang, "cart_remove_item")}
+                        title={t(lang, "cart_remove_item")}
+                        className="text-red-600"
+                      >
+                        🗑️
+                      </button>
+                      <button
+                        onClick={() => changeQuantity(line.id, line.quantity + 1)}
+                        aria-label={t(lang, "cart_duplicate_item")}
+                        title={t(lang, "cart_duplicate_item")}
+                        className="text-neutral-500"
+                      >
+                        ⧉
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="border-t p-4">
+              {confirmation && <p className="mb-2 text-center text-sm text-red-600">{confirmation}</p>}
+              <p className="mb-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">{t(lang, "cart_table_note")}</p>
+              <button
+                onClick={() => setCartStep("confirmSubmit")}
+                disabled={cartItems.length === 0}
+                className="w-full rounded-xl py-3 font-semibold text-white disabled:opacity-60"
+                style={{ backgroundColor: accentColor }}
+              >
+                {t(lang, "send_order")} · {formatCents(cartTotalCents)}
+              </button>
+            </div>
           </div>
+
+          {cartStep === "confirmSubmit" && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+              onClick={() => setCartStep("review")}
+            >
+              <div className="w-full max-w-sm rounded-2xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
+                <p className="mb-2 text-center font-semibold text-neutral-900">{t(lang, "submit_confirm_title")}</p>
+                <p className="mb-4 text-center text-sm text-neutral-600">{t(lang, "cart_table_note")}</p>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setCartStep("review")}
+                    className="flex-1 rounded-lg border py-2.5 text-sm font-medium text-neutral-700"
+                  >
+                    {t(lang, "submit_confirm_cancel")}
+                  </button>
+                  <button
+                    onClick={submitOrder}
+                    disabled={submitting}
+                    className="flex-1 rounded-lg py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                    style={{ backgroundColor: accentColor }}
+                  >
+                    {submitting ? t(lang, "sending") : t(lang, "submit_confirm_confirm")}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -986,23 +1137,27 @@ export function MenuView({
               )}
             </div>
             <div className="p-4">
-              <h3 className={`text-lg font-semibold text-neutral-900 ${productFont}`}>
+              <h3 className={`text-lg font-semibold ${productFont}`} style={{ color: productTitleColorOnCard }}>
                 {tr("MenuItem", selectedItem.id, "name", selectedItem.name)}
               </h3>
               {selectedItem.description && (
-                <p className={`mt-1 text-sm text-neutral-600 ${descriptionFont}`}>
+                <p className={`mt-1 text-sm ${descriptionFont}`} style={{ color: descriptionColorOnCard }}>
                   {tr("MenuItem", selectedItem.id, "description", selectedItem.description)}
                 </p>
               )}
               {selectedItem.tags.length > 0 && (
                 <div className="mt-2">
-                  <TagBadges tags={selectedItem.tags} tr={tr} />
+                  <TagBadges tags={selectedItem.tags} tr={tr} color={tagTextColor} />
                 </div>
               )}
               {selectedItem.dietaryTags.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {selectedItem.dietaryTags.map((tag) => (
-                    <span key={tag} className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs capitalize text-neutral-600">
+                    <span
+                      key={tag}
+                      className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs capitalize"
+                      style={{ color: tagTextColor }}
+                    >
                       {tr("DietaryTag", tag, "label", tag)}
                     </span>
                   ))}

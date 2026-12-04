@@ -28,6 +28,10 @@ export type ThemeRow = {
   layoutOverrides: unknown;
   bannerRibbonText: string | null;
   marqueeText: string | null;
+  categoryTitleColor: string | null;
+  productTitleColor: string | null;
+  descriptionColor: string | null;
+  tagTextColor: string | null;
 };
 
 export type ResolvedTheme = {
@@ -49,6 +53,10 @@ export type ResolvedTheme = {
   layoutKey: string | null;
   bannerRibbonText: string | null;
   marqueeText: string | null;
+  categoryTitleColor: string | null;
+  productTitleColor: string | null;
+  descriptionColor: string | null;
+  tagTextColor: string | null;
 };
 
 type ColorOverrides = Partial<
@@ -88,5 +96,9 @@ export function resolveTheme(layout: ThemeRow | null, seasonal: ThemeRow | null)
     layoutKey: layout.layoutKey,
     bannerRibbonText: seasonal ? seasonal.bannerRibbonText : null,
     marqueeText: layout.marqueeText,
+    categoryTitleColor: layout.categoryTitleColor,
+    productTitleColor: layout.productTitleColor,
+    descriptionColor: layout.descriptionColor,
+    tagTextColor: layout.tagTextColor,
   };
 }

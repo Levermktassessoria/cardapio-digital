@@ -36,7 +36,7 @@ function ColorField({
 
   return (
     <div>
-      <label className="mb-1 block text-sm text-neutral-600">{label}</label>
+      {label && <label className="mb-1 block text-sm text-neutral-600">{label}</label>}
       <div className="flex items-center gap-2">
         <input
           type="color"
@@ -55,6 +55,42 @@ function ColorField({
           className="w-28 rounded-lg border px-3 py-2 text-sm uppercase"
         />
       </div>
+    </div>
+  );
+}
+
+// Cor de texto opcional — null (padrão) ajusta sozinha pra ficar legível no
+// fundo escolhido; o dono só liga "Personalizar" se quiser escolher a cor
+// na mão.
+function OptionalColorField({
+  label,
+  value,
+  onChange,
+  hint,
+}: {
+  label: string;
+  value: string | null;
+  onChange: (hex: string | null) => void;
+  hint: string;
+}) {
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <span className="text-sm text-neutral-600">{label}</span>
+        <label className="flex items-center gap-1.5 text-xs font-normal text-neutral-500">
+          <input
+            type="checkbox"
+            checked={value !== null}
+            onChange={(e) => onChange(e.target.checked ? "#1a1a1a" : null)}
+          />
+          Personalizar
+        </label>
+      </div>
+      {value !== null ? (
+        <ColorField label="" value={value} onChange={onChange} />
+      ) : (
+        <p className="text-xs text-neutral-400">{hint}</p>
+      )}
     </div>
   );
 }
@@ -152,6 +188,10 @@ export function ThemeEditorForm({
   const [bannerText, setBannerText] = useState(theme.bannerText ?? "");
   const [bannerImageUrls, setBannerImageUrls] = useState<string[]>(theme.bannerImageUrls);
   const [marqueeText, setMarqueeText] = useState(theme.marqueeText ?? "");
+  const [categoryTitleColor, setCategoryTitleColor] = useState<string | null>(theme.categoryTitleColor);
+  const [productTitleColor, setProductTitleColor] = useState<string | null>(theme.productTitleColor);
+  const [descriptionColor, setDescriptionColor] = useState<string | null>(theme.descriptionColor);
+  const [tagTextColor, setTagTextColor] = useState<string | null>(theme.tagTextColor);
 
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -231,6 +271,10 @@ export function ThemeEditorForm({
       bannerType,
       bannerText,
       marqueeText,
+      categoryTitleColor,
+      productTitleColor,
+      descriptionColor,
+      tagTextColor,
     });
     setPending(false);
     setSaved(true);
@@ -268,6 +312,10 @@ export function ThemeEditorForm({
     layoutKey: theme.layoutKey,
     bannerRibbonText: theme.bannerRibbonText,
     marqueeText: marqueeText || null,
+    categoryTitleColor,
+    productTitleColor,
+    descriptionColor,
+    tagTextColor,
   };
 
   return (
@@ -455,6 +503,34 @@ export function ThemeEditorForm({
             <FontSelect label="Fonte das categorias" value={categoryTitleFont} onChange={setCategoryTitleFont} />
             <FontSelect label="Fonte dos nomes dos pratos" value={productTitleFont} onChange={setProductTitleFont} />
             <FontSelect label="Fonte das descrições" value={descriptionFont} onChange={setDescriptionFont} />
+          </div>
+
+          <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
+            <p className="text-sm font-medium text-neutral-700 sm:col-span-2">Cor dos textos</p>
+            <OptionalColorField
+              label="Título das categorias"
+              value={categoryTitleColor}
+              onChange={setCategoryTitleColor}
+              hint="Ajusta sozinho pra ficar legível no fundo escolhido."
+            />
+            <OptionalColorField
+              label="Nome dos pratos"
+              value={productTitleColor}
+              onChange={setProductTitleColor}
+              hint="Ajusta sozinho pra ficar legível no fundo escolhido."
+            />
+            <OptionalColorField
+              label="Descrição dos pratos"
+              value={descriptionColor}
+              onChange={setDescriptionColor}
+              hint="Ajusta sozinho pra ficar legível no fundo escolhido."
+            />
+            <OptionalColorField
+              label="Tags (vegetariano, sem lactose...)"
+              value={tagTextColor}
+              onChange={setTagTextColor}
+              hint="Usa um tom âmbar por padrão."
+            />
           </div>
 
           <div>

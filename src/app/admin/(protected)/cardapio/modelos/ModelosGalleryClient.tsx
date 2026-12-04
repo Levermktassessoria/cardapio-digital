@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import type { MenuTheme } from "@prisma/client";
 import { applyTheme, createBlankTheme, deactivateTheme, deleteTheme } from "@/lib/actions/menu-themes";
 import { headingFontClassName } from "@/lib/fonts";
@@ -32,6 +33,7 @@ function ThemeCard({
   onUse,
   onPreview,
   onDelete,
+  editHref,
   pending,
 }: {
   theme: MenuTheme;
@@ -39,6 +41,9 @@ function ThemeCard({
   onUse: () => void;
   onPreview: () => void;
   onDelete?: () => void;
+  // Só nos modelos próprios (não presets) — abre o editor direto nesse
+  // modelo, pra não precisar escolher um pronto do zero pra mudar algo.
+  editHref?: string;
   pending: boolean;
 }) {
   return (
@@ -60,10 +65,15 @@ function ThemeCard({
           <p className="text-sm font-medium text-neutral-900">{theme.name}</p>
           {isActive && <p className="text-xs text-green-700">Ativo no cardápio agora</p>}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           <button onClick={onPreview} className="text-xs text-neutral-500 underline">
             Ver modelo
           </button>
+          {editHref && (
+            <Link href={editHref} className="text-xs text-neutral-500 underline">
+              Editar
+            </Link>
+          )}
           {onDelete && (
             <button onClick={onDelete} disabled={pending} className="text-xs text-red-600 disabled:opacity-60">
               Excluir
@@ -217,6 +227,7 @@ export function ModelosGalleryClient({
               onUse={() => handleUse(theme.id)}
               onPreview={() => setPreviewTheme(theme)}
               onDelete={() => handleDelete(theme.id)}
+              editHref={`/admin/cardapio/modelos/${theme.id}`}
             />
           ))}
           <div className="flex flex-col justify-center gap-2 rounded-xl border border-dashed bg-white p-4">
@@ -281,6 +292,14 @@ export function ModelosGalleryClient({
             >
               {previewTheme.id === activeMenuThemeId ? "Já em uso" : "Usar este modelo"}
             </button>
+            {!previewTheme.isPreset && (
+              <Link
+                href={`/admin/cardapio/modelos/${previewTheme.id}`}
+                className="mt-2 block w-full rounded-lg border px-4 py-2 text-center text-sm font-medium text-neutral-700"
+              >
+                Editar este modelo
+              </Link>
+            )}
           </div>
         </div>
       )}

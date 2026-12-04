@@ -1,16 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-// Pra texto sempre legível em cima de uma cor que o dono escolhe livremente
-// (ex.: faixa do Estiloso) — preto em cores claras, branco em cores escuras.
-function readableTextColor(hex: string): string {
-  const r = parseInt(hex.slice(1, 3), 16) || 0;
-  const g = parseInt(hex.slice(3, 5), 16) || 0;
-  const b = parseInt(hex.slice(5, 7), 16) || 0;
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.6 ? "#1a1a1a" : "#ffffff";
-}
+import { readableTextColor } from "@/lib/color";
 
 // Carrossel de fotos com crossfade + leve zoom (Ken Burns) na foto visível —
 // usado nos 3 heróis de layout. Sem fotos (bannerImageUrls vazio), não

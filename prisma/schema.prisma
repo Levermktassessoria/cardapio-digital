@@ -146,6 +146,14 @@ model MenuTheme {
   // vazio usa os nomes das categorias do cardápio automaticamente
   marqueeText String?
 
+  // Cores de texto — todas opcionais; nulo = ajusta sozinho (preto/branco
+  // conforme o fundo escolhido, ver src/lib/color.ts) pra nunca ficar
+  // ilegível. Dono só define se quiser personalizar além do automático.
+  categoryTitleColor String?
+  productTitleColor  String?
+  descriptionColor   String?
+  tagTextColor       String?
+
   primaryColor    String  @default("#111111")
   secondaryColor  String  @default("#ffffff")
   // "COLOR" | "GRADIENT" | "IMAGE" — validado na aplicação
