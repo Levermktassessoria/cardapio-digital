@@ -20,7 +20,7 @@ export default async function MesasPage() {
   if (!restaurant) return null;
 
   const tables = await prisma.table.findMany({
-    where: { restaurantId },
+    where: { restaurantId, isStaffOrderTable: false },
     orderBy: { createdAt: "asc" },
   });
 

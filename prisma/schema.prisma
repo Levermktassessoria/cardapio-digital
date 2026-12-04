@@ -163,6 +163,10 @@ model MenuTheme {
   // fundo do herói/banner (quando não tem foto de carrossel) — independente
   // da cor de fundo da página; nulo usa o padrão de cada layout
   bannerBackgroundColor String?
+  // cor (texto/contorno) dos chips de categoria, tags de dieta (sem
+  // lactose, vegano...) e das abas Cardápio/Meus pedidos QUANDO não estão
+  // selecionados — nulo ajusta sozinho pro fundo da página
+  filterTextColor String?
 
   primaryColor    String  @default("#111111")
   secondaryColor  String  @default("#ffffff")
@@ -267,6 +271,12 @@ model Table {
   id    String @id @default(cuid())
   label String // ex.: "Mesa 5"
   code  String @unique // usado na URL pública do QR code
+
+  // "mesa" virtual usada por Cardápio → Fazer pedido manualmente — não tem
+  // QR code físico, não aparece em Mesas/QR codes nem na impressão; só
+  // existe pra dar um Table/tableCode válido pros pedidos feitos no balcão
+  // (aparecem na cozinha com o label desta linha, ex. "Balcão")
+  isStaffOrderTable Boolean @default(false)
 
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)

@@ -44,6 +44,7 @@ type MenuThemeView = {
   descriptionColor: string | null;
   tagTextColor: string | null;
   bannerBackgroundColor: string | null;
+  filterTextColor: string | null;
 };
 
 type ModifierOptionView = { id: string; name: string; priceCents: number };
@@ -230,6 +231,10 @@ export function MenuView({
   const descriptionColorOnPage = theme?.descriptionColor ?? pageTextDefault;
   const descriptionColorOnCard = theme?.descriptionColor ?? "#737373";
   const tagTextColor = theme?.tagTextColor ?? "#92400e";
+  // chips de categoria, tags de dieta (sem lactose, vegano...) e abas
+  // Cardápio/Meus pedidos — cor quando NÃO selecionado/ativo (selecionado
+  // já usa accentColor, isso aqui só evita o cinza apagado padrão)
+  const filterTextColor = theme?.filterTextColor ?? pageTextDefault;
   const layoutKey = theme?.layoutKey ?? null;
   // Aparência de chips/títulos varia por layout (Estiloso: caixa alta e
   // ousada; Luxo: centrado e itálico; Clássico: centrado, cor de destaque) —
@@ -241,11 +246,11 @@ export function MenuView({
   }
   function categoryChipStyle(isActive: boolean): React.CSSProperties {
     if (layoutKey === "luxo") {
-      return isActive ? { color: accentColor, boxShadow: `inset 0 -1px ${accentColor}` } : { color: "#8a8a8a" };
+      return isActive ? { color: accentColor, boxShadow: `inset 0 -1px ${accentColor}` } : { color: filterTextColor };
     }
     return isActive
       ? { backgroundColor: accentColor, borderColor: accentColor, color: "white" }
-      : { borderColor: "#e5e5e5", color: "#525252" };
+      : { borderColor: `${filterTextColor}4d`, color: filterTextColor };
   }
   function sectionHeadingClassName() {
     if (layoutKey === "estiloso") return `text-lg font-extrabold uppercase ${categoryFont}`;
@@ -292,6 +297,37 @@ export function MenuView({
   const [addError, setAddError] = useState<string | null>(null);
   const [addingToCart, setAddingToCart] = useState(false);
   const trackedView = useRef(false);
+
+  // Com algum card/popup maior aberto (prato, revisão do pedido, cancelar),
+  // arrastar pra rolar DENTRO dele não pode rolar o cardápio por trás —
+  // trava a página enquanto um desses estiver aberto; o scroll interno do
+  // próprio card continua funcionando normalmente (position:fixed no body
+  // não afeta elementos com seu próprio overflow-y).
+  const overlayOpen = selectedItem !== null || cartStep !== "closed" || cancelFlow !== null;
+  useEffect(() => {
+    if (!overlayOpen || embedded) return;
+    const scrollY = window.scrollY;
+    const original = {
+      position: document.body.style.position,
+      top: document.body.style.top,
+      left: document.body.style.left,
+      right: document.body.style.right,
+      width: document.body.style.width,
+    };
+    document.body.style.position = "fixed";
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.left = "0";
+    document.body.style.right = "0";
+    document.body.style.width = "100%";
+    return () => {
+      document.body.style.position = original.position;
+      document.body.style.top = original.top;
+      document.body.style.left = original.left;
+      document.body.style.right = original.right;
+      document.body.style.width = original.width;
+      window.scrollTo(0, scrollY);
+    };
+  }, [overlayOpen, embedded]);
 
   useEffect(() => {
     if (previewMode) return;
@@ -909,15 +945,15 @@ export function MenuView({
         className={`sticky top-0 z-20 flex ${theme ? "" : "border-b"}`}
       >
         <button
-          className={`flex-1 py-3 text-sm font-medium ${tab === "menu" ? "border-b-2" : "text-neutral-500"}`}
-          style={tab === "menu" ? { borderColor: accentColor, color: accentColor } : undefined}
+          className={`flex-1 py-3 text-sm font-medium ${tab === "menu" ? "border-b-2" : ""}`}
+          style={tab === "menu" ? { borderColor: accentColor, color: accentColor } : { color: filterTextColor }}
           onClick={() => setTab("menu")}
         >
           {t(lang, "tab_menu")}
         </button>
         <button
-          className={`flex-1 py-3 text-sm font-medium ${tab === "pedidos" ? "border-b-2" : "text-neutral-500"}`}
-          style={tab === "pedidos" ? { borderColor: accentColor, color: accentColor } : undefined}
+          className={`flex-1 py-3 text-sm font-medium ${tab === "pedidos" ? "border-b-2" : ""}`}
+          style={tab === "pedidos" ? { borderColor: accentColor, color: accentColor } : { color: filterTextColor }}
           onClick={() => setTab("pedidos")}
         >
           {t(lang, "tab_orders")}
@@ -943,7 +979,7 @@ export function MenuView({
                     style={
                       selectedTags.includes(tag)
                         ? { backgroundColor: accentColor, borderColor: accentColor, color: "white" }
-                        : { borderColor: "#e5e5e5", color: "#525252" }
+                        : { borderColor: `${filterTextColor}4d`, color: filterTextColor }
                     }
                   >
                     {tr("DietaryTag", tag, "label", tag)}

@@ -40,3 +40,21 @@ export async function deleteTable(tableId: string) {
   });
   revalidatePath("/admin/mesas");
 }
+
+// "Mesa" virtual usada só por Cardápio → Fazer pedido manualmente — não é
+// uma mesa física (sem QR code, não aparece em Mesas/QR codes), existe só
+// pra dar um tableCode válido pros pedidos feitos pelo balcão. Idempotente:
+// cria na primeira vez, depois sempre reaproveita a mesma linha.
+export async function ensureStaffOrderTable() {
+  const session = await requireRestaurantSession();
+  const existing = await prisma.table.findFirst({
+    where: { restaurantId: session.user.restaurantId, isStaffOrderTable: true },
+  });
+  if (existing) return existing.code;
+
+  const code = `${session.user.restaurantSlug}-balcao-manual`;
+  const created = await prisma.table.create({
+    data: { label: "Balcão", code, restaurantId: session.user.restaurantId, isStaffOrderTable: true },
+  });
+  return created.code;
+}

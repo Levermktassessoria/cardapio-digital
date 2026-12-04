@@ -193,6 +193,7 @@ export function ThemeEditorForm({
   const [descriptionColor, setDescriptionColor] = useState<string | null>(theme.descriptionColor);
   const [tagTextColor, setTagTextColor] = useState<string | null>(theme.tagTextColor);
   const [bannerBackgroundColor, setBannerBackgroundColor] = useState<string | null>(theme.bannerBackgroundColor);
+  const [filterTextColor, setFilterTextColor] = useState<string | null>(theme.filterTextColor);
 
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -277,6 +278,7 @@ export function ThemeEditorForm({
       descriptionColor,
       tagTextColor,
       bannerBackgroundColor,
+      filterTextColor,
     });
     setPending(false);
     setSaved(true);
@@ -319,6 +321,7 @@ export function ThemeEditorForm({
     descriptionColor,
     tagTextColor,
     bannerBackgroundColor,
+    filterTextColor,
   };
 
   return (
@@ -541,6 +544,12 @@ export function ThemeEditorForm({
               value={tagTextColor}
               onChange={setTagTextColor}
               hint="Usa um tom âmbar por padrão."
+            />
+            <OptionalColorField
+              label="Filtros de categoria e dieta, abas do topo"
+              value={filterTextColor}
+              onChange={setFilterTextColor}
+              hint="Cor quando NÃO está selecionado — ajusta sozinho pra ficar legível no fundo escolhido."
             />
           </div>
 

@@ -120,14 +120,14 @@ export function HeroEstiloso(props: HeroProps) {
   const headline = bannerType === "text" ? bannerText || restaurantName : null;
 
   return (
-    <div className="relative isolate flex min-h-[560px] flex-col overflow-hidden text-white">
+    <div className="relative isolate flex min-h-[420px] flex-col overflow-hidden text-white">
       <HeroCarousel images={bannerImageUrls} alt={restaurantName} />
       {bannerImageUrls.length === 0 && <div className="absolute inset-0" style={{ backgroundColor: heroBg }} />}
       <div
         className="absolute inset-0"
         style={{ background: `linear-gradient(180deg, rgba(0,0,0,.45), rgba(0,0,0,.2) 38%, rgba(0,0,0,.55) 78%, ${heroBg})` }}
       />
-      <div className="relative z-[1] mx-auto flex w-full max-w-xl flex-1 flex-col justify-end gap-4 px-4 pb-10 pt-24">
+      <div className="relative z-[1] mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-4 px-4 py-10">
         <div className="hero-fade-up flex items-center gap-3 text-sm font-bold">
           <Logo name={restaurantName} logoUrl={logoUrl} color={accentColor} />
           <span>{restaurantName}</span>
@@ -183,7 +183,7 @@ export function HeroLuxo(props: HeroProps) {
   const subtitle = bannerType === "text" ? bannerText : null;
 
   return (
-    <div className="relative isolate flex min-h-[600px] items-center justify-center overflow-hidden text-center" style={{ color: "#f3ead8" }}>
+    <div className="relative isolate flex min-h-[440px] items-center justify-center overflow-hidden text-center" style={{ color: "#f3ead8" }}>
       <HeroCarousel images={bannerImageUrls} alt={restaurantName} />
       {bannerImageUrls.length === 0 && <div className="absolute inset-0" style={{ backgroundColor: heroBg }} />}
       <div
@@ -193,7 +193,7 @@ export function HeroLuxo(props: HeroProps) {
       <div className="pointer-events-none absolute inset-[18px] border" style={{ borderColor: `${accentColor}8c` }}>
         <div className="absolute inset-[6px] border" style={{ borderColor: `${accentColor}38` }} />
       </div>
-      <div className="relative z-[1] grid justify-items-center gap-4 px-7 py-24">
+      <div className="relative z-[1] grid justify-items-center gap-4 px-7 py-12">
         {logoUrl ? (
           <span className="flex h-[86px] w-[86px] items-center justify-center overflow-hidden rounded-full">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -255,7 +255,7 @@ export function HeroClassico(props: HeroProps) {
   const heroBg = bannerBackgroundColor ?? "#faf6ee";
 
   return (
-    <div className="px-4 pb-10 pt-10" style={{ color: "#2a211b", backgroundColor: heroBg }}>
+    <div className="px-4 py-8" style={{ color: "#2a211b", backgroundColor: heroBg }}>
       <div className="mx-auto grid max-w-xl items-center gap-7 sm:grid-cols-[1.1fr_0.9fr]">
         <div className="grid justify-items-start gap-3">
           <div className="flex items-center gap-2 text-sm italic" style={{ color: secondaryColor }}>
