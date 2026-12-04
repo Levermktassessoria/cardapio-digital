@@ -100,6 +100,8 @@ export function ModelosGalleryClient({
     brandColor: string;
     logoUrl: string | null;
     googleReviewUrl: string | null;
+    address: string | null;
+    openingHoursText: string | null;
   };
   categories: Category[];
   featuredGroups: FeaturedGroupView[];
@@ -109,6 +111,10 @@ export function ModelosGalleryClient({
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
   const [previewTheme, setPreviewTheme] = useState<MenuTheme | null>(null);
+  // Modelos de LAYOUT (Estiloso/Luxo/Clássico) têm layoutKey; os sazonais
+  // (Natal, Carnaval...) não — vão em seções separadas na galeria.
+  const layoutPresets = presets.filter((theme) => theme.layoutKey);
+  const seasonalPresets = presets.filter((theme) => !theme.layoutKey);
 
   async function handleUse(themeId: string) {
     setPendingId(themeId);
@@ -166,11 +172,27 @@ export function ModelosGalleryClient({
       </div>
 
       <div>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-500">Modelos de layout</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {layoutPresets.map((theme) => (
+            <ThemeCard
+              key={theme.id}
+              theme={theme}
+              isActive={false}
+              pending={pendingId === theme.id}
+              onUse={() => handleUse(theme.id)}
+              onPreview={() => setPreviewTheme(theme)}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-500">
           Modelos prontos (sazonais)
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {presets.map((theme) => (
+          {seasonalPresets.map((theme) => (
             <ThemeCard
               key={theme.id}
               theme={theme}
@@ -248,6 +270,8 @@ export function ModelosGalleryClient({
                 categories={categories}
                 theme={toMenuThemeView(previewTheme)}
                 featuredGroups={featuredGroups}
+                address={restaurant.address}
+                openingHoursText={restaurant.openingHoursText}
               />
             </PhoneMockup>
             <button

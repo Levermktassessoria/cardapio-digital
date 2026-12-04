@@ -47,6 +47,8 @@ export default async function ThemePreviewPage({ params }: { params: { themeId: 
           theme={resolveTheme(theme, null)}
           featuredGroups={featuredGroups}
           previewMode
+          address={data.restaurant.address}
+          openingHoursText={data.restaurant.openingHoursText}
         />
       </div>
     </div>

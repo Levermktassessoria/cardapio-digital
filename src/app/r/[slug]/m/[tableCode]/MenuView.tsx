@@ -7,6 +7,7 @@ import { computeUnitPriceCents } from "@/lib/modifier-pricing";
 import { headingFontClassName } from "@/lib/fonts";
 import { ThemeDecorations } from "@/components/ThemeDecorations";
 import { ThemeBanner } from "@/components/ThemeBanner";
+import { HeroEstiloso, HeroLuxo, HeroClassico } from "@/components/MenuHeroes";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { t, type Lang } from "@/lib/i18n";
 
@@ -129,6 +130,8 @@ export function MenuView({
   translations = {},
   previewMode = false,
   embedded = false,
+  address = null,
+  openingHoursText = null,
 }: {
   restaurantSlug: string;
   restaurantId: string;
@@ -143,6 +146,10 @@ export function MenuView({
   enabledLanguages?: string[];
   translations?: Record<string, Record<string, string>>;
   previewMode?: boolean;
+  // Clássico (hero com morada/horário) — opcionais, a linha some no hero
+  // se vierem vazios
+  address?: string | null;
+  openingHoursText?: string | null;
   // true quando renderizado dentro do mockup de celular (Central de
   // modelos, pré-visualização ao vivo) — troca unidades/posicionamento que
   // assumem o viewport real da tela (min-h-screen, position:fixed, 90vh)
@@ -184,6 +191,33 @@ export function MenuView({
   const productFont = headingFontClassName(theme?.productTitleFont ?? "default");
   const descriptionFont = headingFontClassName(theme?.descriptionFont ?? "default");
   const cardStyle = theme?.cardStyle ?? "classic";
+  const layoutKey = theme?.layoutKey ?? null;
+  // Aparência de chips/títulos varia por layout (Estiloso: caixa alta e
+  // ousada; Luxo: centrado e itálico; Clássico: centrado, cor de destaque) —
+  // mantém o estilo "classic" atual como padrão pros temas sem layoutKey.
+  function categoryChipClassName() {
+    if (layoutKey === "estiloso") return `shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold uppercase tracking-wide ${categoryFont}`;
+    if (layoutKey === "luxo") return "shrink-0 border-0 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.14em]";
+    return "shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium";
+  }
+  function categoryChipStyle(isActive: boolean): React.CSSProperties {
+    if (layoutKey === "luxo") {
+      return isActive ? { color: accentColor, boxShadow: `inset 0 -1px ${accentColor}` } : { color: "#8a8a8a" };
+    }
+    return isActive
+      ? { backgroundColor: accentColor, borderColor: accentColor, color: "white" }
+      : { borderColor: "#e5e5e5", color: "#525252" };
+  }
+  function sectionHeadingClassName() {
+    if (layoutKey === "estiloso") return `text-lg font-extrabold uppercase text-neutral-900 ${categoryFont}`;
+    if (layoutKey === "luxo") return `text-2xl font-medium italic text-neutral-900 ${categoryFont}`;
+    if (layoutKey === "classico") return `text-xl font-normal ${categoryFont}`;
+    return `text-lg font-semibold text-neutral-900 ${categoryFont}`;
+  }
+  function sectionHeadingStyle(): React.CSSProperties | undefined {
+    return layoutKey === "classico" ? { color: accentColor } : undefined;
+  }
+  const sectionIsCentered = layoutKey === "luxo" || layoutKey === "classico";
   const pageBackground: React.CSSProperties = theme
     ? theme.backgroundType === "IMAGE" && theme.backgroundImageUrl
       ? { backgroundImage: `url(${theme.backgroundImageUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
@@ -542,6 +576,55 @@ export function MenuView({
       );
     }
 
+    if (cardStyle === "lista") {
+      return (
+        <button
+          onClick={() => openItem(item)}
+          className="grid w-full grid-cols-[minmax(0,1fr)_72px] items-center gap-4 border-b py-4 text-left last:border-b-0"
+          style={{ borderColor: "rgba(0,0,0,0.1)" }}
+        >
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-2">
+              <span className={`font-semibold ${productFont}`}>{name}</span>
+              <span className="h-0 flex-1 border-b border-dotted" style={{ borderColor: `${accentColor}99` }} />
+              <span className="shrink-0 whitespace-nowrap font-semibold" style={{ color: accentColor }}>
+                {item.finalPriceCents !== item.priceCents && (
+                  <span className="mr-1 text-xs font-normal text-neutral-400 line-through">
+                    {formatCents(item.priceCents)}
+                  </span>
+                )}
+                {formatCents(item.finalPriceCents)}
+              </span>
+            </div>
+            {description && (
+              <p className={`mt-1 line-clamp-2 text-sm font-light text-neutral-500 ${descriptionFont}`}>{description}</p>
+            )}
+            {(badge || item.tags.length > 0) && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                {badge && (
+                  <span
+                    className="rounded-full px-2 py-0.5 text-[11px] font-semibold text-white"
+                    style={{ backgroundColor: badgeColor }}
+                  >
+                    {badgeLabel}
+                  </span>
+                )}
+                {item.tags.length > 0 && <TagBadges tags={item.tags} tr={tr} />}
+              </div>
+            )}
+          </div>
+          <div className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-full border bg-neutral-100">
+            {item.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={item.imageUrl} alt={name} className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-xl text-neutral-300">🍽️</div>
+            )}
+          </div>
+        </button>
+      );
+    }
+
     return (
       <button
         onClick={() => openItem(item)}
@@ -601,7 +684,28 @@ export function MenuView({
 
       <LanguageSwitcher lang={lang} available={availableLanguages} onChange={changeLang} />
 
-      {theme ? (
+      {theme?.layoutKey ? (
+        (() => {
+          const Hero = theme.layoutKey === "luxo" ? HeroLuxo : theme.layoutKey === "classico" ? HeroClassico : HeroEstiloso;
+          return (
+            <Hero
+              restaurantName={restaurantName}
+              logoUrl={logoUrl ?? null}
+              accentColor={accentColor}
+              secondaryColor={theme.secondaryColor}
+              titleFont={categoryFont}
+              bannerText={translatedBannerText}
+              bannerRibbonText={theme.bannerRibbonText}
+              bannerImageUrls={theme.bannerImageUrls}
+              seeMenuLabel={t(lang, "hero_see_menu")}
+              onSeeMenu={() => document.getElementById("menu-start")?.scrollIntoView({ behavior: "smooth" })}
+              categoryNames={categories.map((c) => tr("MenuCategory", c.id, "name", c.name))}
+              address={address}
+              openingHoursText={openingHoursText}
+            />
+          );
+        })()
+      ) : theme ? (
         <ThemeBanner
           banner={{
             bannerType: theme.bannerType,
@@ -621,6 +725,7 @@ export function MenuView({
       )}
 
       <nav
+        id="menu-start"
         className={`sticky top-0 z-20 flex ${theme ? "" : "border-b bg-white"}`}
         style={stickyChromeBg}
       >
@@ -677,8 +782,14 @@ export function MenuView({
                 : null;
               return (
                 <div key={group.id} className={theme ? "p-4" : "border-b bg-white p-4"}>
-                  <h2 className={`text-lg font-semibold text-neutral-900 ${categoryFont}`}>{shelfTitle}</h2>
-                  {shelfDescription && <p className="mb-3 text-xs text-neutral-500">{shelfDescription}</p>}
+                  <div className={sectionIsCentered ? "grid justify-items-center gap-1 text-center" : undefined}>
+                    <h2 className={sectionHeadingClassName()} style={sectionHeadingStyle()}>
+                      {shelfTitle}
+                    </h2>
+                    {shelfDescription && (
+                      <p className={`mb-3 text-xs text-neutral-500 ${sectionIsCentered ? "italic" : ""}`}>{shelfDescription}</p>
+                    )}
+                  </div>
                   <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
                     {items.map((item) => (
                       <div key={item.id} className="w-40 shrink-0">
@@ -699,18 +810,17 @@ export function MenuView({
                 <button
                   key={category.id}
                   onClick={() => scrollToCategory(category.id)}
-                  className="shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium"
-                  style={
-                    activeCategory === category.id
-                      ? { backgroundColor: accentColor, borderColor: accentColor, color: "white" }
-                      : { borderColor: "#e5e5e5", color: "#525252" }
-                  }
+                  className={categoryChipClassName()}
+                  style={categoryChipStyle(activeCategory === category.id)}
                 >
                   {tr("MenuCategory", category.id, "name", category.name)}
                   {category.isActiveNow && (
                     <span
                       className="ml-1.5 text-[10px] font-semibold"
-                      style={{ color: activeCategory === category.id ? "white" : accentColor }}
+                      style={{
+                        color:
+                          activeCategory === category.id ? (layoutKey === "luxo" ? accentColor : "white") : accentColor,
+                      }}
                     >
                       • agora
                     </span>
@@ -723,15 +833,28 @@ export function MenuView({
           <main className="space-y-8 p-4">
             {filteredCategories.map((category) => (
               <section key={category.id} id={`cat-${category.id}`} className="scroll-mt-28">
-                <h2 className={`mb-1 text-lg font-semibold text-neutral-900 ${categoryFont}`}>
-                  {tr("MenuCategory", category.id, "name", category.name)}
-                </h2>
+                <div className={sectionIsCentered ? "grid justify-items-center gap-1 text-center" : "flex items-center gap-3"}>
+                  <h2 className={`mb-1 ${sectionHeadingClassName()}`} style={sectionHeadingStyle()}>
+                    {tr("MenuCategory", category.id, "name", category.name)}
+                  </h2>
+                  {layoutKey === "estiloso" && <span className="mb-1 h-[2px] flex-1" style={{ backgroundColor: "#e5e5e5" }} />}
+                  {layoutKey === "luxo" && (
+                    <span
+                      className="mb-1 h-px w-28"
+                      style={{ background: `linear-gradient(90deg, transparent, ${accentColor}, transparent)` }}
+                    />
+                  )}
+                </div>
                 {category.description && (
-                  <p className="mb-3 text-xs text-neutral-500">
+                  <p className={`mb-3 text-xs text-neutral-500 ${sectionIsCentered ? "italic" : ""}`}>
                     {tr("MenuCategory", category.id, "description", category.description)}
                   </p>
                 )}
-                <div className={`mt-3 grid gap-3 ${embedded ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3"}`}>
+                <div
+                  className={`mt-3 grid gap-3 ${
+                    embedded || cardStyle === "lista" ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3"
+                  }`}
+                >
                   {category.items.map((item) => (
                     <ItemCard key={item.id} item={item} />
                   ))}

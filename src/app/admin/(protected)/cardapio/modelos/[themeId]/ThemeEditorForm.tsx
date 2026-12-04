@@ -102,6 +102,7 @@ const DECORATIONS = [
 const CARD_STYLES = [
   { value: "classic", label: "Clássico (foto em cima, texto embaixo)" },
   { value: "overlay", label: "Destaque (texto por cima da foto)" },
+  { value: "lista", label: "Lista (nome e preço numa linha, foto pequena)" },
 ];
 
 const BANNER_TYPES = [
@@ -126,6 +127,8 @@ export function ThemeEditorForm({
     brandColor: string;
     logoUrl: string | null;
     googleReviewUrl: string | null;
+    address: string | null;
+    openingHoursText: string | null;
   };
   categories: Category[];
   featuredGroups: FeaturedGroupView[];
@@ -492,6 +495,8 @@ export function ThemeEditorForm({
               categories={categories}
               theme={liveTheme}
               featuredGroups={featuredGroups}
+              address={restaurant.address}
+              openingHoursText={restaurant.openingHoursText}
             />
           </PhoneMockup>
         </div>

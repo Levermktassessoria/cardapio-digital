@@ -36,7 +36,8 @@ type UIKey =
   | "free_label"
   | "required_label"
   | "optional_label"
-  | "choose_option_error";
+  | "choose_option_error"
+  | "hero_see_menu";
 
 export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
   pt: {
@@ -65,6 +66,7 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     required_label: "Obrigatório",
     optional_label: "Opcional",
     choose_option_error: "Escolha uma opção em",
+    hero_see_menu: "Ver cardápio",
   },
   en: {
     tab_menu: "Menu",
@@ -92,6 +94,7 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     required_label: "Required",
     optional_label: "Optional",
     choose_option_error: "Choose an option in",
+    hero_see_menu: "See menu",
   },
   es: {
     tab_menu: "Carta",
@@ -119,6 +122,7 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     required_label: "Obligatorio",
     optional_label: "Opcional",
     choose_option_error: "Elige una opción en",
+    hero_see_menu: "Ver carta",
   },
   fr: {
     tab_menu: "Carte",
@@ -146,6 +150,7 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     required_label: "Obligatoire",
     optional_label: "Facultatif",
     choose_option_error: "Choisissez une option dans",
+    hero_see_menu: "Voir la carte",
   },
 };
 

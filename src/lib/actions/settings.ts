@@ -12,6 +12,8 @@ export async function updateSettings(data: {
   metaPixelId: string;
   gaMeasurementId: string;
   googleReviewUrl: string;
+  address: string;
+  openingHoursText: string;
 }) {
   const session = await requireRestaurantSession();
   await prisma.restaurant.update({
@@ -23,6 +25,8 @@ export async function updateSettings(data: {
       metaPixelId: data.metaPixelId || null,
       gaMeasurementId: data.gaMeasurementId || null,
       googleReviewUrl: data.googleReviewUrl || null,
+      address: data.address || null,
+      openingHoursText: data.openingHoursText || null,
     },
   });
   await logAudit({

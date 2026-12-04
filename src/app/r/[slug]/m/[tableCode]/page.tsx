@@ -64,6 +64,8 @@ export default async function MenuPage({
         featuredGroups={featuredGroups}
         enabledLanguages={restaurant.enabledLanguages}
         translations={translations}
+        address={restaurant.address}
+        openingHoursText={restaurant.openingHoursText}
       />
     </>
   );
