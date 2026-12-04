@@ -272,14 +272,12 @@ export function MenuView({
         : { backgroundColor: theme.backgroundColor }
     : { backgroundColor: "#fafafa" };
   // A barra Cardápio/Meus pedidos fica "sticky" (gruda no topo ao rolar) —
-  // sem um fundo opaco próprio, o texto dos produtos que passam por baixo
-  // dela ao rolar fica visível por trás, embaralhado com "Cardápio"/"Meus
-  // pedidos". Um fundo semi-opaco com desfoque resolve sem recriar a
-  // "costura" de repetir o degradê inteiro numa caixa pequena.
+  // precisa de um fundo 100% opaco, sem depender de blur/transparência
+  // (que pode falhar ou renderizar diferente em alguns navegadores): sem
+  // isso, o texto dos produtos que passam por baixo dela ao rolar fica
+  // visível por trás, embaralhado com "Cardápio"/"Meus pedidos".
   const stickyChromeStyle: React.CSSProperties = {
-    backgroundColor: theme ? `${theme.backgroundColor}d9` : "#fafafad9",
-    backdropFilter: "blur(10px)",
-    WebkitBackdropFilter: "blur(10px)",
+    backgroundColor: theme ? theme.backgroundColor : "#fafafa",
   };
   const [categories, setCategories] = useState(initialCategories);
   const [featuredGroups, setFeaturedGroups] = useState(initialFeaturedGroups);
@@ -309,33 +307,20 @@ export function MenuView({
   const trackedView = useRef(false);
 
   // Com algum card/popup maior aberto (prato, revisão do pedido, cancelar),
-  // arrastar pra rolar DENTRO dele não pode rolar o cardápio por trás —
-  // trava a página enquanto um desses estiver aberto; o scroll interno do
-  // próprio card continua funcionando normalmente (position:fixed no body
-  // não afeta elementos com seu próprio overflow-y).
+  // arrastar pra rolar DENTRO dele não pode rolar o cardápio por trás.
+  // Importante: só `overflow:hidden` no body (sem mexer em position/top) —
+  // a técnica de position:fixed+top-negativo trava o LAYOUT inteiro no
+  // momento em que o card abre, e em alguns celulares isso impede o
+  // próprio scroll INTERNO do card de funcionar (só "destrava" depois de
+  // algum re-render, como selecionar um modificador). overflow:hidden
+  // simples não tem esse efeito colateral.
   const overlayOpen = selectedItem !== null || cartStep !== "closed" || cancelFlow !== null;
   useEffect(() => {
     if (!overlayOpen || embedded) return;
-    const scrollY = window.scrollY;
-    const original = {
-      position: document.body.style.position,
-      top: document.body.style.top,
-      left: document.body.style.left,
-      right: document.body.style.right,
-      width: document.body.style.width,
-    };
-    document.body.style.position = "fixed";
-    document.body.style.top = `-${scrollY}px`;
-    document.body.style.left = "0";
-    document.body.style.right = "0";
-    document.body.style.width = "100%";
+    const original = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.position = original.position;
-      document.body.style.top = original.top;
-      document.body.style.left = original.left;
-      document.body.style.right = original.right;
-      document.body.style.width = original.width;
-      window.scrollTo(0, scrollY);
+      document.body.style.overflow = original;
     };
   }, [overlayOpen, embedded]);
 
@@ -1320,7 +1305,7 @@ export function MenuView({
               <span className="w-10" />
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4">
+            <div className="flex-1 overflow-y-auto overscroll-contain p-4">
               {cartItems.map((line) => (
                 <div key={line.id} className="flex items-start justify-between gap-3 border-b py-3 last:border-b-0">
                   <div className="min-w-0 flex-1">
@@ -1424,7 +1409,7 @@ export function MenuView({
           onClick={() => setSelectedItem(null)}
         >
           <div
-            className={`menu-modal-pop ${embedded ? "max-h-[90%]" : "max-h-[90vh]"} w-full max-w-md overflow-y-auto rounded-t-2xl bg-white sm:rounded-2xl`}
+            className={`menu-modal-pop ${embedded ? "max-h-[90%]" : "max-h-[90vh]"} w-full max-w-md overflow-y-auto overscroll-contain rounded-t-2xl bg-white sm:rounded-2xl`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative aspect-video w-full bg-neutral-100">
