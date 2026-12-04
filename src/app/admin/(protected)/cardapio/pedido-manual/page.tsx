@@ -41,11 +41,14 @@ export default async function PedidoManualPage() {
   const translations = buildTranslationMap(translationRows);
 
   return (
-    <div className="min-h-screen bg-neutral-100">
-      {/* sticky (não fixed+inset-0) de propósito — em navegador de celular de
-          verdade, fixed+inset:0 com a barra de endereço aparecendo/sumindo
-          pode fazer esse cabeçalho ficar fora da área visível; sticky não
-          tem esse problema e continua sempre alcançável rolando pra cima. */}
+    // No celular, fica no fluxo normal da página (sticky de propósito —
+    // fixed+inset:0 com a barra de endereço do celular aparecendo/sumindo
+    // pode deixar o cabeçalho fora da área visível). A partir de md:, o
+    // painel admin tem uma barra lateral fixa do lado — sem escapar dela,
+    // o cardápio ficava espremido numa coluna estreita com um vazio do
+    // lado; md:fixed+inset:0 cobre a tela toda (sem esse problema de
+    // celular, que só existe em telas pequenas).
+    <div className="relative min-h-screen bg-neutral-100 md:fixed md:inset-0 md:z-40 md:overflow-y-auto">
       <div className="sticky top-0 z-50 flex items-center gap-3 border-b bg-white px-4 py-2">
         <Link href="/admin/cardapio" className="text-sm font-medium text-neutral-700">
           ← Voltar

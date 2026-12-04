@@ -937,19 +937,32 @@ export function MenuView({
 
       <nav
         id="menu-start"
-        className={`sticky top-0 z-20 flex ${theme ? "" : "border-b"}`}
+        className={`sticky top-0 z-20 flex gap-2 p-2 ${theme ? "" : "border-b"}`}
         style={stickyChromeStyle}
       >
+        {/* Pílula preenchida (fundo = cor principal, texto calculado pra
+            sempre contrastar com ELA MESMA) em vez de texto colorido sobre
+            o fundo da página — não importa a combinação de cores do tema,
+            nunca fica ilegível, porque o contraste nunca depende do fundo
+            de fora, só do próprio preenchimento. */}
         <button
-          className={`flex-1 py-3 text-sm font-medium ${tab === "menu" ? "border-b-2" : ""}`}
-          style={tab === "menu" ? { borderColor: accentColor, color: accentColor } : { color: filterTextColor }}
+          className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
+          style={
+            tab === "menu"
+              ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
+              : { color: filterTextColor }
+          }
           onClick={() => setTab("menu")}
         >
           {t(lang, "tab_menu")}
         </button>
         <button
-          className={`flex-1 py-3 text-sm font-medium ${tab === "pedidos" ? "border-b-2" : ""}`}
-          style={tab === "pedidos" ? { borderColor: accentColor, color: accentColor } : { color: filterTextColor }}
+          className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
+          style={
+            tab === "pedidos"
+              ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
+              : { color: filterTextColor }
+          }
           onClick={() => setTab("pedidos")}
         >
           {t(lang, "tab_orders")}
@@ -963,7 +976,9 @@ export function MenuView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t(lang, "search_placeholder")}
-              className="w-full rounded-full border px-4 py-2 text-sm"
+              // text-base (16px), não text-sm: abaixo de 16px o iOS dá zoom
+              // automático ao focar o campo — e às vezes não volta sozinho
+              className="w-full rounded-full border px-4 py-2 text-base"
             />
             {allTags.length > 0 && (
               <div className="flex gap-2 overflow-x-auto">
@@ -1165,7 +1180,7 @@ export function MenuView({
                       onChange={(e) => setCancelFlow((prev) => (prev ? { ...prev, note: e.target.value } : prev))}
                       placeholder="Outro motivo (opcional)"
                       rows={2}
-                      className="mt-3 w-full rounded-lg border px-3 py-2 text-sm"
+                      className="mt-3 w-full rounded-lg border px-3 py-2 text-base"
                     />
                     <button
                       onClick={() => setCancelFlow((prev) => (prev ? { ...prev, step: "scope" } : prev))}
@@ -1288,7 +1303,7 @@ export function MenuView({
 
       {cartStep !== "closed" && !previewMode && (
         <div
-          className={`${embedded ? "absolute" : "fixed"} inset-0 z-40 flex flex-col justify-end bg-black/50`}
+          className={`${embedded ? "absolute" : "fixed"} inset-0 z-40 flex flex-col justify-end overscroll-contain bg-black/50`}
           onClick={() => setCartStep("closed")}
         >
           <div
@@ -1405,7 +1420,7 @@ export function MenuView({
 
       {selectedItem && (
         <div
-          className={`${embedded ? "absolute" : "fixed"} inset-0 z-30 flex items-end justify-center bg-black/50 sm:items-center`}
+          className={`${embedded ? "absolute" : "fixed"} inset-0 z-30 flex items-end justify-center overscroll-contain bg-black/50 sm:items-center`}
           onClick={() => setSelectedItem(null)}
         >
           <div
@@ -1550,7 +1565,10 @@ export function MenuView({
                   placeholder={t(lang, "notes_placeholder")}
                   rows={2}
                   maxLength={300}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
+                  // text-base (16px): abaixo disso o iOS dá zoom automático
+                  // ao focar — e o zoom out ao desfocar nem sempre volta
+                  // sozinho, deixando o card fora de posição
+                  className="w-full rounded-lg border px-3 py-2 text-base"
                 />
               </div>
 
