@@ -238,6 +238,7 @@ export async function applyTheme(themeId: string) {
         productTitleColor: theme.productTitleColor,
         descriptionColor: theme.descriptionColor,
         tagTextColor: theme.tagTextColor,
+        bannerBackgroundColor: theme.bannerBackgroundColor,
         primaryColor: theme.primaryColor,
         secondaryColor: theme.secondaryColor,
         backgroundType: theme.backgroundType,
@@ -309,6 +310,7 @@ export async function updateTheme(
     productTitleColor: string | null;
     descriptionColor: string | null;
     tagTextColor: string | null;
+    bannerBackgroundColor: string | null;
   }
 ) {
   const session = await requireRestaurantSession();
@@ -333,6 +335,7 @@ export async function updateTheme(
       productTitleColor: data.productTitleColor,
       descriptionColor: data.descriptionColor,
       tagTextColor: data.tagTextColor,
+      bannerBackgroundColor: data.bannerBackgroundColor,
     },
   });
   revalidateThemePaths();

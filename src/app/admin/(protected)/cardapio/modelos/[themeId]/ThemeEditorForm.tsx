@@ -192,6 +192,7 @@ export function ThemeEditorForm({
   const [productTitleColor, setProductTitleColor] = useState<string | null>(theme.productTitleColor);
   const [descriptionColor, setDescriptionColor] = useState<string | null>(theme.descriptionColor);
   const [tagTextColor, setTagTextColor] = useState<string | null>(theme.tagTextColor);
+  const [bannerBackgroundColor, setBannerBackgroundColor] = useState<string | null>(theme.bannerBackgroundColor);
 
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -275,6 +276,7 @@ export function ThemeEditorForm({
       productTitleColor,
       descriptionColor,
       tagTextColor,
+      bannerBackgroundColor,
     });
     setPending(false);
     setSaved(true);
@@ -316,6 +318,7 @@ export function ThemeEditorForm({
     productTitleColor,
     descriptionColor,
     tagTextColor,
+    bannerBackgroundColor,
   };
 
   return (
@@ -395,6 +398,14 @@ export function ThemeEditorForm({
                 </option>
               ))}
             </select>
+            <div className="mb-3">
+              <OptionalColorField
+                label="Cor de fundo do banner"
+                value={bannerBackgroundColor}
+                onChange={setBannerBackgroundColor}
+                hint="Usa o padrão do modelo — independente da cor de fundo da página."
+              />
+            </div>
             {bannerType === "text" && (
               <input
                 value={bannerText}

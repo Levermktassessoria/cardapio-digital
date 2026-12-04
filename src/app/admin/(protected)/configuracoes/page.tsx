@@ -41,6 +41,12 @@ async function RestaurantSettings({ restaurantId }: { restaurantId: string }) {
       >
         🌐 Idiomas do cardápio — adquirir inglês, espanhol, francês →
       </Link>
+      <Link
+        href="/admin/configuracoes/motivos-cancelamento"
+        className="block rounded-xl border bg-white p-4 text-sm font-medium text-neutral-900 hover:bg-neutral-50"
+      >
+        ❌ Formulário de cancelamento — pergunta e motivos de múltipla escolha →
+      </Link>
       <div className="rounded-xl border bg-white p-4 text-sm text-neutral-600">
         <p>
           Cardápio público em:{" "}

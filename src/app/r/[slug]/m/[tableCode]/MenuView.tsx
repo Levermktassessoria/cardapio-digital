@@ -43,6 +43,7 @@ type MenuThemeView = {
   productTitleColor: string | null;
   descriptionColor: string | null;
   tagTextColor: string | null;
+  bannerBackgroundColor: string | null;
 };
 
 type ModifierOptionView = { id: string; name: string; priceCents: number };
@@ -99,7 +100,23 @@ type OrderStatusView = {
   status: string;
   createdAt: string;
   totalCents: number;
-  items: { nameSnapshot: string; quantity: number }[];
+  items: { id: string; nameSnapshot: string; quantity: number; status: string }[];
+};
+
+type CancellationReasonView = { id: string; label: string };
+
+// Fluxo de cancelamento do cliente (só aparece enquanto o pedido está
+// "RECEIVED" — a cozinha/balcão ainda não começou a preparar nada):
+// 1) motivo (múltipla escolha + nota opcional) → 2) pedido inteiro ou só
+// um/uns pratos → 3) (se for prato) escolher quais → 4) tem certeza?
+type CancelFlowStep = "reason" | "scope" | "items" | "confirm";
+type CancelFlow = {
+  orderId: string;
+  step: CancelFlowStep;
+  scope: "ORDER" | "ITEM" | null;
+  selectedReasonIds: string[];
+  note: string;
+  selectedItemIds: string[];
 };
 
 type TrFn = (entityType: string, entityId: string, field: string, fallback: string) => string;
@@ -263,11 +280,17 @@ export function MenuView({
   // antes de enviar pra cozinha de verdade
   const [cartStep, setCartStep] = useState<"closed" | "review" | "confirmSubmit">("closed");
   const [orders, setOrders] = useState<OrderStatusView[]>([]);
+  const [cancelFlow, setCancelFlow] = useState<CancelFlow | null>(null);
+  const [cancelReasons, setCancelReasons] = useState<CancellationReasonView[]>([]);
+  const [cancelFormTitle, setCancelFormTitle] = useState<string>("Por que você quer cancelar?");
+  const [cancelSubmitting, setCancelSubmitting] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<MenuItemView | null>(null);
   const [modalQty, setModalQty] = useState(1);
   const [modalNotes, setModalNotes] = useState("");
   const [modalSelections, setModalSelections] = useState<Record<string, string[]>>({});
   const [addError, setAddError] = useState<string | null>(null);
+  const [addingToCart, setAddingToCart] = useState(false);
   const trackedView = useRef(false);
 
   useEffect(() => {
@@ -338,8 +361,15 @@ export function MenuView({
   );
   const cartCount = cartItems.reduce((sum, line) => sum + line.quantity, 0);
 
-  async function loadCart() {
-    if (previewMode) return;
+  // Enquanto uma mudança no carrinho está em andamento (adicionar, mudar
+  // quantidade), o polling de 3 em 3s fica pausado — sem isso, uma resposta
+  // do polling podia chegar com o carrinho ainda ANTIGO (antes da mudança
+  // ser salva no servidor) e sobrescrever a quantidade certa na tela,
+  // fazendo o número "voltar" sozinho por um instante.
+  const cartMutatingRef = useRef(false);
+
+  async function loadCart(force = false) {
+    if (previewMode || (cartMutatingRef.current && !force)) return;
     const res = await fetch(`/api/cart?tableCode=${tableCode}`, { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
@@ -413,6 +443,10 @@ export function MenuView({
 
   async function confirmAddFromModal() {
     if (!selectedItem) return;
+    // Clique duplo (comum no celular quando a resposta demora) não pode
+    // mandar o pedido duas vezes — o botão já fica desabilitado visualmente,
+    // isso aqui é a segunda trava, caso o clique passe antes do re-render.
+    if (addingToCart) return;
     if (missingRequiredGroup) {
       setAddError(`${t(lang, "choose_option_error")} "${tr("ModifierGroup", missingRequiredGroup.id, "name", missingRequiredGroup.name)}"`);
       return;
@@ -423,29 +457,36 @@ export function MenuView({
     }
     const modifierOptionIds = Object.values(modalSelections).flat();
     setAddError(null);
-    const res = await fetch("/api/cart/items", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        tableCode,
-        menuItemId: selectedItem.id,
-        quantity: modalQty,
-        notes: modalNotes.trim() || undefined,
-        modifierOptionIds,
-      }),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => null);
-      setAddError(data?.error ?? "Não foi possível adicionar esse item.");
-      return;
+    setAddingToCart(true);
+    cartMutatingRef.current = true;
+    try {
+      const res = await fetch("/api/cart/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tableCode,
+          menuItemId: selectedItem.id,
+          quantity: modalQty,
+          notes: modalNotes.trim() || undefined,
+          modifierOptionIds,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setAddError(data?.error ?? "Não foi possível adicionar esse item.");
+        return;
+      }
+      trackAddToCart({
+        item_id: selectedItem.id,
+        item_name: selectedItem.name,
+        value: modalUnitPriceCents / 100,
+      });
+      setSelectedItem(null);
+      await loadCart(true);
+    } finally {
+      setAddingToCart(false);
+      cartMutatingRef.current = false;
     }
-    trackAddToCart({
-      item_id: selectedItem.id,
-      item_name: selectedItem.name,
-      value: modalUnitPriceCents / 100,
-    });
-    setSelectedItem(null);
-    loadCart();
   }
 
   // Removeu o último item enquanto revisava o pedido — não faz sentido
@@ -456,17 +497,22 @@ export function MenuView({
   }, [cartItems.length]);
 
   async function changeQuantity(cartItemId: string, newQuantity: number) {
+    cartMutatingRef.current = true;
     setCartItems((prev) =>
       newQuantity <= 0
         ? prev.filter((l) => l.id !== cartItemId)
         : prev.map((l) => (l.id === cartItemId ? { ...l, quantity: newQuantity } : l))
     );
-    await fetch(`/api/cart/items/${cartItemId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ quantity: newQuantity }),
-    });
-    loadCart();
+    try {
+      await fetch(`/api/cart/items/${cartItemId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ quantity: newQuantity }),
+      });
+      await loadCart(true);
+    } finally {
+      cartMutatingRef.current = false;
+    }
   }
 
   async function submitOrder() {
@@ -511,6 +557,89 @@ export function MenuView({
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
+
+  // Pergunta + motivos do formulário de cancelamento (configurados pelo
+  // dono) — carrega uma vez, só quando o cliente abre "Meus pedidos".
+  useEffect(() => {
+    if (previewMode || tab !== "pedidos") return;
+    fetch(`/api/cancellation-reasons?restaurantId=${restaurantId}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setCancelFormTitle(data.title);
+        setCancelReasons(data.reasons);
+      })
+      .catch(() => null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
+
+  function openCancelFlow(orderId: string) {
+    setCancelError(null);
+    setCancelFlow({ orderId, step: "reason", scope: null, selectedReasonIds: [], note: "", selectedItemIds: [] });
+  }
+
+  function toggleCancelReason(reasonId: string) {
+    setCancelFlow((prev) =>
+      prev
+        ? {
+            ...prev,
+            selectedReasonIds: prev.selectedReasonIds.includes(reasonId)
+              ? prev.selectedReasonIds.filter((id) => id !== reasonId)
+              : [...prev.selectedReasonIds, reasonId],
+          }
+        : prev
+    );
+  }
+
+  function toggleCancelItem(itemId: string) {
+    setCancelFlow((prev) =>
+      prev
+        ? {
+            ...prev,
+            selectedItemIds: prev.selectedItemIds.includes(itemId)
+              ? prev.selectedItemIds.filter((id) => id !== itemId)
+              : [...prev.selectedItemIds, itemId],
+          }
+        : prev
+    );
+  }
+
+  async function confirmCancel() {
+    if (!cancelFlow) return;
+    setCancelSubmitting(true);
+    setCancelError(null);
+    const reasonLabels = cancelReasons
+      .filter((r) => cancelFlow.selectedReasonIds.includes(r.id))
+      .map((r) => r.label);
+    try {
+      const res =
+        cancelFlow.scope === "ORDER"
+          ? await fetch(`/api/orders/${cancelFlow.orderId}/cancel`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ reasonLabels, note: cancelFlow.note, cancelledBy: "CUSTOMER" }),
+            })
+          : await fetch(`/api/orders/${cancelFlow.orderId}/cancel-items`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                itemIds: cancelFlow.selectedItemIds,
+                reasonLabels,
+                note: cancelFlow.note,
+                cancelledBy: "CUSTOMER",
+              }),
+            });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setCancelError(data?.error ?? "Não foi possível cancelar. Tente novamente.");
+        return;
+      }
+      setCancelFlow(null);
+      await loadOrders();
+    } finally {
+      setCancelSubmitting(false);
+    }
+  }
 
   // Categoria e grupo de destaque trocam de hora sozinhos (ex.: almoço vira
   // jantar) sem o cliente recarregar a página — mesmo esquema de polling dos
@@ -742,9 +871,11 @@ export function MenuView({
               accentColor={accentColor}
               secondaryColor={theme.secondaryColor}
               titleFont={categoryFont}
+              bannerType={theme.bannerType}
               bannerText={translatedBannerText}
               bannerRibbonText={theme.bannerRibbonText}
               bannerImageUrls={theme.bannerImageUrls}
+              bannerBackgroundColor={theme.bannerBackgroundColor}
               seeMenuLabel={t(lang, "hero_see_menu")}
               onSeeMenu={() => document.getElementById("menu-start")?.scrollIntoView({ behavior: "smooth" })}
               categoryNames={categories.map((c) => tr("MenuCategory", c.id, "name", c.name))}
@@ -951,17 +1082,165 @@ export function MenuView({
                 </span>
               </div>
               <ul className="mt-2 text-sm text-neutral-600">
-                {order.items.map((item, i) => (
-                  <li key={i}>
+                {order.items.map((item) => (
+                  <li key={item.id} className={item.status === "CANCELLED" ? "text-neutral-400 line-through" : undefined}>
                     {item.quantity}x {item.nameSnapshot}
+                    {item.status === "CANCELLED" && " (cancelado)"}
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-right text-sm font-semibold">{formatCents(order.totalCents)}</p>
+              <div className="mt-2 flex items-center justify-between">
+                {order.status === "RECEIVED" ? (
+                  <button onClick={() => openCancelFlow(order.id)} className="text-xs font-medium text-red-600">
+                    Cancelar
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <p className="text-right text-sm font-semibold">{formatCents(order.totalCents)}</p>
+              </div>
             </div>
           ))}
         </main>
       )}
+
+      {cancelFlow &&
+        (() => {
+          const order = orders.find((o) => o.id === cancelFlow.orderId);
+          if (!order) return null;
+          const activeItems = order.items.filter((i) => i.status !== "CANCELLED");
+          return (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+              onClick={() => setCancelFlow(null)}
+            >
+              <div className="w-full max-w-sm rounded-2xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
+                {cancelFlow.step === "reason" && (
+                  <>
+                    <p className="mb-3 text-center font-semibold text-neutral-900">{cancelFormTitle}</p>
+                    <div className="space-y-2">
+                      {cancelReasons.map((r) => (
+                        <label key={r.id} className="flex items-center gap-2 text-sm text-neutral-700">
+                          <input
+                            type="checkbox"
+                            checked={cancelFlow.selectedReasonIds.includes(r.id)}
+                            onChange={() => toggleCancelReason(r.id)}
+                          />
+                          {r.label}
+                        </label>
+                      ))}
+                    </div>
+                    <textarea
+                      value={cancelFlow.note}
+                      onChange={(e) => setCancelFlow((prev) => (prev ? { ...prev, note: e.target.value } : prev))}
+                      placeholder="Outro motivo (opcional)"
+                      rows={2}
+                      className="mt-3 w-full rounded-lg border px-3 py-2 text-sm"
+                    />
+                    <button
+                      onClick={() => setCancelFlow((prev) => (prev ? { ...prev, step: "scope" } : prev))}
+                      className="mt-4 w-full rounded-lg py-2.5 text-sm font-semibold text-white"
+                      style={{ backgroundColor: accentColor }}
+                    >
+                      Confirmar
+                    </button>
+                    <button
+                      onClick={() => setCancelFlow(null)}
+                      className="mt-2 w-full rounded-lg border py-2.5 text-sm font-medium text-neutral-700"
+                    >
+                      {t(lang, "cart_back")}
+                    </button>
+                  </>
+                )}
+
+                {cancelFlow.step === "scope" && (
+                  <>
+                    <p className="mb-4 text-center font-semibold text-neutral-900">O que você quer cancelar?</p>
+                    <div className="space-y-2">
+                      <button
+                        onClick={() =>
+                          setCancelFlow((prev) => (prev ? { ...prev, scope: "ORDER", step: "confirm" } : prev))
+                        }
+                        className="w-full rounded-lg border py-2.5 text-sm font-medium text-neutral-700"
+                      >
+                        Cancelar pedido inteiro
+                      </button>
+                      <button
+                        onClick={() =>
+                          setCancelFlow((prev) => (prev ? { ...prev, scope: "ITEM", step: "items" } : prev))
+                        }
+                        className="w-full rounded-lg border py-2.5 text-sm font-medium text-neutral-700"
+                      >
+                        Cancelar um prato específico
+                      </button>
+                    </div>
+                    <button
+                      onClick={() => setCancelFlow((prev) => (prev ? { ...prev, step: "reason" } : prev))}
+                      className="mt-4 w-full text-xs text-neutral-500"
+                    >
+                      ← {t(lang, "cart_back")}
+                    </button>
+                  </>
+                )}
+
+                {cancelFlow.step === "items" && (
+                  <>
+                    <p className="mb-3 text-center font-semibold text-neutral-900">Quais pratos?</p>
+                    <div className="space-y-2">
+                      {activeItems.map((item) => (
+                        <label key={item.id} className="flex items-center gap-2 text-sm text-neutral-700">
+                          <input
+                            type="checkbox"
+                            checked={cancelFlow.selectedItemIds.includes(item.id)}
+                            onChange={() => toggleCancelItem(item.id)}
+                          />
+                          {item.quantity}x {item.nameSnapshot}
+                        </label>
+                      ))}
+                    </div>
+                    <button
+                      onClick={() => setCancelFlow((prev) => (prev ? { ...prev, step: "confirm" } : prev))}
+                      disabled={cancelFlow.selectedItemIds.length === 0}
+                      className="mt-4 w-full rounded-lg py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                      style={{ backgroundColor: accentColor }}
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      onClick={() => setCancelFlow((prev) => (prev ? { ...prev, step: "scope" } : prev))}
+                      className="mt-2 w-full text-xs text-neutral-500"
+                    >
+                      ← {t(lang, "cart_back")}
+                    </button>
+                  </>
+                )}
+
+                {cancelFlow.step === "confirm" && (
+                  <>
+                    <p className="mb-2 text-center font-semibold text-neutral-900">Tem certeza que quer cancelar?</p>
+                    <p className="mb-4 text-center text-sm text-neutral-600">Essa ação não pode ser desfeita.</p>
+                    {cancelError && <p className="mb-3 text-center text-sm text-red-600">{cancelError}</p>}
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => setCancelFlow(null)}
+                        className="flex-1 rounded-lg border py-2.5 text-sm font-medium text-neutral-700"
+                      >
+                        Não
+                      </button>
+                      <button
+                        onClick={confirmCancel}
+                        disabled={cancelSubmitting}
+                        className="flex-1 rounded-lg bg-red-600 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                      >
+                        {cancelSubmitting ? t(lang, "sending") : "Sim, cancelar"}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
       {tab === "menu" && cartCount > 0 && !previewMode && cartStep === "closed" && (
         <div className={`${embedded ? "absolute" : "fixed"} inset-x-0 bottom-0 border-t bg-white p-4 shadow-lg`}>
@@ -1265,10 +1544,11 @@ export function MenuView({
 
               <button
                 onClick={confirmAddFromModal}
-                className="mt-4 w-full rounded-xl py-3 font-semibold text-white"
+                disabled={addingToCart}
+                className="mt-4 w-full rounded-xl py-3 font-semibold text-white disabled:opacity-60"
                 style={{ backgroundColor: accentColor }}
               >
-                {t(lang, "add_button")} · {formatCents(modalUnitPriceCents * modalQty)}
+                {addingToCart ? t(lang, "sending") : `${t(lang, "add_button")} · ${formatCents(modalUnitPriceCents * modalQty)}`}
               </button>
             </div>
           </div>

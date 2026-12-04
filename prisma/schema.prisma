@@ -96,15 +96,22 @@ model Restaurant {
   // ["en", "es"] — controla quais aparecem no seletor de idioma pro cliente
   enabledLanguages String[] @default([])
 
-  users          User[]
-  tables         Table[]
-  categories     MenuCategory[]
-  items          MenuItem[]
-  environments   Environment[]
-  modifierGroups ModifierGroup[]
-  promotions     Promotion[]
-  orders         Order[]
-  reviews        Review[]
+  // Formulário de cancelamento (pergunta principal customizável; os motivos
+  // de múltipla escolha ficam em CancellationReason) — pedido/prato só pode
+  // ser cancelado (cliente ou restaurante) enquanto ainda está "RECEIVED".
+  cancellationFormTitle String?
+
+  users               User[]
+  tables              Table[]
+  categories          MenuCategory[]
+  items               MenuItem[]
+  environments        Environment[]
+  modifierGroups      ModifierGroup[]
+  promotions          Promotion[]
+  orders              Order[]
+  reviews             Review[]
+  cancellationReasons CancellationReason[]
+  cancellationRecords CancellationRecord[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -153,6 +160,9 @@ model MenuTheme {
   productTitleColor  String?
   descriptionColor   String?
   tagTextColor       String?
+  // fundo do herói/banner (quando não tem foto de carrossel) — independente
+  // da cor de fundo da página; nulo usa o padrão de cada layout
+  bannerBackgroundColor String?
 
   primaryColor    String  @default("#111111")
   secondaryColor  String  @default("#ffffff")
@@ -577,6 +587,7 @@ model Order {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   items OrderItem[]
+  cancellationRecords CancellationRecord[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -603,7 +614,8 @@ model OrderItem {
   // por prato, não pelo pedido inteiro. O relógio só começa quando a
   // cozinha/balcão/outro ambiente clica em "iniciar preparo" NESTE prato, e
   // continua contando até o prato ser marcado pronto (não pausa).
-  // "RECEIVED" | "PREPARING" | "READY" | "DELIVERED"
+  // "RECEIVED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED" — só pode
+  // virar CANCELLED enquanto ainda está "RECEIVED" (preparo não começou)
   status    String    @default("RECEIVED")
   startedAt DateTime?
   readyAt   DateTime?
@@ -633,6 +645,46 @@ model OrderItemModifier {
   // congela o modo de preço do grupo (soma ou substitui) no momento da
   // escolha — se o dono mudar o grupo depois, não afeta pedidos já feitos
   pricingModeSnapshot ModifierPricingMode @default(ADDITIVE)
+}
+
+// ---------------------------------------------------------------------------
+// Cancelamento de pedidos — formulário de motivos customizável pelo dono
+// (pergunta principal em Restaurant.cancellationFormTitle + motivos de
+// múltipla escolha aqui) e o histórico de cada cancelamento, que alimenta a
+// taxa de cancelamento e os motivos mais comuns no dashboard. Cliente só
+// cancela enquanto o pedido está "RECEIVED"; o restaurante também só
+// cancela nessa janela (ver regra no KdsBoard e nas rotas de cancelamento).
+// ---------------------------------------------------------------------------
+
+model CancellationReason {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  label        String
+
+  createdAt DateTime @default(now())
+}
+
+model CancellationRecord {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orderId      String
+  order        Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  // "ORDER" (pedido inteiro) | "ITEM" (um ou mais pratos específicos)
+  scope String
+  // nomes snapshot dos pratos cancelados (só quando scope = "ITEM") — não
+  // depende do OrderItem sobreviver pra manter o histórico legível
+  itemNames String[] @default([])
+  // "CUSTOMER" | "RESTAURANT"
+  cancelledBy String
+  // snapshot dos textos dos motivos escolhidos — não depende do
+  // CancellationReason sobreviver se o dono editar/apagar depois
+  reasonLabels String[] @default([])
+  note         String?
+
+  createdAt DateTime @default(now())
 }
 
 // ---------------------------------------------------------------------------

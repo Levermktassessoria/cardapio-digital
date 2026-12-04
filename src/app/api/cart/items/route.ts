@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 const addItemSchema = z.object({
@@ -71,11 +72,25 @@ export async function POST(req: NextRequest) {
     selectedOptions.push(...chosen.map((o) => ({ ...o, pricingMode: link.group.pricingMode })));
   }
 
-  const cart = await prisma.tableCart.upsert({
-    where: { tableId: table.id },
-    create: { tableId: table.id },
-    update: {},
-  });
+  // Numa mesa com QR code, mais de uma pessoa pode tentar adicionar ao
+  // mesmo tempo o PRIMEIRO item (carrinho ainda não existe) — duas
+  // requisições concorrentes tentando criar o mesmo carrinho fazem o
+  // upsert falhar (corrida na constraint única de tableId); se isso
+  // acontecer, o carrinho já foi criado pela outra requisição, só busca ele.
+  let cart;
+  try {
+    cart = await prisma.tableCart.upsert({
+      where: { tableId: table.id },
+      create: { tableId: table.id },
+      update: {},
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      cart = await prisma.tableCart.findUniqueOrThrow({ where: { tableId: table.id } });
+    } else {
+      throw err;
+    }
+  }
 
   const trimmedNotes = notes?.trim() || null;
   const hasCustomization = !!trimmedNotes || selectedOptions.length > 0;

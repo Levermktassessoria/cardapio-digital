@@ -32,6 +32,7 @@ export type ThemeRow = {
   productTitleColor: string | null;
   descriptionColor: string | null;
   tagTextColor: string | null;
+  bannerBackgroundColor: string | null;
 };
 
 export type ResolvedTheme = {
@@ -57,6 +58,7 @@ export type ResolvedTheme = {
   productTitleColor: string | null;
   descriptionColor: string | null;
   tagTextColor: string | null;
+  bannerBackgroundColor: string | null;
 };
 
 type ColorOverrides = Partial<
@@ -100,5 +102,6 @@ export function resolveTheme(layout: ThemeRow | null, seasonal: ThemeRow | null)
     productTitleColor: layout.productTitleColor,
     descriptionColor: layout.descriptionColor,
     tagTextColor: layout.tagTextColor,
+    bannerBackgroundColor: layout.bannerBackgroundColor,
   };
 }

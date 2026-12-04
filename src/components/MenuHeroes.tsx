@@ -36,9 +36,15 @@ export type HeroProps = {
   accentColor: string;
   secondaryColor: string;
   titleFont: string;
+  // "logo" (só identidade, sem frase) | "text" (frase grande) | "carousel"
+  // (só as fotos) — controla se a frase customizada aparece ou não
+  bannerType: "logo" | "text" | "carousel";
   bannerText: string | null;
   bannerRibbonText: string | null;
   bannerImageUrls: string[];
+  // fundo do herói quando não tem foto — independente da cor de fundo da
+  // página; nulo usa o padrão de cada layout
+  bannerBackgroundColor: string | null;
   seeMenuLabel: string;
   onSeeMenu: () => void;
   categoryNames?: string[];
@@ -56,7 +62,18 @@ function Ribbon({ text }: { text: string | null }) {
   );
 }
 
+// Com logo de verdade, é só a imagem (sem moldura — não dá pra saber que
+// cor vai combinar com a logo do restaurante). A borda é só pro
+// placeholder de iniciais, quando ainda não tem logo enviada.
 function Logo({ name, logoUrl, color }: { name: string; logoUrl: string | null; color: string }) {
+  if (logoUrl) {
+    return (
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={logoUrl} alt={name} className="h-full w-full object-cover" />
+      </span>
+    );
+  }
   const initials = name
     .split(" ")
     .map((w) => w[0])
@@ -68,12 +85,7 @@ function Logo({ name, logoUrl, color }: { name: string; logoUrl: string | null; 
       className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-[1.5px] text-base font-bold"
       style={{ borderColor: color, color }}
     >
-      {logoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={logoUrl} alt={name} className="h-full w-full object-cover" />
-      ) : (
-        initials
-      )}
+      {initials}
     </span>
   );
 }
@@ -86,9 +98,11 @@ export function HeroEstiloso(props: HeroProps) {
     logoUrl,
     accentColor,
     secondaryColor,
+    bannerType,
     bannerText,
     bannerRibbonText,
     bannerImageUrls,
+    bannerBackgroundColor,
     seeMenuLabel,
     onSeeMenu,
     categoryNames = [],
@@ -100,14 +114,18 @@ export function HeroEstiloso(props: HeroProps) {
     ? marqueeText.split(",").map((w) => w.trim()).filter(Boolean)
     : categoryNames;
   const marquee = marqueeWords.length > 0 ? [...marqueeWords, ...marqueeWords] : [];
+  const heroBg = bannerBackgroundColor ?? "#141414";
+  // Frase grande só no modo "text" — nos outros (logo/carrossel), o banner
+  // não mostra nenhuma frase, só a identidade (logo+nome) e/ou as fotos.
+  const headline = bannerType === "text" ? bannerText || restaurantName : null;
 
   return (
     <div className="relative isolate flex min-h-[560px] flex-col overflow-hidden text-white">
       <HeroCarousel images={bannerImageUrls} alt={restaurantName} />
-      {bannerImageUrls.length === 0 && <div className="absolute inset-0" style={{ backgroundColor: "#141414" }} />}
+      {bannerImageUrls.length === 0 && <div className="absolute inset-0" style={{ backgroundColor: heroBg }} />}
       <div
         className="absolute inset-0"
-        style={{ background: "linear-gradient(180deg, rgba(0,0,0,.45), rgba(0,0,0,.2) 38%, rgba(0,0,0,.55) 78%, #141414)" }}
+        style={{ background: `linear-gradient(180deg, rgba(0,0,0,.45), rgba(0,0,0,.2) 38%, rgba(0,0,0,.55) 78%, ${heroBg})` }}
       />
       <div className="relative z-[1] mx-auto flex w-full max-w-xl flex-1 flex-col justify-end gap-4 px-4 pb-10 pt-24">
         <div className="hero-fade-up flex items-center gap-3 text-sm font-bold">
@@ -115,12 +133,14 @@ export function HeroEstiloso(props: HeroProps) {
           <span>{restaurantName}</span>
         </div>
         <Ribbon text={bannerRibbonText} />
-        <h1
-          className="hero-fade-up max-w-[13ch] text-[2.6rem] font-extrabold uppercase leading-[0.92] tracking-tight"
-          style={{ fontFamily: "var(--font-syne), sans-serif", animationDelay: "0.12s" }}
-        >
-          {bannerText || restaurantName}
-        </h1>
+        {headline && (
+          <h1
+            className="hero-fade-up max-w-[13ch] text-[2.6rem] font-extrabold uppercase leading-[0.92] tracking-tight"
+            style={{ fontFamily: "var(--font-syne), sans-serif", animationDelay: "0.12s" }}
+          >
+            {headline}
+          </h1>
+        )}
         <button
           onClick={onSeeMenu}
           className="hero-fade-up self-start rounded-full px-6 py-3 text-sm font-semibold"
@@ -147,31 +167,46 @@ export function HeroEstiloso(props: HeroProps) {
 
 // LUXO — centrado, moldura dourada fina, monograma, tudo em itálico.
 export function HeroLuxo(props: HeroProps) {
-  const { restaurantName, logoUrl, accentColor, bannerText, bannerRibbonText, bannerImageUrls, seeMenuLabel, onSeeMenu } = props;
+  const {
+    restaurantName,
+    logoUrl,
+    accentColor,
+    bannerType,
+    bannerText,
+    bannerRibbonText,
+    bannerImageUrls,
+    bannerBackgroundColor,
+    seeMenuLabel,
+    onSeeMenu,
+  } = props;
+  const heroBg = bannerBackgroundColor ?? "#100e0b";
+  const subtitle = bannerType === "text" ? bannerText : null;
 
   return (
     <div className="relative isolate flex min-h-[600px] items-center justify-center overflow-hidden text-center" style={{ color: "#f3ead8" }}>
       <HeroCarousel images={bannerImageUrls} alt={restaurantName} />
-      {bannerImageUrls.length === 0 && <div className="absolute inset-0" style={{ backgroundColor: "#100e0b" }} />}
+      {bannerImageUrls.length === 0 && <div className="absolute inset-0" style={{ backgroundColor: heroBg }} />}
       <div
         className="absolute inset-0"
-        style={{ background: "radial-gradient(ellipse at center, rgba(10,8,6,.5), rgba(10,8,6,.86)), linear-gradient(180deg, transparent 70%, #100e0b)" }}
+        style={{ background: `radial-gradient(ellipse at center, rgba(10,8,6,.5), rgba(10,8,6,.86)), linear-gradient(180deg, transparent 70%, ${heroBg})` }}
       />
       <div className="pointer-events-none absolute inset-[18px] border" style={{ borderColor: `${accentColor}8c` }}>
         <div className="absolute inset-[6px] border" style={{ borderColor: `${accentColor}38` }} />
       </div>
       <div className="relative z-[1] grid justify-items-center gap-4 px-7 py-24">
-        <span
-          className="flex h-[86px] w-[86px] items-center justify-center rounded-full border text-3xl italic"
-          style={{ borderColor: accentColor, color: accentColor, fontFamily: "var(--font-cormorant), serif" }}
-        >
-          {logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={logoUrl} alt={restaurantName} className="h-full w-full rounded-full object-cover" />
-          ) : (
-            restaurantName.slice(0, 1).toUpperCase()
-          )}
-        </span>
+        {logoUrl ? (
+          <span className="flex h-[86px] w-[86px] items-center justify-center overflow-hidden rounded-full">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logoUrl} alt={restaurantName} className="h-full w-full object-cover" />
+          </span>
+        ) : (
+          <span
+            className="flex h-[86px] w-[86px] items-center justify-center rounded-full border text-3xl italic"
+            style={{ borderColor: accentColor, color: accentColor, fontFamily: "var(--font-cormorant), serif" }}
+          >
+            {restaurantName.slice(0, 1).toUpperCase()}
+          </span>
+        )}
         <Ribbon text={bannerRibbonText} />
         <h1
           className="hero-fade-up text-[3rem] italic leading-none"
@@ -179,12 +214,14 @@ export function HeroLuxo(props: HeroProps) {
         >
           {restaurantName}
         </h1>
-        <p
-          className="hero-fade-up max-w-[32ch] text-[19px] font-light"
-          style={{ color: "rgba(243,234,216,.8)", fontFamily: "var(--font-jost), sans-serif", animationDelay: "0.24s" }}
-        >
-          {bannerText}
-        </p>
+        {subtitle && (
+          <p
+            className="hero-fade-up max-w-[32ch] text-[19px] font-light"
+            style={{ color: "rgba(243,234,216,.8)", fontFamily: "var(--font-jost), sans-serif", animationDelay: "0.24s" }}
+          >
+            {subtitle}
+          </p>
+        )}
         <button
           onClick={onSeeMenu}
           className="hero-fade-up border px-7 py-3 text-xs font-medium uppercase tracking-[0.12em]"
@@ -199,11 +236,26 @@ export function HeroLuxo(props: HeroProps) {
 
 // CLÁSSICO — texto à esquerda, foto em arco à direita, horário e morada.
 export function HeroClassico(props: HeroProps) {
-  const { restaurantName, logoUrl, accentColor, secondaryColor, bannerText, bannerRibbonText, bannerImageUrls, seeMenuLabel, onSeeMenu, address, openingHoursText } =
-    props;
+  const {
+    restaurantName,
+    logoUrl,
+    accentColor,
+    secondaryColor,
+    bannerType,
+    bannerText,
+    bannerRibbonText,
+    bannerImageUrls,
+    bannerBackgroundColor,
+    seeMenuLabel,
+    onSeeMenu,
+    address,
+    openingHoursText,
+  } = props;
+  const subtitle = bannerType === "text" ? bannerText : null;
+  const heroBg = bannerBackgroundColor ?? "#faf6ee";
 
   return (
-    <div className="px-4 pb-10 pt-10" style={{ color: "#2a211b" }}>
+    <div className="px-4 pb-10 pt-10" style={{ color: "#2a211b", backgroundColor: heroBg }}>
       <div className="mx-auto grid max-w-xl items-center gap-7 sm:grid-cols-[1.1fr_0.9fr]">
         <div className="grid justify-items-start gap-3">
           <div className="flex items-center gap-2 text-sm italic" style={{ color: secondaryColor }}>
@@ -217,12 +269,12 @@ export function HeroClassico(props: HeroProps) {
           >
             {restaurantName}
           </h1>
-          {bannerText && (
+          {subtitle && (
             <p
               className="hero-fade-up max-w-[34ch] text-lg italic"
               style={{ fontFamily: "var(--font-lora), serif", animationDelay: "0.24s" }}
             >
-              {bannerText}
+              {subtitle}
             </p>
           )}
           {(openingHoursText || address) && (
