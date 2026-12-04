@@ -271,6 +271,16 @@ export function MenuView({
         ? { background: `linear-gradient(160deg, ${theme.backgroundColor}, ${theme.backgroundColor2 || theme.backgroundColor})` }
         : { backgroundColor: theme.backgroundColor }
     : { backgroundColor: "#fafafa" };
+  // A barra Cardápio/Meus pedidos fica "sticky" (gruda no topo ao rolar) —
+  // sem um fundo opaco próprio, o texto dos produtos que passam por baixo
+  // dela ao rolar fica visível por trás, embaralhado com "Cardápio"/"Meus
+  // pedidos". Um fundo semi-opaco com desfoque resolve sem recriar a
+  // "costura" de repetir o degradê inteiro numa caixa pequena.
+  const stickyChromeStyle: React.CSSProperties = {
+    backgroundColor: theme ? `${theme.backgroundColor}d9` : "#fafafad9",
+    backdropFilter: "blur(10px)",
+    WebkitBackdropFilter: "blur(10px)",
+  };
   const [categories, setCategories] = useState(initialCategories);
   const [featuredGroups, setFeaturedGroups] = useState(initialFeaturedGroups);
   const [tab, setTab] = useState<"menu" | "pedidos">("menu");
@@ -943,6 +953,7 @@ export function MenuView({
       <nav
         id="menu-start"
         className={`sticky top-0 z-20 flex ${theme ? "" : "border-b"}`}
+        style={stickyChromeStyle}
       >
         <button
           className={`flex-1 py-3 text-sm font-medium ${tab === "menu" ? "border-b-2" : ""}`}
@@ -1022,9 +1033,7 @@ export function MenuView({
             })}
 
           {!isFiltering && (
-            <div
-              className={`sticky top-[45px] z-10 flex gap-2 overflow-x-auto px-4 py-2 ${theme ? "" : "border-b"}`}
-            >
+            <div className={`flex gap-2 overflow-x-auto px-4 py-2 ${theme ? "" : "border-b"}`}>
               {categories.map((category) => (
                 <button
                   key={category.id}

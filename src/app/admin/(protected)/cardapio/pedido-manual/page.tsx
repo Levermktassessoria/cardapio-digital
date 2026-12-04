@@ -41,31 +41,33 @@ export default async function PedidoManualPage() {
   const translations = buildTranslationMap(translationRows);
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-neutral-100">
-      <div className="flex shrink-0 items-center gap-3 border-b bg-white px-4 py-2">
+    <div className="min-h-screen bg-neutral-100">
+      {/* sticky (não fixed+inset-0) de propósito — em navegador de celular de
+          verdade, fixed+inset:0 com a barra de endereço aparecendo/sumindo
+          pode fazer esse cabeçalho ficar fora da área visível; sticky não
+          tem esse problema e continua sempre alcançável rolando pra cima. */}
+      <div className="sticky top-0 z-50 flex items-center gap-3 border-b bg-white px-4 py-2">
         <Link href="/admin/cardapio" className="text-sm font-medium text-neutral-700">
           ← Voltar
         </Link>
         <p className="text-sm text-neutral-500">Fazer pedido manualmente (Balcão)</p>
       </div>
-      <div className="flex-1 overflow-y-auto">
-        <MenuView
-          restaurantSlug={restaurant.slug}
-          restaurantId={restaurant.id}
-          restaurantName={restaurant.name}
-          brandColor={restaurant.brandColor}
-          logoUrl={restaurant.logoUrl}
-          googleReviewUrl={restaurant.googleReviewUrl}
-          tableCode={tableCode}
-          categories={categories}
-          theme={theme}
-          featuredGroups={featuredGroups}
-          enabledLanguages={restaurant.enabledLanguages}
-          translations={translations}
-          address={restaurant.address}
-          openingHoursText={restaurant.openingHoursText}
-        />
-      </div>
+      <MenuView
+        restaurantSlug={restaurant.slug}
+        restaurantId={restaurant.id}
+        restaurantName={restaurant.name}
+        brandColor={restaurant.brandColor}
+        logoUrl={restaurant.logoUrl}
+        googleReviewUrl={restaurant.googleReviewUrl}
+        tableCode={tableCode}
+        categories={categories}
+        theme={theme}
+        featuredGroups={featuredGroups}
+        enabledLanguages={restaurant.enabledLanguages}
+        translations={translations}
+        address={restaurant.address}
+        openingHoursText={restaurant.openingHoursText}
+      />
     </div>
   );
 }

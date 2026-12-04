@@ -27,30 +27,32 @@ export default async function ThemePreviewPage({ params }: { params: { themeId: 
   const featuredGroups = buildFeaturedGroupsView(data.restaurant.featuredGroups, data.restaurant.timezone);
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-neutral-900">
-      <div className="flex shrink-0 items-center justify-between bg-neutral-900 px-4 py-2 text-white">
+    <div className="min-h-screen bg-neutral-900">
+      {/* sticky (não fixed+inset-0) de propósito — em navegador de celular de
+          verdade, fixed+inset:0 com a barra de endereço aparecendo/sumindo
+          pode fazer esse cabeçalho ficar fora da área visível; sticky não
+          tem esse problema e continua sempre alcançável rolando pra cima. */}
+      <div className="sticky top-0 z-50 flex items-center justify-between bg-neutral-900 px-4 py-2 text-white">
         <Link href="/admin/cardapio/modelos" className="text-sm">
           ← Voltar pra central de modelos
         </Link>
         <p className="text-sm font-medium">Pré-visualizando: {theme.name}</p>
       </div>
-      <div className="flex-1 overflow-y-auto">
-        <MenuView
-          restaurantSlug={data.restaurant.slug}
-          restaurantId={data.restaurant.id}
-          restaurantName={data.restaurant.name}
-          brandColor={data.restaurant.brandColor}
-          logoUrl={data.restaurant.logoUrl}
-          googleReviewUrl={data.restaurant.googleReviewUrl}
-          tableCode="preview"
-          categories={categories}
-          theme={resolveTheme(theme, null)}
-          featuredGroups={featuredGroups}
-          previewMode
-          address={data.restaurant.address}
-          openingHoursText={data.restaurant.openingHoursText}
-        />
-      </div>
+      <MenuView
+        restaurantSlug={data.restaurant.slug}
+        restaurantId={data.restaurant.id}
+        restaurantName={data.restaurant.name}
+        brandColor={data.restaurant.brandColor}
+        logoUrl={data.restaurant.logoUrl}
+        googleReviewUrl={data.restaurant.googleReviewUrl}
+        tableCode="preview"
+        categories={categories}
+        theme={resolveTheme(theme, null)}
+        featuredGroups={featuredGroups}
+        previewMode
+        address={data.restaurant.address}
+        openingHoursText={data.restaurant.openingHoursText}
+      />
     </div>
   );
 }
