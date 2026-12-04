@@ -2,6 +2,16 @@
 
 import { useEffect, useState } from "react";
 
+// Pra texto sempre legível em cima de uma cor que o dono escolhe livremente
+// (ex.: faixa do Estiloso) — preto em cores claras, branco em cores escuras.
+function readableTextColor(hex: string): string {
+  const r = parseInt(hex.slice(1, 3), 16) || 0;
+  const g = parseInt(hex.slice(3, 5), 16) || 0;
+  const b = parseInt(hex.slice(5, 7), 16) || 0;
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.6 ? "#1a1a1a" : "#ffffff";
+}
+
 // Carrossel de fotos com crossfade + leve zoom (Ken Burns) na foto visível —
 // usado nos 3 heróis de layout. Sem fotos (bannerImageUrls vazio), não
 // desenha nada — quem chama decide o fundo substituto (cor/degradê do tema).
@@ -41,6 +51,7 @@ export type HeroProps = {
   seeMenuLabel: string;
   onSeeMenu: () => void;
   categoryNames?: string[];
+  marqueeText?: string | null;
   address?: string | null;
   openingHoursText?: string | null;
 };
@@ -79,8 +90,25 @@ function Logo({ name, logoUrl, color }: { name: string; logoUrl: string | null; 
 // ESTILOSO — tela cheia, título gigante em caixa alta, faixa de categorias
 // rolando (marquee) no rodapé do hero.
 export function HeroEstiloso(props: HeroProps) {
-  const { restaurantName, logoUrl, accentColor, bannerText, bannerRibbonText, bannerImageUrls, seeMenuLabel, onSeeMenu, categoryNames = [] } = props;
-  const marquee = categoryNames.length > 0 ? [...categoryNames, ...categoryNames] : [];
+  const {
+    restaurantName,
+    logoUrl,
+    accentColor,
+    secondaryColor,
+    bannerText,
+    bannerRibbonText,
+    bannerImageUrls,
+    seeMenuLabel,
+    onSeeMenu,
+    categoryNames = [],
+    marqueeText,
+  } = props;
+  // Texto customizado (separado por vírgula) tem prioridade; sem isso, usa
+  // os nomes das categorias do cardápio automaticamente.
+  const marqueeWords = marqueeText
+    ? marqueeText.split(",").map((w) => w.trim()).filter(Boolean)
+    : categoryNames;
+  const marquee = marqueeWords.length > 0 ? [...marqueeWords, ...marqueeWords] : [];
 
   return (
     <div className="relative isolate flex min-h-[560px] flex-col overflow-hidden text-white">
@@ -111,7 +139,10 @@ export function HeroEstiloso(props: HeroProps) {
         </button>
       </div>
       {marquee.length > 0 && (
-        <div className="relative z-[1] overflow-hidden whitespace-nowrap py-3 text-lg font-extrabold uppercase" style={{ backgroundColor: accentColor }}>
+        <div
+          className="relative z-[1] overflow-hidden whitespace-nowrap py-3 text-lg font-extrabold uppercase"
+          style={{ backgroundColor: secondaryColor, color: readableTextColor(secondaryColor) }}
+        >
           <div className="hero-marquee-track inline-flex w-max gap-8" style={{ fontFamily: "var(--font-syne), sans-serif" }}>
             {marquee.map((name, i) => (
               <span key={i}>★ {name}</span>

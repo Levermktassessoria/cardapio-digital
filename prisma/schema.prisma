@@ -141,6 +141,10 @@ model MenuTheme {
   // frase curta em letra cursiva acima do título do hero (ex.: "Boas
   // Festas") — normalmente só usada por temas sazonais
   bannerRibbonText String?
+  // textos separados por vírgula pra faixa que rola sem parar no herói do
+  // layout Estiloso (ex.: "Carnes nobres, Drinks autorais, Sobremesas") —
+  // vazio usa os nomes das categorias do cardápio automaticamente
+  marqueeText String?
 
   primaryColor    String  @default("#111111")
   secondaryColor  String  @default("#ffffff")

@@ -27,6 +27,7 @@ export type ThemeRow = {
   layoutKey: string | null;
   layoutOverrides: unknown;
   bannerRibbonText: string | null;
+  marqueeText: string | null;
 };
 
 export type ResolvedTheme = {
@@ -47,6 +48,7 @@ export type ResolvedTheme = {
   bannerImageUrls: string[];
   layoutKey: string | null;
   bannerRibbonText: string | null;
+  marqueeText: string | null;
 };
 
 type ColorOverrides = Partial<
@@ -85,5 +87,6 @@ export function resolveTheme(layout: ThemeRow | null, seasonal: ThemeRow | null)
     bannerImageUrls: layout.bannerImageUrls,
     layoutKey: layout.layoutKey,
     bannerRibbonText: seasonal ? seasonal.bannerRibbonText : null,
+    marqueeText: layout.marqueeText,
   };
 }

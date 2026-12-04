@@ -233,6 +233,7 @@ export async function applyTheme(themeId: string) {
         layoutKey: theme.layoutKey,
         layoutOverrides: theme.layoutOverrides as Prisma.InputJsonValue | undefined,
         bannerRibbonText: theme.bannerRibbonText,
+        marqueeText: theme.marqueeText,
         primaryColor: theme.primaryColor,
         secondaryColor: theme.secondaryColor,
         backgroundType: theme.backgroundType,
@@ -299,6 +300,7 @@ export async function updateTheme(
     decoration: string;
     bannerType: string;
     bannerText: string;
+    marqueeText: string;
   }
 ) {
   const session = await requireRestaurantSession();
@@ -318,6 +320,7 @@ export async function updateTheme(
       decoration: data.decoration,
       bannerType: data.bannerType,
       bannerText: data.bannerText.trim() || null,
+      marqueeText: data.marqueeText.trim() || null,
     },
   });
   revalidateThemePaths();

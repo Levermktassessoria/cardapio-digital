@@ -151,6 +151,7 @@ export function ThemeEditorForm({
   const [bannerType, setBannerType] = useState(theme.bannerType);
   const [bannerText, setBannerText] = useState(theme.bannerText ?? "");
   const [bannerImageUrls, setBannerImageUrls] = useState<string[]>(theme.bannerImageUrls);
+  const [marqueeText, setMarqueeText] = useState(theme.marqueeText ?? "");
 
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -229,6 +230,7 @@ export function ThemeEditorForm({
       decoration,
       bannerType,
       bannerText,
+      marqueeText,
     });
     setPending(false);
     setSaved(true);
@@ -265,6 +267,7 @@ export function ThemeEditorForm({
     // o tema já tem salvo, pra bater com o formato que o MenuView espera
     layoutKey: theme.layoutKey,
     bannerRibbonText: theme.bannerRibbonText,
+    marqueeText: marqueeText || null,
   };
 
   return (
@@ -310,7 +313,26 @@ export function ThemeEditorForm({
           </div>
 
           <ColorField label="Cor principal (preços, botões, destaques)" value={primaryColor} onChange={setPrimaryColor} />
-          <ColorField label="Cor secundária (detalhes, selos)" value={secondaryColor} onChange={setSecondaryColor} />
+          <ColorField
+            label={theme.layoutKey === "estiloso" ? "Cor secundária (detalhes, selos e faixa rolante)" : "Cor secundária (detalhes, selos)"}
+            value={secondaryColor}
+            onChange={setSecondaryColor}
+          />
+
+          {theme.layoutKey === "estiloso" && (
+            <div>
+              <label className="mb-1 block text-sm text-neutral-600">
+                Textos da faixa rolante do herói (separados por vírgula)
+              </label>
+              <input
+                value={marqueeText}
+                onChange={(e) => setMarqueeText(e.target.value)}
+                placeholder="Ex: Carnes nobres, Drinks autorais, Sobremesas da casa"
+                className="w-full rounded-lg border px-3 py-2 text-sm"
+              />
+              <p className="mt-1 text-xs text-neutral-400">Em branco, usa os nomes das categorias do cardápio.</p>
+            </div>
+          )}
 
           <div className="rounded-lg border p-3">
             <p className="mb-2 text-sm font-medium text-neutral-700">Banner do topo</p>

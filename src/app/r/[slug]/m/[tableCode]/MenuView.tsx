@@ -33,6 +33,9 @@ type MenuThemeView = {
   // frase cursiva acima do título do hero (ex.: "Boas Festas"), vinda do
   // tema sazonal ativo, se algum
   bannerRibbonText: string | null;
+  // textos customizados da faixa rolante do herói Estiloso (separados por
+  // vírgula) — null usa os nomes das categorias automaticamente
+  marqueeText: string | null;
 };
 
 type ModifierOptionView = { id: string; name: string; priceCents: number };
@@ -224,13 +227,7 @@ export function MenuView({
       : theme.backgroundType === "GRADIENT"
         ? { background: `linear-gradient(160deg, ${theme.backgroundColor}, ${theme.backgroundColor2 || theme.backgroundColor})` }
         : { backgroundColor: theme.backgroundColor }
-    : {};
-  // Barras fixas (nav, filtro de categoria) não podem repetir o degradê/
-  // imagem inteiros — cada uma reiniciaria o gradiente na própria altura
-  // pequena, criando "costuras" (parece cardápio cortado em pedaços,
-  // principalmente visível no mockup pequeno). Uma cor sólida (o primeiro
-  // tom do tema) fica contínua visualmente, sem esse efeito.
-  const stickyChromeBg: React.CSSProperties | undefined = theme ? { backgroundColor: theme.backgroundColor } : undefined;
+    : { backgroundColor: "#fafafa" };
   const [categories, setCategories] = useState(initialCategories);
   const [featuredGroups, setFeaturedGroups] = useState(initialFeaturedGroups);
   const [tab, setTab] = useState<"menu" | "pedidos">("menu");
@@ -670,11 +667,15 @@ export function MenuView({
   const translatedBannerText = theme?.bannerText ? tr("MenuTheme", theme.id, "bannerText", theme.bannerText) : null;
 
   return (
-    <div
-      className={`relative ${embedded ? "h-full pb-4" : "min-h-screen pb-28"} ${theme ? "" : "bg-neutral-50"}`}
-      style={pageBackground}
-    >
-      {theme && <ThemeDecorations decoration={theme.decoration} />}
+    <div className={`relative ${embedded ? "min-h-full pb-4" : "min-h-screen pb-28"}`}>
+      {/* Fundo único, fixo atrás de tudo (cor/degradê/imagem) — nunca é
+          repintado por barra nenhuma, então não existe "costura" possível:
+          onde quer que o conteúdo role, é sempre o mesmo fundo contínuo por
+          trás. embedded precisa do truque de transform no PhoneMockup pra
+          "fixed" ficar preso à moldura do celular em vez da janela inteira. */}
+      <div className="pointer-events-none fixed inset-0 z-0" style={pageBackground} />
+      <div className="relative z-[1]">
+        {theme && <ThemeDecorations decoration={theme.decoration} />}
 
       {previewMode && (
         <div className="sticky top-0 z-30 bg-neutral-900 px-4 py-1.5 text-center text-xs font-medium text-white">
@@ -700,6 +701,7 @@ export function MenuView({
               seeMenuLabel={t(lang, "hero_see_menu")}
               onSeeMenu={() => document.getElementById("menu-start")?.scrollIntoView({ behavior: "smooth" })}
               categoryNames={categories.map((c) => tr("MenuCategory", c.id, "name", c.name))}
+              marqueeText={theme.marqueeText}
               address={address}
               openingHoursText={openingHoursText}
             />
@@ -726,8 +728,7 @@ export function MenuView({
 
       <nav
         id="menu-start"
-        className={`sticky top-0 z-20 flex ${theme ? "" : "border-b bg-white"}`}
-        style={stickyChromeBg}
+        className={`sticky top-0 z-20 flex ${theme ? "" : "border-b"}`}
       >
         <button
           className={`flex-1 py-3 text-sm font-medium ${tab === "menu" ? "border-b-2" : "text-neutral-500"}`}
@@ -747,7 +748,7 @@ export function MenuView({
 
       {tab === "menu" && (
         <>
-          <div className={theme ? "space-y-2 p-4" : "space-y-2 border-b bg-white p-4"}>
+          <div className={theme ? "space-y-2 p-4" : "space-y-2 border-b p-4"}>
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -781,7 +782,7 @@ export function MenuView({
                 ? tr("FeaturedGroup", group.id, "description", group.description)
                 : null;
               return (
-                <div key={group.id} className={theme ? "p-4" : "border-b bg-white p-4"}>
+                <div key={group.id} className={theme ? "p-4" : "border-b p-4"}>
                   <div className={sectionIsCentered ? "grid justify-items-center gap-1 text-center" : undefined}>
                     <h2 className={sectionHeadingClassName()} style={sectionHeadingStyle()}>
                       {shelfTitle}
@@ -803,8 +804,7 @@ export function MenuView({
 
           {!isFiltering && (
             <div
-              className={`sticky top-[45px] z-10 flex gap-2 overflow-x-auto px-4 py-2 ${theme ? "" : "border-b bg-white"}`}
-              style={stickyChromeBg}
+              className={`sticky top-[45px] z-10 flex gap-2 overflow-x-auto px-4 py-2 ${theme ? "" : "border-b"}`}
             >
               {categories.map((category) => (
                 <button
@@ -1119,6 +1119,7 @@ export function MenuView({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
