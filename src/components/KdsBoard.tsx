@@ -128,6 +128,27 @@ export function KdsBoard({
   const [cancelSubmitting, setCancelSubmitting] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const tapTimers = useRef<Map<string, number>>(new Map());
+  // Enquanto uma ação (avançar, entregar, cancelar) está em andamento, o
+  // polling de 4s fica pausado — sem isso, uma resposta do polling podia
+  // chegar com o status ainda ANTIGO (antes da mudança ser salva no
+  // servidor) e sobrescrever a atualização otimista, fazendo o card
+  // "voltar" sozinho por um instante.
+  const mutatingRef = useRef(false);
+
+  // Atualiza o status de um ou mais pratos JÁ NA TELA, sem esperar o
+  // servidor responder — o card muda de coluna/soma na hora (parece lento
+  // e "travado" numa cozinha com pressa se precisar esperar a rede pra
+  // cada toque). O load() logo depois confirma com o servidor; se algo
+  // der errado, ele corrige sozinho.
+  function updateItemsLocally(itemIds: string[], changes: Partial<ItemView>) {
+    const idSet = new Set(itemIds);
+    setOrders((prev) =>
+      prev.map((order) => ({
+        ...order,
+        items: order.items.map((i) => (idSet.has(i.id) ? { ...i, ...changes } : i)),
+      }))
+    );
+  }
 
   useEffect(() => {
     const timers = tapTimers.current;
@@ -146,8 +167,11 @@ export function KdsBoard({
   }, [restaurantId]);
 
   // Toque único avança o status normalmente; um segundo toque no mesmo
-  // alvo dentro de 350ms cancela em vez de avançar — só dá pra diferenciar
-  // assim numa tela sem mouse (onDoubleClick não existe de verdade no touch).
+  // alvo dentro da janela cancela em vez de avançar — só dá pra
+  // diferenciar assim numa tela sem mouse (onDoubleClick não existe de
+  // verdade no touch). Janela curta de propósito: numa cozinha com
+  // pressa, o toque pra avançar precisa parecer instantâneo; 220ms ainda
+  // é tempo de sobra pra um segundo toque deliberado.
   function handleTap(key: string, onSingleTap: () => void, onDoubleTap: () => void) {
     const existing = tapTimers.current.get(key);
     if (existing) {
@@ -159,7 +183,7 @@ export function KdsBoard({
     const timeout = window.setTimeout(() => {
       tapTimers.current.delete(key);
       onSingleTap();
-    }, 350);
+    }, 220);
     tapTimers.current.set(key, timeout);
   }
 
@@ -198,9 +222,22 @@ export function KdsBoard({
     if (!cancelFlow) return;
     setCancelSubmitting(true);
     setCancelError(null);
+    mutatingRef.current = true;
     const reasonLabels = cancelReasons
       .filter((r) => cancelFlow.selectedReasonIds.includes(r.id))
       .map((r) => r.label);
+
+    // otimista: marca como cancelado já na tela, antes da resposta do
+    // servidor — se o pedido inteiro, todos os pratos dessa mesa.
+    const order = orders.find((o) => o.id === cancelFlow.orderId);
+    const itemIdsToCancel =
+      cancelFlow.scope === "ORDER"
+        ? (order?.items ?? []).map((i) => i.id)
+        : cancelFlow.itemId
+          ? [cancelFlow.itemId]
+          : [];
+    if (itemIdsToCancel.length > 0) updateItemsLocally(itemIdsToCancel, { status: "CANCELLED" });
+
     try {
       const res =
         cancelFlow.scope === "ORDER"
@@ -222,27 +259,33 @@ export function KdsBoard({
       if (!res.ok) {
         const data = await res.json().catch(() => null);
         setCancelError(data?.error ?? "Não foi possível cancelar. Tente novamente.");
+        await load(true); // desfaz o otimismo, volta pro estado real do servidor
         return;
       }
       setCancelFlow(null);
-      await load();
+      await load(true);
     } finally {
       setCancelSubmitting(false);
+      mutatingRef.current = false;
     }
   }
 
-  const load = useCallback(async () => {
-    const res = await fetch(`/api/orders?restaurantId=${restaurantId}&activeOnly=true`, {
-      cache: "no-store",
-    });
-    if (res.status === 403) {
-      setSuspended(true);
-      return;
-    }
-    if (!res.ok) return;
-    const data = await res.json();
-    setOrders(data.orders);
-  }, [restaurantId]);
+  const load = useCallback(
+    async (force = false) => {
+      if (mutatingRef.current && !force) return;
+      const res = await fetch(`/api/orders?restaurantId=${restaurantId}&activeOnly=true`, {
+        cache: "no-store",
+      });
+      if (res.status === 403) {
+        setSuspended(true);
+        return;
+      }
+      if (!res.ok) return;
+      const data = await res.json();
+      setOrders(data.orders);
+    },
+    [restaurantId]
+  );
 
   useEffect(() => {
     load();
@@ -252,19 +295,45 @@ export function KdsBoard({
 
   async function advanceItem(item: ItemView) {
     const noPrep = item.prepTimeMinutesSnapshot <= 0;
-    if (item.status === "RECEIVED") {
-      await patchItem(item.id, noPrep ? "READY" : "PREPARING");
-    } else if (item.status === "PREPARING") {
-      await patchItem(item.id, "READY");
-    } else if (item.status === "READY") {
-      await patchItem(item.id, "DELIVERED");
+    const nextStatus =
+      item.status === "RECEIVED"
+        ? noPrep
+          ? "READY"
+          : "PREPARING"
+        : item.status === "PREPARING"
+          ? "READY"
+          : item.status === "READY"
+            ? "DELIVERED"
+            : null;
+    if (!nextStatus) return;
+
+    mutatingRef.current = true;
+    const now = new Date().toISOString();
+    updateItemsLocally([item.id], {
+      status: nextStatus,
+      ...(!item.startedAt && nextStatus !== "DELIVERED" ? { startedAt: now } : {}),
+      ...(nextStatus === "READY" ? { readyAt: now } : {}),
+    });
+    try {
+      await patchItem(item.id, nextStatus as "PREPARING" | "READY" | "DELIVERED");
+      await load(true);
+    } finally {
+      mutatingRef.current = false;
     }
-    load();
   }
 
   async function deliverTile(tile: Tile) {
-    await Promise.all(tile.items.map((item) => patchItem(item.id, "DELIVERED")));
-    load();
+    mutatingRef.current = true;
+    updateItemsLocally(
+      tile.items.map((i) => i.id),
+      { status: "DELIVERED" }
+    );
+    try {
+      await Promise.all(tile.items.map((item) => patchItem(item.id, "DELIVERED")));
+      await load(true);
+    } finally {
+      mutatingRef.current = false;
+    }
   }
 
   const tiles = buildTiles(orders, environmentId);

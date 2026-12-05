@@ -572,8 +572,15 @@ export function MenuView({
 
   async function loadOrders() {
     if (previewMode) return;
+    // activeOnly=true — só RECEIVED/PREPARING/READY. Assim que o ambiente
+    // marca como entregue (ou cancela), o pedido some da visão do cliente
+    // automaticamente, como se ele nunca tivesse pedido ali — essencial
+    // numa mesa com rotação: o mesmo QR code é usado por clientes
+    // diferentes ao longo do dia, e um cliente novo nunca pode ver (nem
+    // ser bloqueado por) o pedido de quem já saiu. O dono sempre vê o
+    // histórico completo da mesa em Pedidos, que não usa esse filtro.
     const res = await fetch(
-      `/api/orders?restaurantId=${restaurantId}&tableCode=${tableCode}&activeOnly=false`,
+      `/api/orders?restaurantId=${restaurantId}&tableCode=${tableCode}&activeOnly=true`,
       { cache: "no-store" }
     );
     if (!res.ok) return;
