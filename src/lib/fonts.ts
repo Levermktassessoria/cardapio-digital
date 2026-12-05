@@ -1,91 +1,106 @@
-import {
-  Mountains_of_Christmas,
-  Playfair_Display,
-  Baloo_2,
-  Fredoka,
-  Lora,
-  Syne,
-  Manrope,
-  Cormorant_Garamond,
-  Jost,
-  DM_Serif_Display,
-  Great_Vibes,
-} from "next/font/google";
+import localFont from "next/font/local";
 
-const christmasScript = Mountains_of_Christmas({
-  subsets: ["latin"],
-  weight: "700",
+// Fontes hospedadas localmente em src/fonts (baixadas do Google Fonts) em vez
+// de next/font/google, que faz uma busca ao vivo no Google durante o build —
+// essa busca às vezes falha de forma intermitente na Vercel (erro
+// "Cannot read properties of null" no loader do next/font), derrubando o
+// build de produção mesmo sem nenhuma mudança no código. Hospedando os
+// arquivos .woff2 no próprio repositório, o build deixa de depender dessa
+// chamada externa.
+
+const christmasScript = localFont({
+  src: [{ path: "../fonts/mountains-of-christmas/700-normal.woff2", weight: "700", style: "normal" }],
   variable: "--font-christmas-script",
+  display: "swap",
 });
 
-const newYearElegant = Playfair_Display({
-  subsets: ["latin"],
-  weight: "700",
-  style: "italic",
+const newYearElegant = localFont({
+  src: [{ path: "../fonts/playfair-display/700-italic.woff2", weight: "700", style: "italic" }],
   variable: "--font-new-year-elegant",
+  display: "swap",
 });
 
-const easterSoft = Baloo_2({
-  subsets: ["latin"],
-  weight: "700",
+const easterSoft = localFont({
+  src: [{ path: "../fonts/baloo-2/700-normal.woff2", weight: "700", style: "normal" }],
   variable: "--font-easter-soft",
+  display: "swap",
 });
 
-const carnivalFun = Fredoka({
-  subsets: ["latin"],
-  weight: "600",
+const carnivalFun = localFont({
+  src: [{ path: "../fonts/fredoka/600-normal.woff2", weight: "600", style: "normal" }],
   variable: "--font-carnival-fun",
+  display: "swap",
 });
 
-const serifBody = Lora({
-  subsets: ["latin"],
-  weight: "400",
+const serifBody = localFont({
+  src: [{ path: "../fonts/lora/400-normal.woff2", weight: "400", style: "normal" }],
   variable: "--font-serif-body",
+  display: "swap",
 });
 
 // Layout Estiloso — urbano, ousado
-const syne = Syne({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
+const syne = localFont({
+  src: [
+    { path: "../fonts/syne/600-normal.woff2", weight: "600", style: "normal" },
+    { path: "../fonts/syne/700-normal.woff2", weight: "700", style: "normal" },
+    { path: "../fonts/syne/800-normal.woff2", weight: "800", style: "normal" },
+  ],
   variable: "--font-syne",
+  display: "swap",
 });
-const manrope = Manrope({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
+const manrope = localFont({
+  src: [
+    { path: "../fonts/manrope/400-normal.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/manrope/500-normal.woff2", weight: "500", style: "normal" },
+    { path: "../fonts/manrope/700-normal.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-manrope",
+  display: "swap",
 });
 
 // Layout Luxo — sofisticado, calmo
-const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["500", "600"],
-  style: ["normal", "italic"],
+const cormorant = localFont({
+  src: [
+    { path: "../fonts/cormorant-garamond/500-normal.woff2", weight: "500", style: "normal" },
+    { path: "../fonts/cormorant-garamond/600-normal.woff2", weight: "600", style: "normal" },
+    { path: "../fonts/cormorant-garamond/500-italic.woff2", weight: "500", style: "italic" },
+    { path: "../fonts/cormorant-garamond/600-italic.woff2", weight: "600", style: "italic" },
+  ],
   variable: "--font-cormorant",
+  display: "swap",
 });
-const jost = Jost({
-  subsets: ["latin"],
-  weight: ["300", "400", "500"],
+const jost = localFont({
+  src: [
+    { path: "../fonts/jost/300-normal.woff2", weight: "300", style: "normal" },
+    { path: "../fonts/jost/400-normal.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/jost/500-normal.woff2", weight: "500", style: "normal" },
+  ],
   variable: "--font-jost",
+  display: "swap",
 });
 
 // Layout Clássico — bistrô tradicional
-const dmSerif = DM_Serif_Display({
-  subsets: ["latin"],
-  weight: "400",
+const dmSerif = localFont({
+  src: [{ path: "../fonts/dm-serif-display/400-normal.woff2", weight: "400", style: "normal" }],
   variable: "--font-dm-serif",
+  display: "swap",
 });
-const lora = Lora({
-  subsets: ["latin"],
-  weight: ["400", "600"],
-  style: ["normal", "italic"],
+const lora = localFont({
+  src: [
+    { path: "../fonts/lora/400-normal.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/lora/600-normal.woff2", weight: "600", style: "normal" },
+    { path: "../fonts/lora/400-italic.woff2", weight: "400", style: "italic" },
+    { path: "../fonts/lora/600-italic.woff2", weight: "600", style: "italic" },
+  ],
   variable: "--font-lora",
+  display: "swap",
 });
 
 // Faixa cursiva dos temas sazonais (ex.: "Boas Festas")
-const greatVibes = Great_Vibes({
-  subsets: ["latin"],
-  weight: "400",
+const greatVibes = localFont({
+  src: [{ path: "../fonts/great-vibes/400-normal.woff2", weight: "400", style: "normal" }],
   variable: "--font-great-vibes",
+  display: "swap",
 });
 
 // Chave guardada em MenuTheme (categoryTitleFont/productTitleFont/

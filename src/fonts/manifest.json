@@ -1,0 +1,139 @@
+{
+  "mountains-of-christmas": [
+    {
+      "weight": 700,
+      "style": "normal",
+      "file": "mountains-of-christmas/700-normal.woff2"
+    }
+  ],
+  "playfair-display": [
+    {
+      "weight": 700,
+      "style": "italic",
+      "file": "playfair-display/700-italic.woff2"
+    }
+  ],
+  "baloo-2": [
+    {
+      "weight": 700,
+      "style": "normal",
+      "file": "baloo-2/700-normal.woff2"
+    }
+  ],
+  "fredoka": [
+    {
+      "weight": 600,
+      "style": "normal",
+      "file": "fredoka/600-normal.woff2"
+    }
+  ],
+  "lora": [
+    {
+      "weight": 400,
+      "style": "normal",
+      "file": "lora/400-normal.woff2"
+    },
+    {
+      "weight": 600,
+      "style": "normal",
+      "file": "lora/600-normal.woff2"
+    },
+    {
+      "weight": 400,
+      "style": "italic",
+      "file": "lora/400-italic.woff2"
+    },
+    {
+      "weight": 600,
+      "style": "italic",
+      "file": "lora/600-italic.woff2"
+    }
+  ],
+  "syne": [
+    {
+      "weight": 600,
+      "style": "normal",
+      "file": "syne/600-normal.woff2"
+    },
+    {
+      "weight": 700,
+      "style": "normal",
+      "file": "syne/700-normal.woff2"
+    },
+    {
+      "weight": 800,
+      "style": "normal",
+      "file": "syne/800-normal.woff2"
+    }
+  ],
+  "manrope": [
+    {
+      "weight": 400,
+      "style": "normal",
+      "file": "manrope/400-normal.woff2"
+    },
+    {
+      "weight": 500,
+      "style": "normal",
+      "file": "manrope/500-normal.woff2"
+    },
+    {
+      "weight": 700,
+      "style": "normal",
+      "file": "manrope/700-normal.woff2"
+    }
+  ],
+  "cormorant-garamond": [
+    {
+      "weight": 500,
+      "style": "normal",
+      "file": "cormorant-garamond/500-normal.woff2"
+    },
+    {
+      "weight": 600,
+      "style": "normal",
+      "file": "cormorant-garamond/600-normal.woff2"
+    },
+    {
+      "weight": 500,
+      "style": "italic",
+      "file": "cormorant-garamond/500-italic.woff2"
+    },
+    {
+      "weight": 600,
+      "style": "italic",
+      "file": "cormorant-garamond/600-italic.woff2"
+    }
+  ],
+  "jost": [
+    {
+      "weight": 300,
+      "style": "normal",
+      "file": "jost/300-normal.woff2"
+    },
+    {
+      "weight": 400,
+      "style": "normal",
+      "file": "jost/400-normal.woff2"
+    },
+    {
+      "weight": 500,
+      "style": "normal",
+      "file": "jost/500-normal.woff2"
+    }
+  ],
+  "dm-serif-display": [
+    {
+      "weight": 400,
+      "style": "normal",
+      "file": "dm-serif-display/400-normal.woff2"
+    }
+  ],
+  "great-vibes": [
+    {
+      "weight": 400,
+      "style": "normal",
+      "file": "great-vibes/400-normal.woff2"
+    }
+  ]
+}
