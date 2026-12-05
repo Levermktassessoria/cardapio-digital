@@ -398,6 +398,13 @@ export function MenuView({
   // ser salva no servidor) e sobrescrever a quantidade certa na tela,
   // fazendo o número "voltar" sozinho por um instante.
   const cartMutatingRef = useRef(false);
+  // Sequência da última chamada a loadOrders() disparada — com polling de
+  // 5s mais chamadas manuais (após enviar/cancelar pedido), duas respostas
+  // podem chegar fora de ordem (a mais lenta, com dado mais antigo, pousando
+  // DEPOIS da mais recente) e sobrescrever o estado certo com um pedido já
+  // entregue "ressuscitado". Só aplica a resposta se ainda for a última
+  // chamada feita.
+  const ordersRequestIdRef = useRef(0);
 
   async function loadCart(force = false) {
     if (previewMode || (cartMutatingRef.current && !force)) return;
@@ -579,12 +586,14 @@ export function MenuView({
     // diferentes ao longo do dia, e um cliente novo nunca pode ver (nem
     // ser bloqueado por) o pedido de quem já saiu. O dono sempre vê o
     // histórico completo da mesa em Pedidos, que não usa esse filtro.
+    const requestId = ++ordersRequestIdRef.current;
     const res = await fetch(
       `/api/orders?restaurantId=${restaurantId}&tableCode=${tableCode}&activeOnly=true`,
       { cache: "no-store" }
     );
     if (!res.ok) return;
     const data = await res.json();
+    if (requestId !== ordersRequestIdRef.current) return; // resposta antiga, descarta
     setOrders(data.orders);
   }
 

@@ -134,6 +134,11 @@ export function KdsBoard({
   // servidor) e sobrescrever a atualização otimista, fazendo o card
   // "voltar" sozinho por um instante.
   const mutatingRef = useRef(false);
+  // Sequência da última chamada a load() disparada — com polling de 4s mais
+  // chamadas manuais (force=true após cada ação), duas respostas podem
+  // chegar fora de ordem e a mais antiga sobrescrever o estado certo. Só
+  // aplica a resposta se ainda for a última chamada feita.
+  const loadRequestIdRef = useRef(0);
 
   // Atualiza o status de um ou mais pratos JÁ NA TELA, sem esperar o
   // servidor responder — o card muda de coluna/soma na hora (parece lento
@@ -273,6 +278,7 @@ export function KdsBoard({
   const load = useCallback(
     async (force = false) => {
       if (mutatingRef.current && !force) return;
+      const requestId = ++loadRequestIdRef.current;
       const res = await fetch(`/api/orders?restaurantId=${restaurantId}&activeOnly=true`, {
         cache: "no-store",
       });
@@ -282,6 +288,7 @@ export function KdsBoard({
       }
       if (!res.ok) return;
       const data = await res.json();
+      if (requestId !== loadRequestIdRef.current) return; // resposta antiga, descarta
       setOrders(data.orders);
     },
     [restaurantId]
@@ -389,7 +396,7 @@ export function KdsBoard({
                             ? () => handleTap(`tile-${tile.key}`, () => {}, () => openOrderCancelFlow(tile.orderId))
                             : undefined
                       }
-                      className={`rounded-lg border-2 p-3 ${
+                      className={`touch-manipulation rounded-lg border-2 p-3 ${
                         isReady ? "cursor-pointer border-green-300 hover:border-green-400" : "border-neutral-200"
                       }`}
                     >
@@ -429,7 +436,7 @@ export function KdsBoard({
                                   () => openItemCancelFlow(tile.orderId, item)
                                 );
                               }}
-                              className={`flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-md border p-2.5 ${
+                              className={`flex touch-manipulation cursor-pointer flex-wrap items-center justify-between gap-2 rounded-md border p-2.5 ${
                                 item.status === "READY"
                                   ? "border-green-300 bg-green-50 hover:bg-green-100"
                                   : late
