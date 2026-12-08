@@ -6,6 +6,7 @@ import { SignOutButton } from "./SignOutButton";
 import { NotificationBell } from "./NotificationBell";
 import { RestaurantSwitcher } from "@/components/RestaurantSwitcher";
 import { ClientRestaurantPicker } from "@/components/ClientRestaurantPicker";
+import { PermissionErrorToast } from "@/components/PermissionErrorToast";
 import { AdminSidebarNavItem } from "./AdminSidebarNavItem";
 
 const BASE_NAV: { href: string; label: string; children?: { href: string; label: string }[] }[] = [
@@ -157,6 +158,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </nav>
         <main className="min-w-0 flex-1 p-4">{children}</main>
       </div>
+      <PermissionErrorToast />
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { requireFeatureAction } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
 
 // Criação em lote depois da revisão humana do que a IA extraiu do PDF —
@@ -30,7 +30,7 @@ export type ReviewedCategory = z.infer<typeof ReviewedCategorySchema>;
 export async function importExtractedMenu(
   rawCategories: ReviewedCategory[]
 ): Promise<{ ok: true; categoriesCreated: number; itemsCreated: number } | { ok: false; error: string }> {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const restaurantId = session.user.restaurantId;
 
   const parsed = ImportPayloadSchema.safeParse(rawCategories);

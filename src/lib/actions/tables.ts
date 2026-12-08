@@ -3,7 +3,7 @@
 import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { requireRestaurantSession, requireFeatureAction } from "@/lib/session";
 
 function slugifyCode(input: string) {
   return input
@@ -185,8 +185,11 @@ export async function releaseTable(tableId: string) {
 // uma mesa física (sem QR code, não aparece em Mesas/QR codes), existe só
 // pra dar um tableCode válido pros pedidos feitos pelo balcão. Idempotente:
 // cria na primeira vez, depois sempre reaproveita a mesma linha.
+// Único uso é a página "Fazer pedido manualmente", que fica dentro do
+// menu Cardápio (não Mesas) — por isso checa permissão de "cardapio", não
+// "mesas", mesmo criando uma linha em Table.
 export async function ensureStaffOrderTable() {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const existing = await prisma.table.findFirst({
     where: { restaurantId: session.user.restaurantId, isStaffOrderTable: true },
   });

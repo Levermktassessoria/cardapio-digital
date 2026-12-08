@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getRestaurantFilter } from "@/lib/session";
+import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { getOwnTheme } from "@/lib/actions/menu-themes";
 import {
   getRestaurantMenuBySlug,
@@ -13,6 +13,7 @@ import { ThemeEditorForm } from "./ThemeEditorForm";
 export default async function ThemeEditorPage({ params }: { params: { themeId: string } }) {
   const ctx = await getRestaurantFilter();
   if (!ctx.restaurantId) return <SearchClientPlaceholder what="o editor de modelo" />;
+  await requireFeaturePage("cardapio");
 
   const theme = await getOwnTheme(params.themeId);
   if (!theme) notFound();

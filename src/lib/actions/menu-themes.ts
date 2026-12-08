@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { requireFeatureAction } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
 
 function revalidateThemePaths() {
@@ -179,7 +179,7 @@ export async function ensurePresetThemes() {
 }
 
 export async function listThemesForGallery() {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "view");
   const [presets, own, restaurant] = await Promise.all([
     prisma.menuTheme.findMany({ where: { isPreset: true }, orderBy: { createdAt: "asc" } }),
     prisma.menuTheme.findMany({
@@ -195,7 +195,7 @@ export async function listThemesForGallery() {
 }
 
 export async function getOwnTheme(themeId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "view");
   return prisma.menuTheme.findFirst({
     where: { id: themeId, restaurantId: session.user.restaurantId },
   });
@@ -204,7 +204,7 @@ export async function getOwnTheme(themeId: string) {
 // Pra pré-visualizar antes de usar — pode ser um modelo pronto (de qualquer
 // restaurante) ou um próprio; só não deixa ver modelo de outro restaurante.
 export async function getThemeForPreview(themeId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "view");
   const theme = await prisma.menuTheme.findUnique({ where: { id: themeId } });
   if (!theme) return null;
   if (!theme.isPreset && theme.restaurantId !== session.user.restaurantId) return null;
@@ -215,7 +215,7 @@ export async function getThemeForPreview(themeId: string) {
 // própria do restaurante (pra ele editar sem afetar o original); se já for
 // um tema próprio (ou já usado antes), só marca como ativo.
 export async function applyTheme(themeId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const theme = await prisma.menuTheme.findUnique({ where: { id: themeId } });
   if (!theme) throw new Error("Modelo não encontrado");
   if (theme.restaurantId && theme.restaurantId !== session.user.restaurantId) {
@@ -278,7 +278,7 @@ export async function applyTheme(themeId: string) {
 // Criar um modelo do zero é só um rascunho — nunca troca o que está em uso
 // sozinho. Só vira ativo se o dono clicar em "Usar este modelo" depois.
 export async function createBlankTheme(name: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const theme = await prisma.menuTheme.create({
     data: {
       restaurantId: session.user.restaurantId,
@@ -315,7 +315,7 @@ export async function updateTheme(
     filterTextColor: string | null;
   }
 ) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.menuTheme.updateMany({
     where: { id: themeId, restaurantId: session.user.restaurantId },
     data: {
@@ -345,7 +345,7 @@ export async function updateTheme(
 }
 
 export async function setThemeBackgroundImage(themeId: string, url: string | null) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.menuTheme.updateMany({
     where: { id: themeId, restaurantId: session.user.restaurantId },
     data: { backgroundImageUrl: url },
@@ -354,7 +354,7 @@ export async function setThemeBackgroundImage(themeId: string, url: string | nul
 }
 
 export async function addThemeBannerImage(themeId: string, url: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const theme = await prisma.menuTheme.findFirst({
     where: { id: themeId, restaurantId: session.user.restaurantId },
   });
@@ -367,7 +367,7 @@ export async function addThemeBannerImage(themeId: string, url: string) {
 }
 
 export async function removeThemeBannerImage(themeId: string, url: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const theme = await prisma.menuTheme.findFirst({
     where: { id: themeId, restaurantId: session.user.restaurantId },
   });
@@ -382,7 +382,7 @@ export async function removeThemeBannerImage(themeId: string, url: string) {
 // Volta pro cardápio padrão, sem nenhum tema — o tema em si continua
 // existindo (reversível, pode reativar depois).
 export async function deactivateTheme() {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.restaurant.update({
     where: { id: session.user.restaurantId },
     data: { activeMenuThemeId: null },
@@ -391,7 +391,7 @@ export async function deactivateTheme() {
 }
 
 export async function deleteTheme(themeId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.restaurant.updateMany({
     where: { id: session.user.restaurantId, activeMenuThemeId: themeId },
     data: { activeMenuThemeId: null },

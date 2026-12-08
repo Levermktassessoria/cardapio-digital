@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { requireFeatureAction } from "@/lib/session";
 
 function parsePriceEuros(value: string): number {
   const parsed = parseFloat(value.replace(",", "."));
@@ -13,7 +13,7 @@ function parsePriceEuros(value: string): number {
 // quais pratos cada grupo já está ligado — usada na página de Cardápio
 // (gestão geral, pra poder vincular por categoria inteira ou por prato).
 export async function listModifierGroups() {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const groups = await prisma.modifierGroup.findMany({
     where: { restaurantId: session.user.restaurantId },
     orderBy: { order: "asc" },
@@ -30,7 +30,7 @@ export async function listModifierGroups() {
 // modificadores pra vincular um grupo numa categoria inteira ou num prato
 // específico, sem precisar abrir cada produto um por um.
 export async function listCategoriesWithItems() {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   return prisma.menuCategory.findMany({
     where: { restaurantId: session.user.restaurantId },
     orderBy: { order: "asc" },
@@ -43,7 +43,7 @@ export async function listCategoriesWithItems() {
 // Vincula/desvincula um grupo a TODOS os pratos que estão hoje numa
 // categoria — atalho pra não precisar entrar prato por prato.
 export async function setCategoryModifierGroup(categoryId: string, groupId: string, attach: boolean) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const [category, group] = await Promise.all([
     prisma.menuCategory.findFirst({
       where: { id: categoryId, restaurantId: session.user.restaurantId },
@@ -69,7 +69,7 @@ export async function setCategoryModifierGroup(categoryId: string, groupId: stri
 // Mesma lista, mas já marcando quais grupos estão ligados a UM produto
 // específico — usada no painel "Adicionar modificador" dentro do produto.
 export async function listModifierGroupsForItem(menuItemId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const [groups, links] = await Promise.all([
     prisma.modifierGroup.findMany({
       where: { restaurantId: session.user.restaurantId },
@@ -86,7 +86,7 @@ export async function listModifierGroupsForItem(menuItemId: string) {
 }
 
 export async function createModifierGroup(name: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   if (name.trim().length < 2) throw new Error("Nome inválido");
   const count = await prisma.modifierGroup.count({ where: { restaurantId: session.user.restaurantId } });
   const group = await prisma.modifierGroup.create({
@@ -105,7 +105,7 @@ export async function updateModifierGroup(
     pricingMode: "ADDITIVE" | "ABSOLUTE";
   }
 ) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.modifierGroup.updateMany({
     where: { id: groupId, restaurantId: session.user.restaurantId },
     data: {
@@ -119,7 +119,7 @@ export async function updateModifierGroup(
 }
 
 export async function deleteModifierGroup(groupId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.modifierGroup.deleteMany({
     where: { id: groupId, restaurantId: session.user.restaurantId },
   });
@@ -127,7 +127,7 @@ export async function deleteModifierGroup(groupId: string) {
 }
 
 export async function createModifierOption(groupId: string, name: string, priceEuros: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const group = await prisma.modifierGroup.findFirst({
     where: { id: groupId, restaurantId: session.user.restaurantId },
   });
@@ -145,7 +145,7 @@ export async function updateModifierOption(
   optionId: string,
   data: { name: string; priceEuros: string; isAvailable: boolean }
 ) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.modifierOption.updateMany({
     where: { id: optionId, group: { restaurantId: session.user.restaurantId } },
     data: {
@@ -158,7 +158,7 @@ export async function updateModifierOption(
 }
 
 export async function deleteModifierOption(optionId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.modifierOption.deleteMany({
     where: { id: optionId, group: { restaurantId: session.user.restaurantId } },
   });
@@ -166,7 +166,7 @@ export async function deleteModifierOption(optionId: string) {
 }
 
 export async function setItemModifierGroup(menuItemId: string, groupId: string, attach: boolean) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const [menuItem, group] = await Promise.all([
     prisma.menuItem.findFirst({ where: { id: menuItemId, restaurantId: session.user.restaurantId } }),
     prisma.modifierGroup.findFirst({ where: { id: groupId, restaurantId: session.user.restaurantId } }),
