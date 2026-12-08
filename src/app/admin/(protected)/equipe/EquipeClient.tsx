@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   createCargo,
@@ -370,6 +370,14 @@ function EmployeesSection({
   const [cargoId, setCargoId] = useState(cargos[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  // Se um cargo for criado depois que esse formulário já estava montado (ex:
+  // cria o cargo primeiro, sem recarregar a página, e já tenta criar um
+  // funcionário em seguida), o estado inicial do useState acima não se
+  // atualiza sozinho — sem isso, cargoId ficava preso em "" pra sempre.
+  useEffect(() => {
+    if (!cargoId && cargos[0]) setCargoId(cargos[0].id);
+  }, [cargos, cargoId]);
 
   async function submitCreate(e: React.FormEvent) {
     e.preventDefault();

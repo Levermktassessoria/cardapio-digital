@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getRestaurantFilter } from "@/lib/session";
+import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { tableOrderStatus } from "@/lib/order-analytics";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
 import { FloorPlanCanvas } from "./FloorPlanCanvas";
@@ -12,6 +12,7 @@ export default async function MesasPage({
   const { filtro } = searchParams;
   const ctx = await getRestaurantFilter();
   if (!ctx.restaurantId) return <SearchClientPlaceholder what="as mesas" />;
+  await requireFeaturePage("mesas");
   const { restaurantId } = ctx;
 
   const [areas, tables, activeOrders] = await Promise.all([
