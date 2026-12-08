@@ -43,9 +43,14 @@ export function CategoryEditForm({
   }
 
   function confirmDelete() {
-    setDeleting(false);
+    // Mantém o diálogo aberto (com o botão mostrando "Excluindo...") até a
+    // ação terminar, em vez de fechar na hora — excluir uma categoria com
+    // muitos pratos junto pode demorar (apaga tudo em cascata), e sem esse
+    // feedback a tela ficava parada sem nenhum sinal de que algo estava
+    // acontecendo.
     startTransition(async () => {
       await deleteCategory(categoryId);
+      setDeleting(false);
       router.refresh();
     });
   }
@@ -146,15 +151,17 @@ export function CategoryEditForm({
             <div className="mt-5 flex gap-2">
               <button
                 onClick={() => setDeleting(false)}
-                className="flex-1 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700"
+                disabled={pending}
+                className="flex-1 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700 disabled:opacity-60"
               >
                 Cancelar
               </button>
               <button
                 onClick={confirmDelete}
-                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white"
+                disabled={pending}
+                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
               >
-                Excluir
+                {pending ? "Excluindo…" : "Excluir"}
               </button>
             </div>
           </div>

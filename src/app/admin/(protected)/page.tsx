@@ -189,15 +189,20 @@ export default async function DashboardPage({
   // partir de quando a cozinha/balcão clicou em "iniciar preparo" nele)
   const punctualityByItem = new Map<string, { name: string; total: number; onTime: number }>();
   for (const item of itemsWithPrepTime) {
+    // prato pode ter sido apagado do cardápio depois do pedido — nesse caso
+    // menuItemId vem null, então agrupa pelo nome snapshot (mesmo critério
+    // já usado em dishKey acima) pra não misturar pratos diferentes na
+    // mesma linha
+    const dishKey = item.menuItemId ?? item.nameSnapshot;
     const durationMinutes = (item.readyAt!.getTime() - item.startedAt!.getTime()) / 60000;
-    const entry = punctualityByItem.get(item.menuItemId) ?? {
+    const entry = punctualityByItem.get(dishKey) ?? {
       name: item.nameSnapshot,
       total: 0,
       onTime: 0,
     };
     entry.total += 1;
     if (durationMinutes <= item.prepTimeMinutesSnapshot) entry.onTime += 1;
-    punctualityByItem.set(item.menuItemId, entry);
+    punctualityByItem.set(dishKey, entry);
   }
   const punctualityRows = Array.from(punctualityByItem.entries())
     .map(([id, v]) => ({ id, ...v, rate: v.total > 0 ? (v.onTime / v.total) * 100 : 0 }))
@@ -285,7 +290,7 @@ export default async function DashboardPage({
         {topSold.length === 0 && <p className="text-sm text-neutral-500">Sem pedidos nesse período.</p>}
         <ol className="space-y-2">
           {topSold.map((item, i) => (
-            <li key={item.menuItemId} className="flex items-center justify-between text-sm">
+            <li key={`${item.menuItemId}-${item.nameSnapshot}`} className="flex items-center justify-between text-sm">
               <span>
                 {i + 1}. {item.nameSnapshot}
               </span>

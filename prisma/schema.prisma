@@ -685,8 +685,13 @@ model OrderItem {
   orderId String
   order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
-  menuItemId String
-  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  // id some se o prato for apagado do cardápio depois — o pedido já feito
+  // continua mostrando certo porque nunca dependeu do MenuItem sobreviver,
+  // só dos campos snapshot acima (mesmo espírito do environmentIdSnapshot).
+  // Sem isso, apagar uma categoria/prato que já foi pedido alguma vez
+  // travava com erro de chave estrangeira.
+  menuItemId String?
+  menuItem   MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
 
   modifiers OrderItemModifier[]
 }
