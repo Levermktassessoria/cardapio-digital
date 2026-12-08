@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { tableOrderStatus } from "@/lib/order-analytics";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 // Polled pela planta de mesas (admin) a cada poucos segundos — status ao
-// vivo de cada mesa (pedido em aberto, chamando empregado, pedindo conta).
-// Separado de /api/tables/calls (usado pelo KdsBoard) de propósito, pra não
-// arriscar mudar o formato de uma rota que a cozinha/balcão já dependem.
+// vivo de cada mesa (pedido em aberto, chamando empregado, pedindo conta,
+// sessão). Separado de /api/tables/calls (usado pelo KdsBoard) de
+// propósito, pra não arriscar mudar o formato de uma rota que a
+// cozinha/balcão já dependem.
 export async function GET(req: NextRequest) {
   const restaurantId = req.nextUrl.searchParams.get("restaurantId");
   if (!restaurantId) {
@@ -24,18 +26,35 @@ export async function GET(req: NextRequest) {
         floorAreaId: true,
         posX: true,
         posY: true,
+        shape: true,
         callWaiterAt: true,
         requestBillAt: true,
+        sessionStatus: true,
       },
     }),
+    // sem distinct: uma mesa pode ter mais de um pedido ativo ao mesmo
+    // tempo (segunda rodada enquanto a primeira ainda está no forno) — o
+    // "pior" status entre eles é que decide a cor da mesa.
     prisma.order.findMany({
       where: { restaurantId, status: { notIn: ["DELIVERED", "CANCELLED"] } },
-      select: { tableId: true },
-      distinct: ["tableId"],
+      select: { tableId: true, status: true },
     }),
   ]);
 
-  const activeTableIds = new Set(activeOrders.map((o) => o.tableId));
+  // PENDING_CONFIRMATION não conta pra cor — o pedido ainda nem chegou na
+  // cozinha de verdade, não é "a pedir" nesse sentido.
+  const statusesByTable = new Map<string, Set<string>>();
+  for (const o of activeOrders) {
+    if (o.status === "PENDING_CONFIRMATION") continue;
+    const set = statusesByTable.get(o.tableId) ?? new Set<string>();
+    set.add(o.status);
+    statusesByTable.set(o.tableId, set);
+  }
+
+  function orderStatusFor(tableId: string) {
+    const statuses = statusesByTable.get(tableId);
+    return tableOrderStatus(statuses ? Array.from(statuses) : []);
+  }
 
   return NextResponse.json({
     tables: tables.map((t) => ({
@@ -45,9 +64,11 @@ export async function GET(req: NextRequest) {
       floorAreaId: t.floorAreaId,
       posX: t.posX,
       posY: t.posY,
+      shape: t.shape,
       callWaiterAt: t.callWaiterAt,
       requestBillAt: t.requestBillAt,
-      hasActiveOrder: activeTableIds.has(t.id),
+      sessionStatus: t.sessionStatus,
+      orderStatus: orderStatusFor(t.id),
     })),
   });
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useControls } from "react-zoom-pan-pinch";
-import { deleteTable, renameTable } from "@/lib/actions/tables";
+import { deleteTable, renameTable, updateTableShape } from "@/lib/actions/tables";
 
 export type TableMarkerView = {
   id: string;
@@ -10,9 +10,29 @@ export type TableMarkerView = {
   label: string;
   posX: number;
   posY: number;
-  hasActiveOrder: boolean;
+  shape: "ROUND" | "SQUARE";
   callWaiterAt: string | null;
   requestBillAt: string | null;
+  sessionStatus: "LIVRE" | "PENDENTE" | "ABERTA";
+  orderStatus: "LIVRE" | "A_PEDIR" | "OCUPADA";
+};
+
+const ORDER_STATUS_LABEL: Record<TableMarkerView["orderStatus"], string> = {
+  LIVRE: "Livre",
+  A_PEDIR: "A pedir",
+  OCUPADA: "Ocupada",
+};
+
+const ORDER_STATUS_CLASS: Record<TableMarkerView["orderStatus"], string> = {
+  LIVRE: "border-green-300 bg-green-50 text-green-700",
+  A_PEDIR: "border-orange-300 bg-orange-50 text-orange-700",
+  OCUPADA: "border-red-300 bg-red-50 text-red-700",
+};
+
+const ORDER_STATUS_LABEL_CLASS: Record<TableMarkerView["orderStatus"], string> = {
+  LIVRE: "text-green-700",
+  A_PEDIR: "text-orange-700",
+  OCUPADA: "text-red-700",
 };
 
 // Limiar de movimento antes de considerar "arrastando" em vez de "toque" —
@@ -29,6 +49,7 @@ export function TableMarker({
   onStartRename,
   onFinishRename,
   onDeleted,
+  onShapeChanged,
 }: {
   table: TableMarkerView;
   onDragEnd: (tableId: string, posX: number, posY: number) => void;
@@ -36,6 +57,7 @@ export function TableMarker({
   onStartRename: (tableId: string) => void;
   onFinishRename: (tableId: string, label: string) => void;
   onDeleted: (tableId: string) => void;
+  onShapeChanged: (tableId: string, shape: "ROUND" | "SQUARE") => void;
 }) {
   const { clientToContent } = useControls();
   const posRef = useRef({ x: table.posX, y: table.posY });
@@ -104,15 +126,23 @@ export function TableMarker({
   }
 
   async function handleDelete() {
-    const warn = table.hasActiveOrder
-      ? "Essa mesa tem pedido em aberto. Remover mesmo assim? O QR code impresso deixará de funcionar."
-      : "Remover esta mesa? O QR code impresso deixará de funcionar.";
+    const warn =
+      table.orderStatus !== "LIVRE"
+        ? "Essa mesa tem pedido em aberto. Remover mesmo assim? O QR code impresso deixará de funcionar."
+        : "Remover esta mesa? O QR code impresso deixará de funcionar.";
     if (!confirm(warn)) return;
     await deleteTable(table.id);
     onDeleted(table.id);
   }
 
+  async function handleSetShape(shape: "ROUND" | "SQUARE") {
+    if (shape === table.shape) return;
+    await updateTableShape(table.id, shape);
+    onShapeChanged(table.id, shape);
+  }
+
   const hasCall = !!table.callWaiterAt || !!table.requestBillAt;
+  const shapeClass = table.shape === "SQUARE" ? "rounded-xl" : "rounded-full";
 
   return (
     <div
@@ -124,12 +154,8 @@ export function TableMarker({
       onPointerUp={onPointerUp}
     >
       <div
-        className={`flex h-16 w-16 cursor-grab items-center justify-center rounded-full border-2 text-center text-xs font-medium shadow-sm active:cursor-grabbing ${
-          hasCall
-            ? "border-amber-400 bg-amber-50 text-amber-800"
-            : table.hasActiveOrder
-              ? "border-indigo-300 bg-indigo-50 text-indigo-700"
-              : "border-neutral-300 bg-white text-neutral-700"
+        className={`flex h-16 w-16 cursor-grab items-center justify-center border-2 text-center text-xs font-medium shadow-sm active:cursor-grabbing ${shapeClass} ${
+          hasCall ? "border-amber-400 bg-amber-50 text-amber-800" : ORDER_STATUS_CLASS[table.orderStatus]
         }`}
       >
         {isEditing ? (
@@ -149,8 +175,13 @@ export function TableMarker({
           <span className="px-1 leading-tight">{table.label}</span>
         )}
       </div>
+
+      <span className={`mt-1 text-[10px] font-medium ${ORDER_STATUS_LABEL_CLASS[table.orderStatus]}`}>
+        {ORDER_STATUS_LABEL[table.orderStatus]}
+      </span>
+
       {hasCall && (
-        <span className="mt-1 rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
+        <span className="mt-0.5 rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
           {table.callWaiterAt ? "🔔" : ""} {table.requestBillAt ? "🧾" : ""}
         </span>
       )}
@@ -170,6 +201,20 @@ export function TableMarker({
           >
             ✏️ Renomear
           </button>
+          <div className="flex gap-1 px-2 py-1.5">
+            <button
+              onClick={() => handleSetShape("ROUND")}
+              className={`flex-1 rounded-lg border py-1 text-xs ${table.shape === "ROUND" ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"}`}
+            >
+              ⭕ Redonda
+            </button>
+            <button
+              onClick={() => handleSetShape("SQUARE")}
+              className={`flex-1 rounded-lg border py-1 text-xs ${table.shape === "SQUARE" ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"}`}
+            >
+              ⬜ Quadrada
+            </button>
+          </div>
           <a
             href={`/admin/mesas-imprimir?tableId=${table.id}`}
             target="_blank"

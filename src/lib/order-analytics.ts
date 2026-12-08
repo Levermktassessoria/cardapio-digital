@@ -33,6 +33,19 @@ export function isOrderLate(order: { items: ItemTiming[] }): boolean {
   return order.items.some(isItemLate);
 }
 
+// Cor/status da mesa na planta — "o pior pedido ganha": se algum pedido
+// ativo já está em preparo/pronto, a mesa fica "ocupada" (vermelho), senão
+// se tem pedido recém-chegado ainda sem iniciar, fica "a pedir" (laranja).
+// PENDING_CONFIRMATION nunca entra aqui (ainda nem chegou na cozinha de
+// verdade) — quem chama essa função já deve ter filtrado esse status fora.
+export type TableOrderStatus = "LIVRE" | "A_PEDIR" | "OCUPADA";
+
+export function tableOrderStatus(activeOrderStatuses: string[]): TableOrderStatus {
+  if (activeOrderStatuses.some((s) => s === "PREPARING" || s === "READY")) return "OCUPADA";
+  if (activeOrderStatuses.some((s) => s === "RECEIVED")) return "A_PEDIR";
+  return "LIVRE";
+}
+
 export function parseDateRangeParams(from?: string, to?: string) {
   const todayStr = new Date().toISOString().slice(0, 10);
   const fromStr = from || todayStr;

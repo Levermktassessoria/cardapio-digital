@@ -293,6 +293,20 @@ model Table {
   posX        Float?
   posY        Float?
 
+  // "ROUND" | "SQUARE" — só visual, como a mesa aparece desenhada na planta
+  shape String @default("ROUND")
+
+  // Sessão da mesa — SEPARADA do code (o QR físico colado na mesa continua
+  // válido pra sempre). "LIVRE": ninguém aprovado ainda, qualquer
+  // escaneamento pede acesso de novo. "PENDENTE": cliente pediu acesso,
+  // mesa pisca na planta até um funcionário aprovar. "ABERTA": aprovada,
+  // pedido acontece normal (carrinho compartilhado) pra quem mais escanear
+  // o mesmo QR enquanto durar — sem pedir aprovação de novo pra cada
+  // pessoa do grupo. "Liberar mesa" (ação do funcionário) volta pra LIVRE.
+  sessionStatus      String    @default("LIVRE")
+  sessionRequestedAt DateTime?
+  sessionOpenedAt    DateTime?
+
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 

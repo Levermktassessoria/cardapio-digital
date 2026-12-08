@@ -16,9 +16,11 @@ export type TableRow = {
   floorAreaId: string | null;
   posX: number | null;
   posY: number | null;
-  hasActiveOrder: boolean;
+  shape: "ROUND" | "SQUARE";
   callWaiterAt: string | null;
   requestBillAt: string | null;
+  sessionStatus: "LIVRE" | "PENDENTE" | "ABERTA";
+  orderStatus: "LIVRE" | "A_PEDIR" | "OCUPADA";
 };
 
 function CanvasToolbar({
@@ -102,9 +104,11 @@ export function FloorPlanCanvas({
         floorAreaId: table.floorAreaId,
         posX: table.posX ?? posX,
         posY: table.posY ?? posY,
-        hasActiveOrder: false,
+        shape: (table.shape as "ROUND" | "SQUARE") ?? "ROUND",
         callWaiterAt: null,
         requestBillAt: null,
+        sessionStatus: (table.sessionStatus as "LIVRE" | "PENDENTE" | "ABERTA") ?? "LIVRE",
+        orderStatus: "LIVRE",
       },
     ]);
     setEditingTableId(table.id);
@@ -209,6 +213,9 @@ export function FloorPlanCanvas({
                       setEditingTableId(null);
                     }}
                     onDeleted={(tableId) => setTables((prev) => prev.filter((x) => x.id !== tableId))}
+                    onShapeChanged={(tableId, shape) =>
+                      setTables((prev) => prev.map((x) => (x.id === tableId ? { ...x, shape } : x)))
+                    }
                   />
                 ))}
               </div>

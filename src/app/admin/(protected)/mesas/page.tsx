@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getRestaurantFilter } from "@/lib/session";
+import { tableOrderStatus } from "@/lib/order-analytics";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
 import { FloorPlanCanvas } from "./FloorPlanCanvas";
 
@@ -23,19 +24,26 @@ export default async function MesasPage() {
         floorAreaId: true,
         posX: true,
         posY: true,
+        shape: true,
         callWaiterAt: true,
         requestBillAt: true,
+        sessionStatus: true,
       },
       orderBy: { createdAt: "asc" },
     }),
     prisma.order.findMany({
       where: { restaurantId, status: { notIn: ["DELIVERED", "CANCELLED"] } },
-      select: { tableId: true },
-      distinct: ["tableId"],
+      select: { tableId: true, status: true },
     }),
   ]);
 
-  const activeTableIds = new Set(activeOrders.map((o) => o.tableId));
+  const statusesByTable = new Map<string, string[]>();
+  for (const o of activeOrders) {
+    if (o.status === "PENDING_CONFIRMATION") continue;
+    const list = statusesByTable.get(o.tableId) ?? [];
+    list.push(o.status);
+    statusesByTable.set(o.tableId, list);
+  }
 
   const initialTables = tables.map((t) => ({
     id: t.id,
@@ -44,9 +52,11 @@ export default async function MesasPage() {
     floorAreaId: t.floorAreaId,
     posX: t.posX,
     posY: t.posY,
+    shape: t.shape as "ROUND" | "SQUARE",
     callWaiterAt: t.callWaiterAt ? t.callWaiterAt.toISOString() : null,
     requestBillAt: t.requestBillAt ? t.requestBillAt.toISOString() : null,
-    hasActiveOrder: activeTableIds.has(t.id),
+    sessionStatus: t.sessionStatus as "LIVRE" | "PENDENTE" | "ABERTA",
+    orderStatus: tableOrderStatus(statusesByTable.get(t.id) ?? []),
   }));
 
   return (

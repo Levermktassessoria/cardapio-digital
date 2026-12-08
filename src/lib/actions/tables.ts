@@ -99,6 +99,18 @@ export async function updateTablePosition(
   return { ok: true as const };
 }
 
+export async function updateTableShape(tableId: string, shape: "ROUND" | "SQUARE") {
+  const session = await requireRestaurantSession();
+  const updated = await prisma.table.updateMany({
+    where: { id: tableId, restaurantId: session.user.restaurantId },
+    data: { shape },
+  });
+  if (updated.count === 0) return { ok: false as const, error: "Mesa não encontrada." };
+
+  revalidatePath("/admin/mesas");
+  return { ok: true as const };
+}
+
 // "Mesa" virtual usada só por Cardápio → Fazer pedido manualmente — não é
 // uma mesa física (sem QR code, não aparece em Mesas/QR codes), existe só
 // pra dar um tableCode válido pros pedidos feitos pelo balcão. Idempotente:
