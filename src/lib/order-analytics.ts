@@ -46,6 +46,16 @@ export function tableOrderStatus(activeOrderStatuses: string[]): TableOrderStatu
   return "LIVRE";
 }
 
+// Pedido com quantidade fora do normal de um mesmo item (ex.: alguém pedindo
+// de brincadeira, ou um engano de digitação) vai primeiro pra caixa
+// confirmar antes de chegar na cozinha, em vez de entrar direto na fila de
+// preparo. Não vale pro pedido feito pelo próprio balcão (ver cart/submit).
+export const ANOMALOUS_QUANTITY_THRESHOLD = 8;
+
+export function isAnomalousCart(items: { quantity: number }[]): boolean {
+  return items.some((item) => item.quantity >= ANOMALOUS_QUANTITY_THRESHOLD);
+}
+
 export function parseDateRangeParams(from?: string, to?: string) {
   const todayStr = new Date().toISOString().slice(0, 10);
   const fromStr = from || todayStr;

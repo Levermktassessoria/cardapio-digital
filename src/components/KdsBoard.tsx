@@ -131,6 +131,7 @@ export function KdsBoard({
   const [suspended, setSuspended] = useState(false);
   const [tableCalls, setTableCalls] = useState<TableCallView[]>([]);
   const [resolvingCall, setResolvingCall] = useState<string | null>(null);
+  const [resolvingConfirmation, setResolvingConfirmation] = useState<string | null>(null);
   const [cancelFlow, setCancelFlow] = useState<KdsCancelFlow | null>(null);
   const [cancelReasons, setCancelReasons] = useState<CancellationReasonView[]>([]);
   const [cancelFormTitle, setCancelFormTitle] = useState("Por que quer cancelar?");
@@ -347,6 +348,38 @@ export function KdsBoard({
     }
   }
 
+  // Pedido com quantidade anômala espera aqui antes de entrar na fila da
+  // cozinha — nunca passa por buildTiles enquanto estiver nesse status (ver
+  // o filtro logo abaixo, perto de "const tiles =").
+  const pendingConfirmationOrders = orders.filter((o) => o.status === "PENDING_CONFIRMATION");
+
+  async function confirmOrder(orderId: string) {
+    setResolvingConfirmation(orderId);
+    try {
+      await fetch(`/api/orders/${orderId}/confirm`, { method: "POST" });
+      await load(true);
+    } finally {
+      setResolvingConfirmation(null);
+    }
+  }
+
+  async function rejectOrder(orderId: string) {
+    setResolvingConfirmation(orderId);
+    try {
+      await fetch(`/api/orders/${orderId}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reasonLabels: ["Pedido não confirmado"],
+          cancelledBy: "RESTAURANT",
+        }),
+      });
+      await load(true);
+    } finally {
+      setResolvingConfirmation(null);
+    }
+  }
+
   async function advanceItem(item: ItemView) {
     const noPrep = item.prepTimeMinutesSnapshot <= 0;
     const nextStatus =
@@ -390,7 +423,10 @@ export function KdsBoard({
     }
   }
 
-  const tiles = buildTiles(orders, environmentId);
+  const tiles = buildTiles(
+    orders.filter((o) => o.status !== "PENDING_CONFIRMATION"),
+    environmentId
+  );
 
   if (suspended) {
     return (
@@ -443,6 +479,34 @@ export function KdsBoard({
               </button>
             ));
           })}
+        </div>
+      )}
+
+      {pendingConfirmationOrders.length > 0 && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {pendingConfirmationOrders.map((order) => (
+            <div
+              key={order.id}
+              className="flex touch-manipulation flex-wrap items-center gap-2 rounded-full border border-sky-300 bg-sky-50 px-3 py-1.5 text-sm font-medium text-sky-800"
+            >
+              ⚠️ {order.table.label} ·{" "}
+              {order.items.map((i) => `${i.quantity}× ${i.nameSnapshot}`).join(", ")} — confirmar?
+              <button
+                onClick={() => confirmOrder(order.id)}
+                disabled={resolvingConfirmation === order.id}
+                className="rounded-full bg-sky-200 px-2 py-0.5 text-xs disabled:opacity-60"
+              >
+                Confirmar
+              </button>
+              <button
+                onClick={() => rejectOrder(order.id)}
+                disabled={resolvingConfirmation === order.id}
+                className="rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-700 disabled:opacity-60"
+              >
+                Cancelar
+              </button>
+            </div>
+          ))}
         </div>
       )}
 

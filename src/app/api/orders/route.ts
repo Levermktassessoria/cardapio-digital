@@ -117,7 +117,7 @@ export async function GET(req: NextRequest) {
       restaurantId,
       ...(destination ? { destination } : {}),
       ...(tableCode ? { table: { code: tableCode } } : {}),
-      ...(activeOnly ? { status: { in: ["RECEIVED", "PREPARING", "READY"] } } : {}),
+      ...(activeOnly ? { status: { in: ["RECEIVED", "PREPARING", "READY", "PENDING_CONFIRMATION"] } } : {}),
     },
     include: { items: { include: { modifiers: true } }, table: true },
     orderBy: { createdAt: "asc" },

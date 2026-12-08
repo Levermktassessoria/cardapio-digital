@@ -32,6 +32,7 @@ type UIKey =
   | "status_ready"
   | "status_delivered"
   | "status_cancelled"
+  | "status_pending_confirmation"
   | "badge_bestseller"
   | "free_label"
   | "required_label"
@@ -74,6 +75,7 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     status_ready: "Pronto",
     status_delivered: "Entregue",
     status_cancelled: "Cancelado",
+    status_pending_confirmation: "Aguardando confirmação",
     badge_bestseller: "Mais pedido",
     free_label: "grátis",
     required_label: "Obrigatório",
@@ -116,6 +118,7 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     status_ready: "Ready",
     status_delivered: "Delivered",
     status_cancelled: "Cancelled",
+    status_pending_confirmation: "Awaiting confirmation",
     badge_bestseller: "Bestseller",
     free_label: "free",
     required_label: "Required",
@@ -157,6 +160,7 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     status_ready: "Listo",
     status_delivered: "Entregado",
     status_cancelled: "Cancelado",
+    status_pending_confirmation: "Esperando confirmación",
     badge_bestseller: "Más pedido",
     free_label: "gratis",
     required_label: "Obligatorio",
@@ -198,6 +202,7 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     status_ready: "Prête",
     status_delivered: "Livrée",
     status_cancelled: "Annulée",
+    status_pending_confirmation: "En attente de confirmation",
     badge_bestseller: "Le plus commandé",
     free_label: "gratuit",
     required_label: "Obligatoire",

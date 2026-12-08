@@ -629,7 +629,9 @@ model PromotionItem {
 
 model Order {
   id String @id @default(cuid())
-  // "RECEIVED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED"
+  // "RECEIVED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED" |
+  // "PENDING_CONFIRMATION" (pedido com quantidade anômala, esperando a
+  // caixa confirmar antes de virar "RECEIVED" e aparecer na cozinha)
   status String @default("RECEIVED")
   // "KITCHEN" | "COUNTER" — pra onde o pedido deve ir (cozinha ou balcão)
   destination String  @default("KITCHEN")

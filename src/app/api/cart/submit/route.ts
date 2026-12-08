@@ -7,6 +7,7 @@ import {
   isRestaurantUsable,
 } from "@/lib/restaurant-data";
 import { computeUnitPriceCents } from "@/lib/modifier-pricing";
+import { isAnomalousCart } from "@/lib/order-analytics";
 import { prisma } from "@/lib/prisma";
 
 const submitSchema = z.object({
@@ -63,6 +64,10 @@ export async function POST(req: NextRequest) {
 
   const totalCents = cart.items.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0);
 
+  // Pedido do próprio balcão (ex.: catering de 10 coxinhas no caixa) nunca
+  // passa por essa checagem — só pedido vindo de verdade do QR do cliente.
+  const needsConfirmation = !table.isStaffOrderTable && isAnomalousCart(cart.items);
+
   const order = await prisma.order.create({
     data: {
       tableId: table.id,
@@ -70,6 +75,7 @@ export async function POST(req: NextRequest) {
       destination,
       notes,
       totalCents,
+      ...(needsConfirmation ? { status: "PENDING_CONFIRMATION" } : {}),
       items: {
         create: cart.items.map((item) => ({
           menuItemId: item.menuItemId,

@@ -11,6 +11,7 @@ const ORDER_STATUS_LABEL: Record<string, string> = {
   READY: "Pronto",
   DELIVERED: "Concluído",
   CANCELLED: "Cancelado",
+  PENDING_CONFIRMATION: "Aguardando confirmação",
 };
 
 const ITEM_STATUS_LABEL: Record<string, string> = {

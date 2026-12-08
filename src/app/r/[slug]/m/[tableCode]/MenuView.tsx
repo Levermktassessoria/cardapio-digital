@@ -755,6 +755,7 @@ export function MenuView({
     READY: t(lang, "status_ready"),
     DELIVERED: t(lang, "status_delivered"),
     CANCELLED: t(lang, "status_cancelled"),
+    PENDING_CONFIRMATION: t(lang, "status_pending_confirmation"),
   };
 
   function ItemCard({ item }: { item: MenuItemView }) {
@@ -1192,7 +1193,7 @@ export function MenuView({
                 ))}
               </ul>
               <div className="mt-2 flex items-center justify-between">
-                {order.status === "RECEIVED" ? (
+                {order.status === "RECEIVED" || order.status === "PENDING_CONFIRMATION" ? (
                   <button onClick={() => openCancelFlow(order.id)} className="text-xs font-medium text-red-600">
                     Cancelar
                   </button>
