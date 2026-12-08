@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { deleteTable, updateTableShape } from "@/lib/actions/tables";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
-import { ORDER_STATUS_LABEL } from "./TableMarker";
+import { tableVisualState } from "./TableMarker";
 import type { TableRow } from "./FloorPlanCanvas";
 
 // Card único de detalhes, aberto tanto pelo clique numa mesa do quadro
@@ -75,6 +75,7 @@ export function TableDetailModal({
   }
 
   const isPending = table.sessionStatus === "PENDENTE";
+  const visual = tableVisualState(table);
 
   return (
     <>
@@ -86,18 +87,8 @@ export function TableDetailModal({
           <div className="flex items-start justify-between">
             <div>
               <h3 className="text-base font-semibold text-neutral-900">{table.label}</h3>
-              <p
-                className={`mt-0.5 text-xs font-medium ${
-                  isPending
-                    ? "text-sky-700"
-                    : table.orderStatus === "OCUPADA"
-                      ? "text-red-700"
-                      : table.orderStatus === "A_PEDIR"
-                        ? "text-orange-700"
-                        : "text-green-700"
-                }`}
-              >
-                {isPending ? "Pedindo acesso" : ORDER_STATUS_LABEL[table.orderStatus]}
+              <p className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${visual.cardClass}`}>
+                {visual.label}
               </p>
             </div>
             <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600">

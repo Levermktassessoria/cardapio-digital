@@ -219,18 +219,28 @@ export function FloorPlanCanvas({
 
   return (
     <div className="space-y-4">
-      <FloorAreaTabs
-        areas={areas}
-        activeAreaId={activeAreaId}
-        onSelect={setActiveAreaId}
-        onAreaCreated={(area) => {
-          setAreas((prev) => [...prev, area]);
-          setActiveAreaId(area.id);
-        }}
-      />
-
       <div className="flex flex-col gap-4 md:flex-row">
+        <div className="md:flex-1">
+          <TableListPanel
+            tables={tables}
+            areas={areas}
+            initialFilter={initialFilter}
+            onSelectTable={setSelectedTableId}
+            onCreateTable={handleCreateTableFromList}
+          />
+        </div>
+
         <div className="md:flex-[2]">
+          <FloorAreaTabs
+            areas={areas}
+            activeAreaId={activeAreaId}
+            onSelect={setActiveAreaId}
+            onAreaCreated={(area) => {
+              setAreas((prev) => [...prev, area]);
+              setActiveAreaId(area.id);
+            }}
+          />
+          <div className="mt-3">
           {activeAreaId === null ? (
             <div className="rounded-xl border bg-white p-4">
               <p className="mb-3 text-sm text-neutral-500">
@@ -305,16 +315,7 @@ export function FloorPlanCanvas({
               </TransformWrapper>
             </div>
           )}
-        </div>
-
-        <div className="md:flex-1">
-          <TableListPanel
-            tables={tables}
-            areas={areas}
-            initialFilter={initialFilter}
-            onSelectTable={setSelectedTableId}
-            onCreateTable={handleCreateTableFromList}
-          />
+          </div>
         </div>
       </div>
 

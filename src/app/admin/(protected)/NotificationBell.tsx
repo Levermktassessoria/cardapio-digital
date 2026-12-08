@@ -66,6 +66,11 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
   const router = useRouter();
   const [pendingActions, setPendingActions] = useState<PendingAction[]>([]);
   const [toasts, setToasts] = useState<PendingAction[]>([]);
+  // Fila de popups centralizados — além do toast no canto (que já é
+  // correto), um aviso novo também entra aqui, pra aparecer bem no meio da
+  // tela e não passar sem atenção. Mostra um por vez (o mais antigo); ao
+  // fechar ou resolver, passa pro próximo da fila, se houver.
+  const [centerQueue, setCenterQueue] = useState<PendingAction[]>([]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const seenKeysRef = useRef<Set<string>>(new Set());
   const requestIdRef = useRef(0);
@@ -84,6 +89,7 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
     for (const a of newOnes) seenKeysRef.current.add(a.key);
 
     setToasts((prev) => [...prev.filter((t) => built.some((b) => b.key === t.key)), ...newOnes]);
+    setCenterQueue((prev) => [...prev.filter((t) => built.some((b) => b.key === t.key)), ...newOnes]);
   }, [restaurantId]);
 
   useEffect(() => {
@@ -96,6 +102,7 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
     // otimista: tira da tela na hora, o próximo poll confirma
     setPendingActions((prev) => prev.filter((a) => a.key !== action.key));
     setToasts((prev) => prev.filter((a) => a.key !== action.key));
+    setCenterQueue((prev) => prev.filter((a) => a.key !== action.key));
     if (action.type === "ACCESS") {
       await approveTableSession(action.tableId);
     } else {
@@ -110,7 +117,14 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
   function goToTable(action: PendingAction) {
     setDropdownOpen(false);
     setToasts((prev) => prev.filter((a) => a.key !== action.key));
+    setCenterQueue((prev) => prev.filter((a) => a.key !== action.key));
     router.push(`/admin/mesas?filtro=${ACTION_FILTER[action.type]}`);
+  }
+
+  function dismissCenter(action: PendingAction) {
+    // só tira o popup central da tela — a ação continua pendente (sino e
+    // planta de mesas ainda mostram), igual o X do toast do canto
+    setCenterQueue((prev) => prev.filter((a) => a.key !== action.key));
   }
 
   return (
@@ -179,6 +193,35 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
           </div>
         ))}
       </div>
+
+      {centerQueue[0] && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-center shadow-2xl">
+            <p className="text-3xl">🔔</p>
+            <p className="mt-2 text-base">
+              <span className="font-semibold">{centerQueue[0].tableLabel}</span>{" "}
+              <span className="text-neutral-600">{ACTION_TITLE[centerQueue[0].type]}</span>
+            </p>
+            {centerQueue.length > 1 && (
+              <p className="mt-1 text-xs text-neutral-400">+{centerQueue.length - 1} outro(s) aviso(s) pendente(s)</p>
+            )}
+            <div className="mt-4 flex gap-2">
+              <button
+                onClick={() => goToTable(centerQueue[0])}
+                className="flex-1 rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white hover:bg-neutral-800"
+              >
+                Resolver agora
+              </button>
+              <button
+                onClick={() => dismissCenter(centerQueue[0])}
+                className="rounded-lg border px-3 py-2 text-sm text-neutral-500 hover:bg-neutral-50"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

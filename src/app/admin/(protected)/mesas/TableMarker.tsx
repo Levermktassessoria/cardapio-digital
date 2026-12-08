@@ -35,6 +35,40 @@ const ORDER_STATUS_LABEL_CLASS: Record<TableMarkerView["orderStatus"], string> =
   OCUPADA: "text-red-700",
 };
 
+export type TableVisualState = {
+  label: string;
+  cardClass: string;
+  textClass: string;
+  pulse: boolean;
+};
+
+// Estado visual único — usado tanto pelo marcador do quadro quanto pelo
+// card da lista, pra garantir que a cor "acompanha" a mesa igual nos dois
+// lugares. Mesma prioridade de sempre: pedindo acesso (pisca, azul) > tem
+// chamada pendente (âmbar) > status do pedido (verde/laranja/vermelho).
+export function tableVisualState(
+  table: Pick<TableMarkerView, "sessionStatus" | "callWaiterAt" | "requestBillAt" | "orderStatus">
+): TableVisualState {
+  if (table.sessionStatus === "PENDENTE") {
+    return { label: "Pedindo acesso", cardClass: "border-sky-400 bg-sky-50 text-sky-800", textClass: "text-sky-700", pulse: true };
+  }
+  if (table.callWaiterAt || table.requestBillAt) {
+    const label =
+      table.callWaiterAt && table.requestBillAt
+        ? "Chamando + conta"
+        : table.callWaiterAt
+          ? "Chamando"
+          : "Pedindo conta";
+    return { label, cardClass: "border-amber-400 bg-amber-50 text-amber-800", textClass: "text-amber-800", pulse: false };
+  }
+  return {
+    label: ORDER_STATUS_LABEL[table.orderStatus],
+    cardClass: ORDER_STATUS_CLASS[table.orderStatus],
+    textClass: ORDER_STATUS_LABEL_CLASS[table.orderStatus],
+    pulse: false,
+  };
+}
+
 // Limiar de movimento antes de considerar "arrastando" em vez de "toque" —
 // sem isso, um toque simples pra abrir o card de detalhes já mexe a mesa
 // um pouco, e um arrasto de verdade às vezes também dispara o clique ao
@@ -140,8 +174,8 @@ export function TableMarker({
   }
 
   const hasCall = !!table.callWaiterAt || !!table.requestBillAt;
-  const isPending = table.sessionStatus === "PENDENTE";
   const shapeClass = table.shape === "SQUARE" ? "rounded-xl" : "rounded-full";
+  const visual = tableVisualState(table);
 
   return (
     <div
@@ -153,12 +187,8 @@ export function TableMarker({
       onPointerUp={onPointerUp}
     >
       <div
-        className={`flex h-16 w-16 cursor-grab items-center justify-center border-2 text-center text-xs font-medium shadow-sm active:cursor-grabbing ${shapeClass} ${
-          isPending
-            ? "animate-pulse border-sky-400 bg-sky-50 text-sky-800"
-            : hasCall
-              ? "border-amber-400 bg-amber-50 text-amber-800"
-              : ORDER_STATUS_CLASS[table.orderStatus]
+        className={`flex h-16 w-16 cursor-grab items-center justify-center border-2 text-center text-xs font-medium shadow-sm active:cursor-grabbing ${shapeClass} ${visual.cardClass} ${
+          visual.pulse ? "animate-pulse" : ""
         }`}
       >
         {isEditing ? (
@@ -179,11 +209,7 @@ export function TableMarker({
         )}
       </div>
 
-      <span
-        className={`mt-1 text-[10px] font-medium ${isPending ? "text-sky-700" : ORDER_STATUS_LABEL_CLASS[table.orderStatus]}`}
-      >
-        {isPending ? "Pedindo acesso" : ORDER_STATUS_LABEL[table.orderStatus]}
-      </span>
+      <span className={`mt-1 text-[10px] font-medium ${visual.textClass}`}>{visual.label}</span>
 
       {hasCall && (
         <span className="mt-0.5 rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">

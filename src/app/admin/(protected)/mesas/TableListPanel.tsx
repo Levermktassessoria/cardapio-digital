@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { FloorAreaView } from "./FloorAreaTabs";
 import type { TableRow } from "./FloorPlanCanvas";
-import { ORDER_STATUS_LABEL } from "./TableMarker";
+import { tableVisualState } from "./TableMarker";
 
 type FilterKey = "TODAS" | "OCUPADAS" | "LIVRES" | "A_PEDIR" | "CHAMANDO" | "CONTA" | "PENDENTE";
 
@@ -25,18 +25,6 @@ const FILTER_FROM_QUERY: Record<string, FilterKey> = {
   chamando: "CHAMANDO",
   conta: "CONTA",
 };
-
-function rowStatusLabel(t: TableRow) {
-  if (t.sessionStatus === "PENDENTE") return "Pedindo acesso";
-  return ORDER_STATUS_LABEL[t.orderStatus];
-}
-
-function rowStatusClass(t: TableRow) {
-  if (t.sessionStatus === "PENDENTE") return "text-sky-700";
-  if (t.orderStatus === "OCUPADA") return "text-red-700";
-  if (t.orderStatus === "A_PEDIR") return "text-orange-700";
-  return "text-green-700";
-}
 
 export function TableListPanel({
   tables,
@@ -95,17 +83,22 @@ export function TableListPanel({
         {filtered.length === 0 && (
           <p className="p-3 text-sm text-neutral-400">Nenhuma mesa nessa categoria.</p>
         )}
-        <div className="space-y-1">
-          {filtered.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => onSelectTable(t.id)}
-              className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-neutral-50"
-            >
-              <span className="font-medium text-neutral-800">{t.label}</span>
-              <span className={`text-xs font-medium ${rowStatusClass(t)}`}>{rowStatusLabel(t)}</span>
-            </button>
-          ))}
+        <div className="space-y-1.5">
+          {filtered.map((t) => {
+            const visual = tableVisualState(t);
+            return (
+              <button
+                key={t.id}
+                onClick={() => onSelectTable(t.id)}
+                className={`flex w-full items-center justify-between rounded-xl border-2 px-3 py-2.5 text-left shadow-sm transition hover:brightness-95 ${visual.cardClass} ${
+                  visual.pulse ? "animate-pulse" : ""
+                }`}
+              >
+                <span className="font-semibold">{t.label}</span>
+                <span className="text-xs font-medium">{visual.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
