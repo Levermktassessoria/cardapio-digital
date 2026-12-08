@@ -220,7 +220,7 @@ export function FloorPlanCanvas({
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-4 md:flex-row">
-        <div className="md:flex-1">
+        <div className="md:w-1/2">
           <TableListPanel
             tables={tables}
             areas={areas}
@@ -230,7 +230,7 @@ export function FloorPlanCanvas({
           />
         </div>
 
-        <div className="md:flex-[2]">
+        <div className="md:w-1/2">
           <FloorAreaTabs
             areas={areas}
             activeAreaId={activeAreaId}
