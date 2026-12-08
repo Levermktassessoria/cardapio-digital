@@ -293,6 +293,8 @@ export function MenuView({
   // antes de enviar pra cozinha de verdade
   const [cartStep, setCartStep] = useState<"closed" | "review" | "confirmSubmit">("closed");
   const [orders, setOrders] = useState<OrderStatusView[]>([]);
+  const [callSent, setCallSent] = useState<{ type: "WAITER" | "BILL"; message: string } | null>(null);
+  const [callSending, setCallSending] = useState<"WAITER" | "BILL" | null>(null);
   const [cancelFlow, setCancelFlow] = useState<CancelFlow | null>(null);
   const [cancelReasons, setCancelReasons] = useState<CancellationReasonView[]>([]);
   const [cancelFormTitle, setCancelFormTitle] = useState<string>("Por que você quer cancelar?");
@@ -574,6 +576,24 @@ export function MenuView({
       setCartStep("review");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function callStaff(type: "WAITER" | "BILL") {
+    if (previewMode || callSending) return;
+    setCallSending(type);
+    try {
+      const res = await fetch(`/api/tables/${tableCode}/call`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type }),
+      });
+      if (res.ok) {
+        setCallSent({ type, message: t(lang, type === "WAITER" ? "call_waiter_sent" : "request_bill_sent") });
+        setTimeout(() => setCallSent(null), 5000);
+      }
+    } finally {
+      setCallSending(null);
     }
   }
 
@@ -1127,6 +1147,27 @@ export function MenuView({
 
       {tab === "pedidos" && (
         <main className="space-y-3 p-4">
+          {!previewMode && (
+            <div className="flex gap-2">
+              <button
+                onClick={() => callStaff("WAITER")}
+                disabled={callSending !== null}
+                className="flex-1 rounded-xl border py-2.5 text-sm font-medium text-neutral-700 disabled:opacity-60"
+              >
+                🔔 {t(lang, "call_waiter")}
+              </button>
+              <button
+                onClick={() => callStaff("BILL")}
+                disabled={callSending !== null}
+                className="flex-1 rounded-xl border py-2.5 text-sm font-medium text-neutral-700 disabled:opacity-60"
+              >
+                🧾 {t(lang, "request_bill")}
+              </button>
+            </div>
+          )}
+          {callSent && (
+            <p className="rounded-lg bg-green-50 p-2.5 text-center text-sm text-green-700">{callSent.message}</p>
+          )}
           {orders.length === 0 && <p className="text-center text-sm text-neutral-500">{t(lang, "no_orders_yet")}</p>}
           {orders.map((order) => (
             <div key={order.id} className="rounded-xl border bg-white p-4">

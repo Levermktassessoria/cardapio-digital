@@ -44,6 +44,13 @@ const COLUMNS: { status: string; title: string }[] = [
   { status: "READY", title: "Prontos" },
 ];
 
+type TableCallView = {
+  code: string;
+  label: string;
+  callWaiterAt: string | null;
+  requestBillAt: string | null;
+};
+
 type Tile = {
   key: string;
   orderId: string;
@@ -122,6 +129,8 @@ export function KdsBoard({
 }) {
   const [orders, setOrders] = useState<OrderView[]>([]);
   const [suspended, setSuspended] = useState(false);
+  const [tableCalls, setTableCalls] = useState<TableCallView[]>([]);
+  const [resolvingCall, setResolvingCall] = useState<string | null>(null);
   const [cancelFlow, setCancelFlow] = useState<KdsCancelFlow | null>(null);
   const [cancelReasons, setCancelReasons] = useState<CancellationReasonView[]>([]);
   const [cancelFormTitle, setCancelFormTitle] = useState("Por que quer cancelar?");
@@ -300,6 +309,44 @@ export function KdsBoard({
     return () => clearInterval(interval);
   }, [load]);
 
+  const loadCalls = useCallback(async () => {
+    const res = await fetch(`/api/tables/calls?restaurantId=${restaurantId}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    setTableCalls(data.tables);
+  }, [restaurantId]);
+
+  useEffect(() => {
+    loadCalls();
+    const interval = setInterval(loadCalls, 4000);
+    return () => clearInterval(interval);
+  }, [loadCalls]);
+
+  async function resolveCall(tableCode: string, type: "WAITER" | "BILL") {
+    const key = `${tableCode}-${type}`;
+    setResolvingCall(key);
+    // otimista: tira da lista já na tela antes da resposta do servidor
+    setTableCalls((prev) =>
+      prev
+        .map((t) =>
+          t.code === tableCode
+            ? { ...t, ...(type === "WAITER" ? { callWaiterAt: null } : { requestBillAt: null }) }
+            : t
+        )
+        .filter((t) => t.callWaiterAt || t.requestBillAt)
+    );
+    try {
+      await fetch(`/api/tables/${tableCode}/call/resolve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type }),
+      });
+      await loadCalls();
+    } finally {
+      setResolvingCall(null);
+    }
+  }
+
   async function advanceItem(item: ItemView) {
     const noPrep = item.prepTimeMinutesSnapshot <= 0;
     const nextStatus =
@@ -377,6 +424,28 @@ export function KdsBoard({
           </div>
         )}
       </div>
+
+      {tableCalls.length > 0 && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {tableCalls.flatMap((t) => {
+            const entries: { key: string; type: "WAITER" | "BILL"; label: string }[] = [];
+            if (t.callWaiterAt) entries.push({ key: `${t.code}-WAITER`, type: "WAITER", label: `${t.label} · chama o empregado` });
+            if (t.requestBillAt) entries.push({ key: `${t.code}-BILL`, type: "BILL", label: `${t.label} · pede a conta` });
+            return entries.map((entry) => (
+              <button
+                key={entry.key}
+                onClick={() => resolveCall(t.code, entry.type)}
+                disabled={resolvingCall === entry.key}
+                className="flex touch-manipulation items-center gap-2 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 disabled:opacity-60"
+              >
+                {entry.type === "WAITER" ? "🔔" : "🧾"} {entry.label}
+                <span className="rounded-full bg-amber-200 px-2 py-0.5 text-xs">Resolvido</span>
+              </button>
+            ));
+          })}
+        </div>
+      )}
+
       <div className="grid gap-4 md:grid-cols-3">
         {COLUMNS.map((column) => {
           const columnTiles = tiles.filter((t) => t.status === column.status);

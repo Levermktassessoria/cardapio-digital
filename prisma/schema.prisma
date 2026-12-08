@@ -278,6 +278,11 @@ model Table {
   // (aparecem na cozinha com o label desta linha, ex. "Balcão")
   isStaffOrderTable Boolean @default(false)
 
+  // Preenchido quando o cliente toca em "Chamar empregado"/"Pedir a conta"
+  // no cardápio; volta pra null quando um funcionário resolve o aviso.
+  callWaiterAt  DateTime?
+  requestBillAt DateTime?
+
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
