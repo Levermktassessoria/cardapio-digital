@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { requireFeatureAction } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
 
 // "m" e "avaliar" já são rotas públicas fixas (/r/[slug]/m/..., /r/[slug]/avaliar)
@@ -19,7 +19,7 @@ function slugify(input: string) {
 }
 
 export async function listEnvironments() {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("ambientes", "view");
   return prisma.environment.findMany({
     where: { restaurantId: session.user.restaurantId },
     orderBy: { order: "asc" },
@@ -30,7 +30,7 @@ export async function listEnvironments() {
 export type CreateEnvironmentResult = { ok: true } | { ok: false; error: string };
 
 export async function createEnvironment(name: string): Promise<CreateEnvironmentResult> {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("ambientes", "edit");
   if (name.trim().length < 2) return { ok: false, error: "Nome inválido." };
 
   const base = slugify(name);
@@ -70,7 +70,7 @@ export async function createEnvironment(name: string): Promise<CreateEnvironment
 export type DeleteEnvironmentResult = { ok: true } | { ok: false; error: string };
 
 export async function deleteEnvironment(environmentId: string): Promise<DeleteEnvironmentResult> {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("ambientes", "edit");
   const environment = await prisma.environment.findFirst({
     where: { id: environmentId, restaurantId: session.user.restaurantId },
     include: { _count: { select: { items: true } } },
