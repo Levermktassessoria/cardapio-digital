@@ -27,7 +27,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (!order) {
     return NextResponse.json({ error: "Pedido não encontrado" }, { status: 404 });
   }
-  if (order.status !== "RECEIVED") {
+  if (!["RECEIVED", "PENDING_CONFIRMATION"].includes(order.status)) {
     return NextResponse.json(
       { error: "Esse pedido já começou a ser preparado e não pode mais ser cancelado." },
       { status: 400 }

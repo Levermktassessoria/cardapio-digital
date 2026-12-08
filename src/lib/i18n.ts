@@ -32,6 +32,7 @@ type UIKey =
   | "status_ready"
   | "status_delivered"
   | "status_cancelled"
+  | "status_pending_confirmation"
   | "badge_bestseller"
   | "free_label"
   | "required_label"
@@ -46,7 +47,11 @@ type UIKey =
   | "cart_duplicate_item"
   | "submit_confirm_title"
   | "submit_confirm_confirm"
-  | "submit_confirm_cancel";
+  | "submit_confirm_cancel"
+  | "call_waiter"
+  | "call_waiter_sent"
+  | "request_bill"
+  | "request_bill_sent";
 
 export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
   pt: {
@@ -70,6 +75,7 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     status_ready: "Pronto",
     status_delivered: "Entregue",
     status_cancelled: "Cancelado",
+    status_pending_confirmation: "Aguardando confirmação",
     badge_bestseller: "Mais pedido",
     free_label: "grátis",
     required_label: "Obrigatório",
@@ -86,6 +92,10 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     submit_confirm_title: "Enviar pedido para a cozinha?",
     submit_confirm_confirm: "Confirmar",
     submit_confirm_cancel: "Cancelar",
+    call_waiter: "Chamar empregado",
+    call_waiter_sent: "Empregado chamado! Já estamos a caminho.",
+    request_bill: "Pedir a conta",
+    request_bill_sent: "Conta pedida! Já levamos até a mesa.",
   },
   en: {
     tab_menu: "Menu",
@@ -108,6 +118,7 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     status_ready: "Ready",
     status_delivered: "Delivered",
     status_cancelled: "Cancelled",
+    status_pending_confirmation: "Awaiting confirmation",
     badge_bestseller: "Bestseller",
     free_label: "free",
     required_label: "Required",
@@ -123,6 +134,10 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     submit_confirm_title: "Send order to the kitchen?",
     submit_confirm_confirm: "Confirm",
     submit_confirm_cancel: "Cancel",
+    call_waiter: "Call waiter",
+    call_waiter_sent: "Waiter called! On the way.",
+    request_bill: "Request bill",
+    request_bill_sent: "Bill requested! Bringing it to the table.",
   },
   es: {
     tab_menu: "Carta",
@@ -145,6 +160,7 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     status_ready: "Listo",
     status_delivered: "Entregado",
     status_cancelled: "Cancelado",
+    status_pending_confirmation: "Esperando confirmación",
     badge_bestseller: "Más pedido",
     free_label: "gratis",
     required_label: "Obligatorio",
@@ -160,6 +176,10 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     submit_confirm_title: "¿Enviar pedido a la cocina?",
     submit_confirm_confirm: "Confirmar",
     submit_confirm_cancel: "Cancelar",
+    call_waiter: "Llamar al camarero",
+    call_waiter_sent: "¡Camarero llamado! Ya vamos para allá.",
+    request_bill: "Pedir la cuenta",
+    request_bill_sent: "¡Cuenta pedida! Ya la llevamos a la mesa.",
   },
   fr: {
     tab_menu: "Carte",
@@ -182,6 +202,7 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     status_ready: "Prête",
     status_delivered: "Livrée",
     status_cancelled: "Annulée",
+    status_pending_confirmation: "En attente de confirmation",
     badge_bestseller: "Le plus commandé",
     free_label: "gratuit",
     required_label: "Obligatoire",
@@ -197,6 +218,10 @@ export const UI_STRINGS: Record<Lang, Record<UIKey, string>> = {
     submit_confirm_title: "Envoyer la commande en cuisine ?",
     submit_confirm_confirm: "Confirmer",
     submit_confirm_cancel: "Annuler",
+    call_waiter: "Appeler le serveur",
+    call_waiter_sent: "Serveur appelé ! On arrive.",
+    request_bill: "Demander l'addition",
+    request_bill_sent: "Addition demandée ! On vous l'apporte.",
   },
 };
 

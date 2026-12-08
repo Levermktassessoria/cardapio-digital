@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireSession, requireRestaurantSession } from "@/lib/session";
 import { listSwitchableRestaurants } from "@/lib/actions/account";
 import { SignOutButton } from "./SignOutButton";
+import { NotificationBell } from "./NotificationBell";
 import { RestaurantSwitcher } from "@/components/RestaurantSwitcher";
 import { ClientRestaurantPicker } from "@/components/ClientRestaurantPicker";
 import { AdminSidebarNavItem } from "./AdminSidebarNavItem";
@@ -22,7 +23,14 @@ const BASE_NAV: { href: string; label: string; children?: { href: string; label:
   },
   { href: "/admin/ambientes", label: "Ambientes" },
   { href: "/admin/promocoes", label: "Promoções" },
-  { href: "/admin/mesas", label: "Mesas / QR codes" },
+  {
+    href: "/admin/mesas",
+    label: "Mesas",
+    children: [
+      { href: "/admin/mesas", label: "Planta" },
+      { href: "/admin/mesas/qr-codes", label: "QR codes" },
+    ],
+  },
   { href: "/admin/avaliacoes", label: "Avaliações" },
   { href: "/admin/configuracoes", label: "Configurações" },
   { href: "/admin/conta", label: "Minha conta" },
@@ -56,6 +64,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   let email: string;
   let restaurantSwitcherOrPicker: React.ReactNode;
   let kitchenScreens: { href: string; label: string }[] = [];
+  let bellRestaurantId: string | undefined;
 
   if (isSuperAdmin) {
     email = baseSession.user.email!;
@@ -65,6 +74,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     );
     if (baseSession.user.restaurantSlug && baseSession.user.restaurantId) {
       kitchenScreens = await environmentScreens(baseSession.user.restaurantSlug, baseSession.user.restaurantId);
+      bellRestaurantId = baseSession.user.restaurantId;
     }
   } else {
     const session = await requireRestaurantSession();
@@ -75,6 +85,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <RestaurantSwitcher currentRestaurantId={session.user.restaurantId} restaurants={restaurants} />
     );
     kitchenScreens = await environmentScreens(session.user.restaurantSlug, session.user.restaurantId);
+    bellRestaurantId = session.user.restaurantId;
   }
 
   return (
@@ -84,7 +95,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           {headerTitle}
           <div className="mt-1 flex items-center gap-2">{restaurantSwitcherOrPicker}</div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          {bellRestaurantId && <NotificationBell restaurantId={bellRestaurantId} />}
           <span className="text-xs text-neutral-500">{email}</span>
           <SignOutButton />
         </div>

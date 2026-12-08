@@ -1,5 +1,6 @@
 "use server";
 
+import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRestaurantSession } from "@/lib/session";
@@ -13,7 +14,19 @@ function slugifyCode(input: string) {
     .replace(/(^-|-$)/g, "");
 }
 
-export async function createTable(label: string) {
+// Pedaço aleatório no fim do código da mesa — sem isso, o código era só
+// "slug-do-restaurante-mesa-1", "mesa-2"... totalmente previsível (o slug é
+// público, aparece na própria URL do cardápio), então bastava alguém
+// imaginar o padrão pra acessar qualquer mesa sem nunca ter visto o QR
+// dela. Com esse sufixo não tem padrão nenhum pra adivinhar.
+function randomCodeSuffix() {
+  return crypto.randomBytes(6).toString("base64url");
+}
+
+export async function createTable(
+  label: string,
+  opts?: { floorAreaId?: string | null; posX?: number; posY?: number; shape?: "ROUND" | "SQUARE" }
+) {
   const session = await requireRestaurantSession();
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: session.user.restaurantId },
@@ -21,16 +34,25 @@ export async function createTable(label: string) {
   if (!restaurant) throw new Error("Restaurante não encontrado");
 
   const base = `${restaurant.slug}-${slugifyCode(label)}`;
-  let code = base;
-  let suffix = 1;
+  let code = `${base}-${randomCodeSuffix()}`;
   while (await prisma.table.findUnique({ where: { code } })) {
-    code = `${base}-${suffix++}`;
+    code = `${base}-${randomCodeSuffix()}`;
   }
 
-  await prisma.table.create({
-    data: { label, code, restaurantId: session.user.restaurantId },
+  const table = await prisma.table.create({
+    data: {
+      label,
+      code,
+      restaurantId: session.user.restaurantId,
+      floorAreaId: opts?.floorAreaId ?? null,
+      posX: opts?.posX,
+      posY: opts?.posY,
+      shape: opts?.shape ?? "ROUND",
+    },
   });
   revalidatePath("/admin/mesas");
+  revalidatePath("/admin/mesas/qr-codes");
+  return table;
 }
 
 export async function deleteTable(tableId: string) {
@@ -39,6 +61,124 @@ export async function deleteTable(tableId: string) {
     where: { id: tableId, restaurantId: session.user.restaurantId },
   });
   revalidatePath("/admin/mesas");
+  revalidatePath("/admin/mesas/qr-codes");
+}
+
+export async function renameTable(tableId: string, label: string) {
+  const session = await requireRestaurantSession();
+  const trimmed = label.trim();
+  if (trimmed.length < 1) return { ok: false as const, error: "Nome inválido." };
+
+  const updated = await prisma.table.updateMany({
+    where: { id: tableId, restaurantId: session.user.restaurantId },
+    data: { label: trimmed },
+  });
+  if (updated.count === 0) return { ok: false as const, error: "Mesa não encontrada." };
+
+  revalidatePath("/admin/mesas");
+  revalidatePath("/admin/mesas/qr-codes");
+  return { ok: true as const };
+}
+
+// Chamado ao soltar o arrasto na planta — posição é em "unidade do quadro",
+// não pixel de tela (sobrevive a zoom/pan). floorAreaId null tira a mesa de
+// qualquer área (volta pra "Sem área").
+export async function updateTablePosition(
+  tableId: string,
+  floorAreaId: string | null,
+  posX: number,
+  posY: number
+) {
+  const session = await requireRestaurantSession();
+  const updated = await prisma.table.updateMany({
+    where: { id: tableId, restaurantId: session.user.restaurantId },
+    data: { floorAreaId, posX, posY },
+  });
+  if (updated.count === 0) return { ok: false as const, error: "Mesa não encontrada." };
+
+  revalidatePath("/admin/mesas");
+  return { ok: true as const };
+}
+
+export async function updateTableShape(tableId: string, shape: "ROUND" | "SQUARE") {
+  const session = await requireRestaurantSession();
+  const updated = await prisma.table.updateMany({
+    where: { id: tableId, restaurantId: session.user.restaurantId },
+    data: { shape },
+  });
+  if (updated.count === 0) return { ok: false as const, error: "Mesa não encontrada." };
+
+  revalidatePath("/admin/mesas");
+  return { ok: true as const };
+}
+
+// Funcionário aprova o pedido de acesso (mesa piscando na planta) — um
+// toque só, sem popup de confirmar, igual o resto dos avisos rápidos.
+export async function approveTableSession(tableId: string) {
+  const session = await requireRestaurantSession();
+  const updated = await prisma.table.updateMany({
+    where: { id: tableId, restaurantId: session.user.restaurantId, sessionStatus: "PENDENTE" },
+    data: { sessionStatus: "ABERTA", sessionOpenedAt: new Date() },
+  });
+  if (updated.count === 0) return { ok: false as const, error: "Mesa não está pedindo acesso." };
+
+  revalidatePath("/admin/mesas");
+  return { ok: true as const };
+}
+
+// Funcionário recusa o pedido de acesso — volta pra LIVRE direto (nunca
+// chegou a abrir sessão, então não tem pedido/carrinho pra checar, diferente
+// de releaseTable).
+export async function declineTableSession(tableId: string) {
+  const session = await requireRestaurantSession();
+  const updated = await prisma.table.updateMany({
+    where: { id: tableId, restaurantId: session.user.restaurantId, sessionStatus: "PENDENTE" },
+    data: { sessionStatus: "LIVRE", sessionRequestedAt: null },
+  });
+  if (updated.count === 0) return { ok: false as const, error: "Mesa não está pedindo acesso." };
+
+  revalidatePath("/admin/mesas");
+  return { ok: true as const };
+}
+
+// "Liberar mesa" — volta pra LIVRE, pra o QR físico (permanente) pedir
+// aprovação de novo da próxima vez que alguém escanear. Nunca libera se
+// ainda tiver pedido em aberto (ninguém pode liberar e deixar o próximo
+// grupo caindo no meio do pedido de quem já foi embora) — checa e escreve
+// na mesma transação, pra não ter brecha de um pedido chegar bem no meio.
+export async function releaseTable(tableId: string) {
+  const session = await requireRestaurantSession();
+
+  return prisma.$transaction(async (tx) => {
+    const table = await tx.table.findFirst({
+      where: { id: tableId, restaurantId: session.user.restaurantId },
+    });
+    if (!table) return { ok: false as const, error: "Mesa não encontrada." };
+
+    const activeOrders = await tx.order.count({
+      where: { tableId, status: { notIn: ["DELIVERED", "CANCELLED"] } },
+    });
+    if (activeOrders > 0) {
+      return { ok: false as const, error: "Essa mesa ainda tem pedido em aberto — espere terminar antes de liberar." };
+    }
+
+    await tx.tableCart.deleteMany({ where: { tableId } });
+    await tx.table.update({
+      where: { id: tableId },
+      data: {
+        sessionStatus: "LIVRE",
+        sessionRequestedAt: null,
+        sessionOpenedAt: null,
+        callWaiterAt: null,
+        requestBillAt: null,
+      },
+    });
+
+    return { ok: true as const };
+  }).then((result) => {
+    if (result.ok) revalidatePath("/admin/mesas");
+    return result;
+  });
 }
 
 // "Mesa" virtual usada só por Cardápio → Fazer pedido manualmente — não é

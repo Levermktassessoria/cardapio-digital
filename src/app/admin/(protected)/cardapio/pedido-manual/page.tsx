@@ -70,6 +70,7 @@ export default async function PedidoManualPage() {
         translations={translations}
         address={restaurant.address}
         openingHoursText={restaurant.openingHoursText}
+        isStaffOrderTable
       />
     </div>
   );

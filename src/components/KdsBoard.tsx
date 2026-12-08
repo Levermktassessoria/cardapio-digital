@@ -44,6 +44,13 @@ const COLUMNS: { status: string; title: string }[] = [
   { status: "READY", title: "Prontos" },
 ];
 
+type TableCallView = {
+  code: string;
+  label: string;
+  callWaiterAt: string | null;
+  requestBillAt: string | null;
+};
+
 type Tile = {
   key: string;
   orderId: string;
@@ -122,6 +129,9 @@ export function KdsBoard({
 }) {
   const [orders, setOrders] = useState<OrderView[]>([]);
   const [suspended, setSuspended] = useState(false);
+  const [tableCalls, setTableCalls] = useState<TableCallView[]>([]);
+  const [resolvingCall, setResolvingCall] = useState<string | null>(null);
+  const [resolvingConfirmation, setResolvingConfirmation] = useState<string | null>(null);
   const [cancelFlow, setCancelFlow] = useState<KdsCancelFlow | null>(null);
   const [cancelReasons, setCancelReasons] = useState<CancellationReasonView[]>([]);
   const [cancelFormTitle, setCancelFormTitle] = useState("Por que quer cancelar?");
@@ -300,6 +310,76 @@ export function KdsBoard({
     return () => clearInterval(interval);
   }, [load]);
 
+  const loadCalls = useCallback(async () => {
+    const res = await fetch(`/api/tables/calls?restaurantId=${restaurantId}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    setTableCalls(data.tables);
+  }, [restaurantId]);
+
+  useEffect(() => {
+    loadCalls();
+    const interval = setInterval(loadCalls, 4000);
+    return () => clearInterval(interval);
+  }, [loadCalls]);
+
+  async function resolveCall(tableCode: string, type: "WAITER" | "BILL") {
+    const key = `${tableCode}-${type}`;
+    setResolvingCall(key);
+    // otimista: tira da lista já na tela antes da resposta do servidor
+    setTableCalls((prev) =>
+      prev
+        .map((t) =>
+          t.code === tableCode
+            ? { ...t, ...(type === "WAITER" ? { callWaiterAt: null } : { requestBillAt: null }) }
+            : t
+        )
+        .filter((t) => t.callWaiterAt || t.requestBillAt)
+    );
+    try {
+      await fetch(`/api/tables/${tableCode}/call/resolve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type }),
+      });
+      await loadCalls();
+    } finally {
+      setResolvingCall(null);
+    }
+  }
+
+  // Pedido com quantidade anômala espera aqui antes de entrar na fila da
+  // cozinha — nunca passa por buildTiles enquanto estiver nesse status (ver
+  // o filtro logo abaixo, perto de "const tiles =").
+  const pendingConfirmationOrders = orders.filter((o) => o.status === "PENDING_CONFIRMATION");
+
+  async function confirmOrder(orderId: string) {
+    setResolvingConfirmation(orderId);
+    try {
+      await fetch(`/api/orders/${orderId}/confirm`, { method: "POST" });
+      await load(true);
+    } finally {
+      setResolvingConfirmation(null);
+    }
+  }
+
+  async function rejectOrder(orderId: string) {
+    setResolvingConfirmation(orderId);
+    try {
+      await fetch(`/api/orders/${orderId}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reasonLabels: ["Pedido não confirmado"],
+          cancelledBy: "RESTAURANT",
+        }),
+      });
+      await load(true);
+    } finally {
+      setResolvingConfirmation(null);
+    }
+  }
+
   async function advanceItem(item: ItemView) {
     const noPrep = item.prepTimeMinutesSnapshot <= 0;
     const nextStatus =
@@ -343,7 +423,10 @@ export function KdsBoard({
     }
   }
 
-  const tiles = buildTiles(orders, environmentId);
+  const tiles = buildTiles(
+    orders.filter((o) => o.status !== "PENDING_CONFIRMATION"),
+    environmentId
+  );
 
   if (suspended) {
     return (
@@ -377,6 +460,56 @@ export function KdsBoard({
           </div>
         )}
       </div>
+
+      {tableCalls.length > 0 && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {tableCalls.flatMap((t) => {
+            const entries: { key: string; type: "WAITER" | "BILL"; label: string }[] = [];
+            if (t.callWaiterAt) entries.push({ key: `${t.code}-WAITER`, type: "WAITER", label: `${t.label} · chama o empregado` });
+            if (t.requestBillAt) entries.push({ key: `${t.code}-BILL`, type: "BILL", label: `${t.label} · pede a conta` });
+            return entries.map((entry) => (
+              <button
+                key={entry.key}
+                onClick={() => resolveCall(t.code, entry.type)}
+                disabled={resolvingCall === entry.key}
+                className="flex touch-manipulation items-center gap-2 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 disabled:opacity-60"
+              >
+                {entry.type === "WAITER" ? "🔔" : "🧾"} {entry.label}
+                <span className="rounded-full bg-amber-200 px-2 py-0.5 text-xs">Resolvido</span>
+              </button>
+            ));
+          })}
+        </div>
+      )}
+
+      {pendingConfirmationOrders.length > 0 && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {pendingConfirmationOrders.map((order) => (
+            <div
+              key={order.id}
+              className="flex touch-manipulation flex-wrap items-center gap-2 rounded-full border border-sky-300 bg-sky-50 px-3 py-1.5 text-sm font-medium text-sky-800"
+            >
+              ⚠️ {order.table.label} ·{" "}
+              {order.items.map((i) => `${i.quantity}× ${i.nameSnapshot}`).join(", ")} — confirmar?
+              <button
+                onClick={() => confirmOrder(order.id)}
+                disabled={resolvingConfirmation === order.id}
+                className="rounded-full bg-sky-200 px-2 py-0.5 text-xs disabled:opacity-60"
+              >
+                Confirmar
+              </button>
+              <button
+                onClick={() => rejectOrder(order.id)}
+                disabled={resolvingConfirmation === order.id}
+                className="rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-700 disabled:opacity-60"
+              >
+                Cancelar
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="grid gap-4 md:grid-cols-3">
         {COLUMNS.map((column) => {
           const columnTiles = tiles.filter((t) => t.status === column.status);

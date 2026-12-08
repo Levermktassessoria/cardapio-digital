@@ -161,6 +161,7 @@ export function MenuView({
   embedded = false,
   address = null,
   openingHoursText = null,
+  isStaffOrderTable = false,
 }: {
   restaurantSlug: string;
   restaurantId: string;
@@ -184,6 +185,9 @@ export function MenuView({
   // assumem o viewport real da tela (min-h-screen, position:fixed, 90vh)
   // por versões que respeitam o tamanho do próprio mockup.
   embedded?: boolean;
+  // "Balcão" (Cardápio → Fazer pedido manualmente) nunca passa pela
+  // aprovação de sessão — não tem QR, ninguém "chega" nela de verdade.
+  isStaffOrderTable?: boolean;
 }) {
   const availableLanguages = useMemo(
     () => ["pt", ...enabledLanguages.filter((l) => l !== "pt")] as Lang[],
@@ -293,6 +297,8 @@ export function MenuView({
   // antes de enviar pra cozinha de verdade
   const [cartStep, setCartStep] = useState<"closed" | "review" | "confirmSubmit">("closed");
   const [orders, setOrders] = useState<OrderStatusView[]>([]);
+  const [callSent, setCallSent] = useState<{ type: "WAITER" | "BILL"; message: string } | null>(null);
+  const [callSending, setCallSending] = useState<"WAITER" | "BILL" | null>(null);
   const [cancelFlow, setCancelFlow] = useState<CancelFlow | null>(null);
   const [cancelReasons, setCancelReasons] = useState<CancellationReasonView[]>([]);
   const [cancelFormTitle, setCancelFormTitle] = useState<string>("Por que você quer cancelar?");
@@ -305,6 +311,58 @@ export function MenuView({
   const [addError, setAddError] = useState<string | null>(null);
   const [addingToCart, setAddingToCart] = useState(false);
   const trackedView = useRef(false);
+
+  // Aprovação de sessão da mesa — LIVRE (ninguém aprovou ainda) / PENDENTE
+  // (pediu acesso, esperando o funcionário aprovar pela planta) / ABERTA
+  // (aprovada, cardápio libera normal pra todo mundo que escanear o mesmo
+  // QR enquanto durar). "null" = ainda não checou com o servidor (evita
+  // mostrar o cardápio de relance antes de saber se precisa da tela de
+  // espera). Balcão (isStaffOrderTable) nunca passa por isso.
+  const [sessionStatus, setSessionStatus] = useState<"LIVRE" | "PENDENTE" | "ABERTA" | null>(
+    previewMode || isStaffOrderTable ? "ABERTA" : null
+  );
+  const [requestingAccess, setRequestingAccess] = useState(false);
+  const sessionRequestIdRef = useRef(0);
+  const sessionGateActive = !previewMode && !isStaffOrderTable && sessionStatus !== "ABERTA";
+
+  async function loadSessionStatus() {
+    const requestId = ++sessionRequestIdRef.current;
+    const res = await fetch(`/api/tables/${tableCode}/session`, { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (requestId !== sessionRequestIdRef.current) return; // resposta antiga, descarta
+    setSessionStatus(data.sessionStatus);
+  }
+
+  useEffect(() => {
+    if (previewMode || isStaffOrderTable) return;
+    loadSessionStatus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Enquanto está PENDENTE (esperando o funcionário aprovar pela planta),
+  // continua perguntando pro servidor — assim que aprovar, a tela de
+  // espera libera sozinha pro cardápio, sem precisar recarregar a página.
+  useEffect(() => {
+    if (previewMode || isStaffOrderTable || sessionStatus !== "PENDENTE") return;
+    const interval = setInterval(loadSessionStatus, 3000);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionStatus, previewMode, isStaffOrderTable]);
+
+  async function requestTableAccess() {
+    if (requestingAccess) return;
+    setRequestingAccess(true);
+    try {
+      const res = await fetch(`/api/tables/${tableCode}/session/request`, { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        setSessionStatus(data.sessionStatus);
+      }
+    } finally {
+      setRequestingAccess(false);
+    }
+  }
 
   // Com algum card/popup maior aberto (prato, revisão do pedido, cancelar),
   // arrastar pra rolar DENTRO dele não pode rolar o cardápio por trás.
@@ -325,7 +383,7 @@ export function MenuView({
   }, [overlayOpen, embedded]);
 
   useEffect(() => {
-    if (previewMode) return;
+    if (previewMode || sessionGateActive) return;
     trackViewContent({ restaurant: restaurantSlug });
     if (!trackedView.current) {
       trackedView.current = true;
@@ -339,7 +397,7 @@ export function MenuView({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restaurantSlug]);
+  }, [restaurantSlug, sessionGateActive]);
 
   const allTags = useMemo(() => {
     const set = new Set<string>();
@@ -407,7 +465,7 @@ export function MenuView({
   const ordersRequestIdRef = useRef(0);
 
   async function loadCart(force = false) {
-    if (previewMode || (cartMutatingRef.current && !force)) return;
+    if (previewMode || sessionGateActive || (cartMutatingRef.current && !force)) return;
     const res = await fetch(`/api/cart?tableCode=${tableCode}`, { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
@@ -415,12 +473,12 @@ export function MenuView({
   }
 
   useEffect(() => {
-    if (previewMode) return;
+    if (previewMode || sessionGateActive) return;
     loadCart();
     const interval = setInterval(loadCart, 3000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [previewMode, sessionGateActive]);
 
   function openItem(item: MenuItemView) {
     setSelectedItem(item);
@@ -574,6 +632,24 @@ export function MenuView({
       setCartStep("review");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function callStaff(type: "WAITER" | "BILL") {
+    if (previewMode || callSending) return;
+    setCallSending(type);
+    try {
+      const res = await fetch(`/api/tables/${tableCode}/call`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type }),
+      });
+      if (res.ok) {
+        setCallSent({ type, message: t(lang, type === "WAITER" ? "call_waiter_sent" : "request_bill_sent") });
+        setTimeout(() => setCallSent(null), 5000);
+      }
+    } finally {
+      setCallSending(null);
     }
   }
 
@@ -735,6 +811,7 @@ export function MenuView({
     READY: t(lang, "status_ready"),
     DELIVERED: t(lang, "status_delivered"),
     CANCELLED: t(lang, "status_cancelled"),
+    PENDING_CONFIRMATION: t(lang, "status_pending_confirmation"),
   };
 
   function ItemCard({ item }: { item: MenuItemView }) {
@@ -884,6 +961,43 @@ export function MenuView({
           </div>
         </div>
       </button>
+    );
+  }
+
+  // Mesa ainda não liberada pro cliente — pede acesso e espera um
+  // funcionário aprovar (pela planta de mesas), em vez de mostrar o
+  // cardápio direto. "null" = ainda nem checou com o servidor.
+  if (sessionGateActive) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+        {logoUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logoUrl} alt={restaurantName} className="h-16 w-16 rounded-full object-cover" />
+        )}
+        <h1 className="text-lg font-semibold text-neutral-900">{restaurantName}</h1>
+        {sessionStatus === "PENDENTE" ? (
+          <>
+            <p className="max-w-xs text-sm text-neutral-500">
+              Aguardando o restaurante liberar sua mesa... Normalmente demora só alguns segundos.
+            </p>
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900" />
+          </>
+        ) : sessionStatus === "LIVRE" ? (
+          <>
+            <p className="max-w-xs text-sm text-neutral-500">Toque pra começar a pedir nessa mesa.</p>
+            <button
+              onClick={requestTableAccess}
+              disabled={requestingAccess}
+              className="rounded-xl px-6 py-3 font-semibold text-white disabled:opacity-60"
+              style={{ backgroundColor: accentColor }}
+            >
+              {requestingAccess ? "Só um instante..." : "Toque pra começar"}
+            </button>
+          </>
+        ) : (
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900" />
+        )}
+      </div>
     );
   }
 
@@ -1127,6 +1241,27 @@ export function MenuView({
 
       {tab === "pedidos" && (
         <main className="space-y-3 p-4">
+          {!previewMode && (
+            <div className="flex gap-2">
+              <button
+                onClick={() => callStaff("WAITER")}
+                disabled={callSending !== null}
+                className="flex-1 rounded-xl border py-2.5 text-sm font-medium text-neutral-700 disabled:opacity-60"
+              >
+                🔔 {t(lang, "call_waiter")}
+              </button>
+              <button
+                onClick={() => callStaff("BILL")}
+                disabled={callSending !== null}
+                className="flex-1 rounded-xl border py-2.5 text-sm font-medium text-neutral-700 disabled:opacity-60"
+              >
+                🧾 {t(lang, "request_bill")}
+              </button>
+            </div>
+          )}
+          {callSent && (
+            <p className="rounded-lg bg-green-50 p-2.5 text-center text-sm text-green-700">{callSent.message}</p>
+          )}
           {orders.length === 0 && <p className="text-center text-sm text-neutral-500">{t(lang, "no_orders_yet")}</p>}
           {orders.map((order) => (
             <div key={order.id} className="rounded-xl border bg-white p-4">
@@ -1151,7 +1286,7 @@ export function MenuView({
                 ))}
               </ul>
               <div className="mt-2 flex items-center justify-between">
-                {order.status === "RECEIVED" ? (
+                {order.status === "RECEIVED" || order.status === "PENDING_CONFIRMATION" ? (
                   <button onClick={() => openCancelFlow(order.id)} className="text-xs font-medium text-red-600">
                     Cancelar
                   </button>
