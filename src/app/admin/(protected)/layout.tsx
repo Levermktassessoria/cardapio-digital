@@ -57,9 +57,15 @@ async function environmentScreens(restaurantSlug: string, restaurantId: string) 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const baseSession = await requireSession();
   const isSuperAdmin = baseSession.user.role === "SUPER_ADMIN";
-  const NAV = isSuperAdmin
-    ? [...BASE_NAV, { href: "/admin/historico", label: "Histórico" }]
-    : BASE_NAV;
+  const isStaff = baseSession.user.role === "STAFF";
+  // Gerir cargos/funcionários nunca é delegável a um cargo — dono e agência
+  // sempre veem, funcionário nunca (mesmo critério que "Histórico" só
+  // aparece pro super admin).
+  const NAV = [
+    ...BASE_NAV,
+    ...(isStaff ? [] : [{ href: "/admin/equipe", label: "Equipe" }]),
+    ...(isSuperAdmin ? [{ href: "/admin/historico", label: "Histórico" }] : []),
+  ];
 
   let headerTitle: React.ReactNode;
   let email: string;

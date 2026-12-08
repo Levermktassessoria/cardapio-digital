@@ -89,6 +89,17 @@ export type Feature =
   | "avaliacoes"
   | "configuracoes";
 
+export const FEATURES: Feature[] = [
+  "dashboard",
+  "pedidos",
+  "cardapio",
+  "ambientes",
+  "promocoes",
+  "mesas",
+  "avaliacoes",
+  "configuracoes",
+];
+
 // Fechado por padrão: sem cargo, cargo apagado, ou sem linha de permissão
 // pra essa funcionalidade = sem acesso nenhum. Busca sempre fresco no banco
 // (só o cargoId fica no token, nunca a permissão em si) — igual
