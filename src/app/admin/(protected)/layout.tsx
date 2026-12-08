@@ -19,6 +19,7 @@ const BASE_NAV: { href: string; label: string; children?: { href: string; label:
       { href: "/admin/cardapio/boas-vindas", label: "Boas-vindas" },
       { href: "/admin/cardapio/modelos", label: "Central de modelos" },
       { href: "/admin/cardapio/pedido-manual", label: "Fazer pedido manualmente" },
+      { href: "/admin/cardapio/importar-pdf", label: "Importar cardápio (PDF)" },
     ],
   },
   { href: "/admin/ambientes", label: "Ambientes" },
