@@ -1,5 +1,6 @@
 "use server";
 
+import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRestaurantSession } from "@/lib/session";
@@ -13,6 +14,15 @@ function slugifyCode(input: string) {
     .replace(/(^-|-$)/g, "");
 }
 
+// Pedaço aleatório no fim do código da mesa — sem isso, o código era só
+// "slug-do-restaurante-mesa-1", "mesa-2"... totalmente previsível (o slug é
+// público, aparece na própria URL do cardápio), então bastava alguém
+// imaginar o padrão pra acessar qualquer mesa sem nunca ter visto o QR
+// dela. Com esse sufixo não tem padrão nenhum pra adivinhar.
+function randomCodeSuffix() {
+  return crypto.randomBytes(6).toString("base64url");
+}
+
 export async function createTable(label: string) {
   const session = await requireRestaurantSession();
   const restaurant = await prisma.restaurant.findUnique({
@@ -21,10 +31,9 @@ export async function createTable(label: string) {
   if (!restaurant) throw new Error("Restaurante não encontrado");
 
   const base = `${restaurant.slug}-${slugifyCode(label)}`;
-  let code = base;
-  let suffix = 1;
+  let code = `${base}-${randomCodeSuffix()}`;
   while (await prisma.table.findUnique({ where: { code } })) {
-    code = `${base}-${suffix++}`;
+    code = `${base}-${randomCodeSuffix()}`;
   }
 
   await prisma.table.create({
