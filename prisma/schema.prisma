@@ -102,6 +102,7 @@ model Restaurant {
   cancellationFormTitle String?
 
   users               User[]
+  cargos              Cargo[]
   tables              Table[]
   floorAreas          FloorArea[]
   categories          MenuCategory[]
@@ -261,7 +262,46 @@ model User {
   restaurantId String?
   restaurant   Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
+  // Só se aplica a STAFF — dono/agência nunca passam por cargo nem ficam
+  // "desativados" por aqui. cargoId nulo (ou cargo apagado) = sem acesso
+  // nenhum, nunca acesso total — ver comentário no model Cargo.
+  cargoId  String?
+  cargo    Cargo?  @relation(fields: [cargoId], references: [id], onDelete: SetNull)
+  isActive Boolean @default(true)
+
   createdAt DateTime @default(now())
+}
+
+// Cargo (função) que o dono cria pro próprio restaurante, com uma permissão
+// "ver"/"editar" independente por funcionalidade do sistema (CargoPermission)
+// — um funcionário (role STAFF) só enxerga/faz o que o cargo dele permite.
+// Fechado por padrão: sem cargo ou sem linha de permissão pra uma
+// funcionalidade = sem acesso, nunca acesso total.
+model Cargo {
+  id           String @id @default(cuid())
+  name         String
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  permissions CargoPermission[]
+  users       User[]
+
+  createdAt DateTime @default(now())
+}
+
+model CargoPermission {
+  id      String @id @default(cuid())
+  cargoId String
+  cargo   Cargo  @relation(fields: [cargoId], references: [id], onDelete: Cascade)
+
+  // "dashboard" | "pedidos" | "cardapio" | "ambientes" | "promocoes" |
+  // "mesas" | "avaliacoes" | "configuracoes" — um item por entrada do menu
+  // do admin, não por sub-página
+  feature String
+  canView Boolean @default(false)
+  canEdit Boolean @default(false)
+
+  @@unique([cargoId, feature])
 }
 
 // ---------------------------------------------------------------------------

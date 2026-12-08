@@ -76,3 +76,70 @@ export async function getRestaurantFilter(): Promise<RestaurantFilter> {
     restaurantName: full.user.restaurantName,
   };
 }
+
+// Uma permissão por item do menu do admin, não por sub-página (ex.: tudo
+// que fica dentro de "Cardápio" é uma permissão só).
+export type Feature =
+  | "dashboard"
+  | "pedidos"
+  | "cardapio"
+  | "ambientes"
+  | "promocoes"
+  | "mesas"
+  | "avaliacoes"
+  | "configuracoes";
+
+// Fechado por padrão: sem cargo, cargo apagado, ou sem linha de permissão
+// pra essa funcionalidade = sem acesso nenhum. Busca sempre fresco no banco
+// (só o cargoId fica no token, nunca a permissão em si) — igual
+// requireRestaurantSession() já re-checa isActive direto no banco em vez de
+// confiar só no JWT.
+async function getStaffPermission(cargoId: string | null, feature: Feature) {
+  if (!cargoId) return { canView: false, canEdit: false };
+  const perm = await prisma.cargoPermission.findUnique({
+    where: { cargoId_feature: { cargoId, feature } },
+  });
+  return { canView: perm?.canView ?? false, canEdit: perm?.canEdit ?? false };
+}
+
+// isActive só é checado pra STAFF — desativar um funcionário precisa valer
+// na hora (até numa aba já aberta), não só bloquear o próximo login.
+async function isStaffStillActive(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { isActive: true } });
+  return !!user?.isActive;
+}
+
+// Pra Server Components (páginas) — redireciona se não tiver nem "ver".
+export async function requireFeaturePage(feature: Feature) {
+  const session = await requireRestaurantSession();
+  if (session.user.role === "OWNER" || session.user.role === "SUPER_ADMIN") return session;
+
+  if (!(await isStaffStillActive(session.user.id))) redirect("/admin/login");
+  const { canView, canEdit } = await getStaffPermission(session.user.cargoId, feature);
+  if (!canView && !canEdit) redirect("/admin");
+  return session;
+}
+
+// Pra server actions — lança um Error comum (mesmo padrão já usado em
+// menu.ts etc.) em vez de redirecionar, pra aparecer como mensagem de erro
+// na tela em vez de navegação.
+export async function requireFeatureAction(feature: Feature, level: "view" | "edit") {
+  const session = await requireRestaurantSession();
+  if (session.user.role === "OWNER" || session.user.role === "SUPER_ADMIN") return session;
+
+  if (!(await isStaffStillActive(session.user.id))) throw new Error("Essa conta foi desativada.");
+  const { canView, canEdit } = await getStaffPermission(session.user.cargoId, feature);
+  const allowed = level === "edit" ? canEdit : canView || canEdit;
+  if (!allowed) throw new Error("Você não tem permissão pra essa ação.");
+  return session;
+}
+
+// Só pra gerir cargos/funcionários — nunca delegável a um cargo (um
+// funcionário nunca pode ganhar permissão de criar outros cargos). Aceita
+// OWNER e SUPER_ADMIN (a agência "entrando como" um cliente já tem acesso
+// equivalente a dono em tudo mais).
+export async function requireOwnerSession() {
+  const session = await requireRestaurantSession();
+  if (session.user.role === "STAFF") redirect("/admin");
+  return session;
+}

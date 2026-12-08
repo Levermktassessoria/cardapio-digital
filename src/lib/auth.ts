@@ -26,6 +26,11 @@ export const authOptions: AuthOptions = {
         const valid = await bcrypt.compare(credentials.password, user.passwordHash);
         if (!valid) return null;
 
+        // isActive só existe de verdade pra STAFF (dono/agência nunca ficam
+        // desativados por aqui) — um funcionário desligado não consegue
+        // logar mesmo sabendo a senha antiga.
+        if (user.role === "STAFF" && !user.isActive) return null;
+
         await logAudit({ actorEmail: user.email, actorRole: user.role, action: "auth.login" });
 
         return {
@@ -37,6 +42,7 @@ export const authOptions: AuthOptions = {
           restaurantSlug: user.restaurant?.slug ?? null,
           restaurantName: user.restaurant?.name ?? null,
           clientId: user.restaurant?.clientId ?? null,
+          cargoId: user.cargoId,
         };
       },
     }),
@@ -49,6 +55,7 @@ export const authOptions: AuthOptions = {
         token.restaurantSlug = user.restaurantSlug;
         token.restaurantName = user.restaurantName;
         token.clientId = user.clientId;
+        token.cargoId = user.cargoId;
       }
 
       // Troca de restaurante em uso (dono com várias lojas trocando entre
@@ -99,6 +106,7 @@ export const authOptions: AuthOptions = {
         session.user.restaurantSlug = token.restaurantSlug;
         session.user.restaurantName = token.restaurantName;
         session.user.clientId = token.clientId;
+        session.user.cargoId = token.cargoId;
       }
       return session;
     },
