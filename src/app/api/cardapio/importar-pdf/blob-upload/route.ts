@@ -27,7 +27,11 @@ export async function POST(req: NextRequest) {
       request: req,
       onBeforeGenerateToken: async () => ({
         allowedContentTypes: ["application/pdf"],
-        maximumSizeInBytes: 20 * 1024 * 1024,
+        // O Blob em si aguenta arquivos bem maiores — esse teto é só pra
+        // evitar um upload absurdo. O limite de verdade (o que a API da
+        // Anthropic aceita embutido numa mensagem) é checado depois, na
+        // rota de extração — ver src/lib/menu-import-constants.ts.
+        maximumSizeInBytes: 100 * 1024 * 1024,
         addRandomSuffix: true,
       }),
     });

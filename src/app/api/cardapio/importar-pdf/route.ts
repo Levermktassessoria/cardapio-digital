@@ -4,6 +4,7 @@ import { del } from "@vercel/blob";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { extractMenuFromPdf } from "@/lib/menu-import";
+import { MAX_PDF_BYTES_FOR_EXTRACTION, MAX_PDF_MB_FOR_EXTRACTION } from "@/lib/menu-import-constants";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -35,6 +36,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Não consegui buscar o PDF enviado" }, { status: 400 });
     }
     const buffer = Buffer.from(await pdfRes.arrayBuffer());
+    if (buffer.length > MAX_PDF_BYTES_FOR_EXTRACTION) {
+      const sizeMb = (buffer.length / (1024 * 1024)).toFixed(1);
+      return NextResponse.json(
+        {
+          error: `Esse PDF tem ${sizeMb}MB — o máximo pra extrair de uma vez é ${MAX_PDF_MB_FOR_EXTRACTION}MB. Tente comprimir o PDF (reduzir a qualidade das fotos/scans) ou dividir em partes menores e importar separadamente.`,
+        },
+        { status: 413 }
+      );
+    }
     const categories = await extractMenuFromPdf(buffer.toString("base64"));
     return NextResponse.json({ categories });
   } catch (error) {

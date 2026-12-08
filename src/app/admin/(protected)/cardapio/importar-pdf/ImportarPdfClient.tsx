@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { upload } from "@vercel/blob/client";
 import { importExtractedMenu, type ReviewedCategory } from "@/lib/actions/menu-import";
+import { MAX_PDF_BYTES_FOR_EXTRACTION, MAX_PDF_MB_FOR_EXTRACTION } from "@/lib/menu-import-constants";
 
 type CategoryOption = { id: string; name: string };
 type EnvironmentOption = { id: string; name: string };
@@ -66,6 +67,13 @@ export function ImportarPdfClient({
 
   async function handleExtract() {
     if (!file) return;
+    if (file.size > MAX_PDF_BYTES_FOR_EXTRACTION) {
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+      setError(
+        `Esse PDF tem ${sizeMb}MB — o máximo pra extrair de uma vez é ${MAX_PDF_MB_FOR_EXTRACTION}MB. Tente comprimir o PDF (reduzir a qualidade das fotos/scans) ou dividir em partes menores e importar separadamente.`
+      );
+      return;
+    }
     setExtracting(true);
     setError(null);
     try {
