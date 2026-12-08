@@ -11,7 +11,7 @@ export default async function ImprimirMesasPage({
   searchParams: { tableId?: string; all?: string };
 }) {
   const { restaurantId } = await getRestaurantFilter();
-  if (!restaurantId) redirect("/admin/mesas");
+  if (!restaurantId) redirect("/admin/mesas/qr-codes");
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: restaurantId },
   });

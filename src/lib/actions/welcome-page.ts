@@ -8,6 +8,7 @@ import { logAudit } from "@/lib/audit";
 function revalidateWelcomePaths() {
   revalidatePath("/admin/cardapio/boas-vindas");
   revalidatePath("/admin/mesas");
+  revalidatePath("/admin/mesas/qr-codes");
   revalidatePath("/admin/mesas-imprimir");
   revalidatePath("/admin/configuracoes");
 }

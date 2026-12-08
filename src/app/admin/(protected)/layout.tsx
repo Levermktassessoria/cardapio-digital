@@ -22,7 +22,14 @@ const BASE_NAV: { href: string; label: string; children?: { href: string; label:
   },
   { href: "/admin/ambientes", label: "Ambientes" },
   { href: "/admin/promocoes", label: "Promoções" },
-  { href: "/admin/mesas", label: "Mesas / QR codes" },
+  {
+    href: "/admin/mesas",
+    label: "Mesas",
+    children: [
+      { href: "/admin/mesas", label: "Planta" },
+      { href: "/admin/mesas/qr-codes", label: "QR codes" },
+    ],
+  },
   { href: "/admin/avaliacoes", label: "Avaliações" },
   { href: "/admin/configuracoes", label: "Configurações" },
   { href: "/admin/conta", label: "Minha conta" },

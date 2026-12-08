@@ -23,7 +23,10 @@ function randomCodeSuffix() {
   return crypto.randomBytes(6).toString("base64url");
 }
 
-export async function createTable(label: string) {
+export async function createTable(
+  label: string,
+  opts?: { floorAreaId?: string | null; posX?: number; posY?: number }
+) {
   const session = await requireRestaurantSession();
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: session.user.restaurantId },
@@ -36,10 +39,19 @@ export async function createTable(label: string) {
     code = `${base}-${randomCodeSuffix()}`;
   }
 
-  await prisma.table.create({
-    data: { label, code, restaurantId: session.user.restaurantId },
+  const table = await prisma.table.create({
+    data: {
+      label,
+      code,
+      restaurantId: session.user.restaurantId,
+      floorAreaId: opts?.floorAreaId ?? null,
+      posX: opts?.posX,
+      posY: opts?.posY,
+    },
   });
   revalidatePath("/admin/mesas");
+  revalidatePath("/admin/mesas/qr-codes");
+  return table;
 }
 
 export async function deleteTable(tableId: string) {
@@ -48,6 +60,43 @@ export async function deleteTable(tableId: string) {
     where: { id: tableId, restaurantId: session.user.restaurantId },
   });
   revalidatePath("/admin/mesas");
+  revalidatePath("/admin/mesas/qr-codes");
+}
+
+export async function renameTable(tableId: string, label: string) {
+  const session = await requireRestaurantSession();
+  const trimmed = label.trim();
+  if (trimmed.length < 1) return { ok: false as const, error: "Nome inválido." };
+
+  const updated = await prisma.table.updateMany({
+    where: { id: tableId, restaurantId: session.user.restaurantId },
+    data: { label: trimmed },
+  });
+  if (updated.count === 0) return { ok: false as const, error: "Mesa não encontrada." };
+
+  revalidatePath("/admin/mesas");
+  revalidatePath("/admin/mesas/qr-codes");
+  return { ok: true as const };
+}
+
+// Chamado ao soltar o arrasto na planta — posição é em "unidade do quadro",
+// não pixel de tela (sobrevive a zoom/pan). floorAreaId null tira a mesa de
+// qualquer área (volta pra "Sem área").
+export async function updateTablePosition(
+  tableId: string,
+  floorAreaId: string | null,
+  posX: number,
+  posY: number
+) {
+  const session = await requireRestaurantSession();
+  const updated = await prisma.table.updateMany({
+    where: { id: tableId, restaurantId: session.user.restaurantId },
+    data: { floorAreaId, posX, posY },
+  });
+  if (updated.count === 0) return { ok: false as const, error: "Mesa não encontrada." };
+
+  revalidatePath("/admin/mesas");
+  return { ok: true as const };
 }
 
 // "Mesa" virtual usada só por Cardápio → Fazer pedido manualmente — não é

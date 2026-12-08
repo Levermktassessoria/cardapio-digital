@@ -103,6 +103,7 @@ model Restaurant {
 
   users               User[]
   tables              Table[]
+  floorAreas          FloorArea[]
   categories          MenuCategory[]
   items               MenuItem[]
   environments        Environment[]
@@ -283,11 +284,41 @@ model Table {
   callWaiterAt  DateTime?
   requestBillAt DateTime?
 
+  // Posição no quadro da planta (área do salão) — em "unidade do quadro",
+  // não pixel de tela, pra sobreviver a zoom/pan. Mesa sem posição ainda
+  // (todas as já existentes, no dia em que isso for pro ar) aparece na aba
+  // "Sem área" da planta até o dono arrastar ela pra algum lugar.
+  floorAreaId String?
+  floorArea   FloorArea? @relation(fields: [floorAreaId], references: [id], onDelete: SetNull)
+  posX        Float?
+  posY        Float?
+
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   orders Order[]
   cart   TableCart?
+
+  createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Área física do salão (ex.: "Salão", "Terraço") — só organização visual da
+// planta de mesas, SEM relação com o model Environment (Cozinha/Balcão/Bar,
+// que é sobre pra onde o pedido vai, não sobre onde a mesa fica). Apagar
+// uma área nunca apaga mesa/pedido/carrinho — só desvincula (onDelete:
+// SetNull em Table.floorAreaId).
+// ---------------------------------------------------------------------------
+
+model FloorArea {
+  id    String @id @default(cuid())
+  name  String
+  order Int    @default(0)
+
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  tables Table[]
 
   createdAt DateTime @default(now())
 }

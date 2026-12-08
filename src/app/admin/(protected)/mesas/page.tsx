@@ -1,76 +1,55 @@
-import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
 import { getRestaurantFilter } from "@/lib/session";
-import { getTableEntryPath } from "@/lib/restaurant-data";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
-import { AddTableForm } from "./AddTableForm";
-import { DeleteTableButton } from "./DeleteTableButton";
+import { FloorPlanCanvas } from "./FloorPlanCanvas";
 
 export default async function MesasPage() {
   const ctx = await getRestaurantFilter();
   if (!ctx.restaurantId) return <SearchClientPlaceholder what="as mesas" />;
   const { restaurantId } = ctx;
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const [areas, tables, activeOrders] = await Promise.all([
+    prisma.floorArea.findMany({
+      where: { restaurantId },
+      orderBy: { order: "asc" },
+      select: { id: true, name: true },
+    }),
+    prisma.table.findMany({
+      where: { restaurantId, isStaffOrderTable: false },
+      select: {
+        id: true,
+        code: true,
+        label: true,
+        floorAreaId: true,
+        posX: true,
+        posY: true,
+        callWaiterAt: true,
+        requestBillAt: true,
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.order.findMany({
+      where: { restaurantId, status: { notIn: ["DELIVERED", "CANCELLED"] } },
+      select: { tableId: true },
+      distinct: ["tableId"],
+    }),
+  ]);
 
-  const restaurant = await prisma.restaurant.findUnique({
-    where: { id: restaurantId },
-    select: { slug: true, welcomePageEnabled: true },
-  });
-  if (!restaurant) return null;
+  const activeTableIds = new Set(activeOrders.map((o) => o.tableId));
 
-  const tables = await prisma.table.findMany({
-    where: { restaurantId, isStaffOrderTable: false },
-    orderBy: { createdAt: "asc" },
-  });
-
-  const tablesWithQr = await Promise.all(
-    tables.map(async (table) => {
-      const url = `${siteUrl}${getTableEntryPath(restaurant, table)}`;
-      const qrDataUrl = await QRCode.toDataURL(url, { width: 220 });
-      return { ...table, url, qrDataUrl };
-    })
-  );
+  const initialTables = tables.map((t) => ({
+    id: t.id,
+    code: t.code,
+    label: t.label,
+    floorAreaId: t.floorAreaId,
+    posX: t.posX,
+    posY: t.posY,
+    callWaiterAt: t.callWaiterAt ? t.callWaiterAt.toISOString() : null,
+    requestBillAt: t.requestBillAt ? t.requestBillAt.toISOString() : null,
+    hasActiveOrder: activeTableIds.has(t.id),
+  }));
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <AddTableForm />
-        {tablesWithQr.length > 0 && (
-          <a
-            href="/admin/mesas-imprimir?all=true"
-            target="_blank"
-            rel="noreferrer"
-            className="shrink-0 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
-          >
-            Imprimir / Baixar todas em PDF
-          </a>
-        )}
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {tablesWithQr.map((table) => (
-          <div key={table.id} className="rounded-xl border bg-white p-4 text-center">
-            <p className="mb-2 font-medium">{table.label}</p>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={table.qrDataUrl} alt={`QR code ${table.label}`} className="mx-auto" />
-            <a href={table.url} target="_blank" rel="noreferrer" className="mt-2 block break-all text-xs text-blue-600">
-              {table.url}
-            </a>
-            <a
-              href={`/admin/mesas-imprimir?tableId=${table.id}`}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-2 block w-full rounded-lg border px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
-            >
-              Imprimir / Baixar PDF
-            </a>
-            <DeleteTableButton tableId={table.id} />
-          </div>
-        ))}
-        {tablesWithQr.length === 0 && (
-          <p className="text-sm text-neutral-500">Adicione a sua primeira mesa pra gerar o QR code.</p>
-        )}
-      </div>
-    </div>
+    <FloorPlanCanvas restaurantId={restaurantId} initialAreas={areas} initialTables={initialTables} />
   );
 }
