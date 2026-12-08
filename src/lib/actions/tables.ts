@@ -25,7 +25,7 @@ function randomCodeSuffix() {
 
 export async function createTable(
   label: string,
-  opts?: { floorAreaId?: string | null; posX?: number; posY?: number }
+  opts?: { floorAreaId?: string | null; posX?: number; posY?: number; shape?: "ROUND" | "SQUARE" }
 ) {
   const session = await requireRestaurantSession();
   const restaurant = await prisma.restaurant.findUnique({
@@ -47,6 +47,7 @@ export async function createTable(
       floorAreaId: opts?.floorAreaId ?? null,
       posX: opts?.posX,
       posY: opts?.posY,
+      shape: opts?.shape ?? "ROUND",
     },
   });
   revalidatePath("/admin/mesas");
@@ -118,6 +119,21 @@ export async function approveTableSession(tableId: string) {
   const updated = await prisma.table.updateMany({
     where: { id: tableId, restaurantId: session.user.restaurantId, sessionStatus: "PENDENTE" },
     data: { sessionStatus: "ABERTA", sessionOpenedAt: new Date() },
+  });
+  if (updated.count === 0) return { ok: false as const, error: "Mesa não está pedindo acesso." };
+
+  revalidatePath("/admin/mesas");
+  return { ok: true as const };
+}
+
+// Funcionário recusa o pedido de acesso — volta pra LIVRE direto (nunca
+// chegou a abrir sessão, então não tem pedido/carrinho pra checar, diferente
+// de releaseTable).
+export async function declineTableSession(tableId: string) {
+  const session = await requireRestaurantSession();
+  const updated = await prisma.table.updateMany({
+    where: { id: tableId, restaurantId: session.user.restaurantId, sessionStatus: "PENDENTE" },
+    data: { sessionStatus: "LIVRE", sessionRequestedAt: null },
   });
   if (updated.count === 0) return { ok: false as const, error: "Mesa não está pedindo acesso." };
 

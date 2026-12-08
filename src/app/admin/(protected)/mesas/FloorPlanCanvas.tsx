@@ -2,9 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TransformWrapper, TransformComponent, useControls } from "react-zoom-pan-pinch";
-import { createTable, updateTablePosition, approveTableSession, releaseTable } from "@/lib/actions/tables";
+import {
+  createTable,
+  updateTablePosition,
+  approveTableSession,
+  declineTableSession,
+  releaseTable,
+} from "@/lib/actions/tables";
 import { FloorAreaTabs, type FloorAreaView } from "./FloorAreaTabs";
 import { TableMarker } from "./TableMarker";
+import { TableListPanel } from "./TableListPanel";
+import { TableDetailModal } from "./TableDetailModal";
 
 const CANVAS_WIDTH = 2400;
 const CANVAS_HEIGHT = 1600;
@@ -22,6 +30,13 @@ export type TableRow = {
   sessionStatus: "LIVRE" | "PENDENTE" | "ABERTA";
   orderStatus: "LIVRE" | "A_PEDIR" | "OCUPADA";
 };
+
+// Posição padrão em cascata dentro de uma área — mesma lógica usada tanto
+// pra "colocar" uma mesa sem posição quanto pra uma mesa criada pela lista,
+// pra nunca ficar "sem posição" (sempre aparece no quadro na hora).
+function cascadePosition(index: number) {
+  return { posX: 120 + (index % 5) * 160, posY: 120 + Math.floor(index / 5) * 160 };
+}
 
 function CanvasToolbar({
   wrapperRef,
@@ -67,15 +82,18 @@ export function FloorPlanCanvas({
   restaurantId,
   initialAreas,
   initialTables,
+  initialFilter,
 }: {
   restaurantId: string;
   initialAreas: FloorAreaView[];
   initialTables: TableRow[];
+  initialFilter?: string;
 }) {
   const [areas, setAreas] = useState<FloorAreaView[]>(initialAreas);
   const [activeAreaId, setActiveAreaId] = useState<string | null>(initialAreas[0]?.id ?? null);
   const [tables, setTables] = useState<TableRow[]>(initialTables);
   const [editingTableId, setEditingTableId] = useState<string | null>(null);
+  const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const statusRequestIdRef = useRef(0);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
@@ -114,9 +132,31 @@ export function FloorPlanCanvas({
     setEditingTableId(table.id);
   }
 
+  async function handleCreateTableFromList(label: string, floorAreaId: string | null, shape: "ROUND" | "SQUARE") {
+    const areaTables = tables.filter((t) => t.floorAreaId === floorAreaId);
+    const { posX, posY } = cascadePosition(areaTables.length);
+    const table = await createTable(label, { floorAreaId: floorAreaId ?? undefined, posX, posY, shape });
+    setTables((prev) => [
+      ...prev,
+      {
+        id: table.id,
+        code: table.code,
+        label: table.label,
+        floorAreaId: table.floorAreaId,
+        posX: table.posX ?? posX,
+        posY: table.posY ?? posY,
+        shape: (table.shape as "ROUND" | "SQUARE") ?? shape,
+        callWaiterAt: null,
+        requestBillAt: null,
+        sessionStatus: (table.sessionStatus as "LIVRE" | "PENDENTE" | "ABERTA") ?? "LIVRE",
+        orderStatus: "LIVRE",
+      },
+    ]);
+    if (floorAreaId) setActiveAreaId(floorAreaId);
+  }
+
   async function handlePlaceUnpositioned(tableId: string, areaId: string, index: number) {
-    const posX = 120 + (index % 5) * 160;
-    const posY = 120 + Math.floor(index / 5) * 160;
+    const { posX, posY } = cascadePosition(index);
     const result = await updateTablePosition(tableId, areaId, posX, posY);
     if (result.ok) {
       setTables((prev) => prev.map((t) => (t.id === tableId ? { ...t, floorAreaId: areaId, posX, posY } : t)));
@@ -135,6 +175,13 @@ export function FloorPlanCanvas({
     await approveTableSession(tableId);
   }
 
+  async function handleDeclineSession(tableId: string) {
+    setTables((prev) =>
+      prev.map((t) => (t.id === tableId ? { ...t, sessionStatus: "LIVRE" } : t))
+    );
+    await declineTableSession(tableId);
+  }
+
   async function handleResolveCall(tableCode: string, type: "WAITER" | "BILL") {
     setTables((prev) =>
       prev.map((t) =>
@@ -150,12 +197,9 @@ export function FloorPlanCanvas({
     });
   }
 
-  async function handleReleaseTable(tableId: string) {
+  async function handleReleaseTable(tableId: string): Promise<{ ok: boolean; error?: string }> {
     const result = await releaseTable(tableId);
-    if (!result.ok) {
-      alert(result.error);
-      return;
-    }
+    if (!result.ok) return result;
     setTables((prev) =>
       prev.map((t) =>
         t.id === tableId
@@ -163,6 +207,7 @@ export function FloorPlanCanvas({
           : t
       )
     );
+    return result;
   }
 
   const unpositioned = tables.filter((t) => t.floorAreaId === null || t.posX === null || t.posY === null);
@@ -170,6 +215,7 @@ export function FloorPlanCanvas({
     (t): t is TableRow & { posX: number; posY: number } =>
       t.floorAreaId === activeAreaId && t.posX !== null && t.posY !== null
   );
+  const selectedTable = tables.find((t) => t.id === selectedTableId) ?? null;
 
   return (
     <div className="space-y-4">
@@ -183,85 +229,118 @@ export function FloorPlanCanvas({
         }}
       />
 
-      {activeAreaId === null ? (
-        <div className="rounded-xl border bg-white p-4">
-          <p className="mb-3 text-sm text-neutral-500">
-            Mesas sem posição ainda — escolha uma área pra colocar cada uma no mapa.
-          </p>
-          {unpositioned.length === 0 && (
-            <p className="text-sm text-neutral-400">Nenhuma mesa sem área no momento.</p>
-          )}
-          <div className="space-y-2">
-            {unpositioned.map((t) => (
-              <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5">
-                <span className="text-sm font-medium">{t.label}</span>
-                {areas.length === 0 ? (
-                  <span className="text-xs text-neutral-400">Crie uma área primeiro</span>
-                ) : (
-                  <div className="flex flex-wrap gap-1">
-                    {areas.map((area) => (
-                      <button
-                        key={area.id}
-                        onClick={() => handlePlaceUnpositioned(t.id, area.id, unpositioned.indexOf(t))}
-                        className="rounded-full border px-2.5 py-1 text-xs text-neutral-600 hover:bg-neutral-50"
-                      >
-                        + {area.name}
-                      </button>
-                    ))}
+      <div className="flex flex-col gap-4 md:flex-row">
+        <div className="md:flex-[2]">
+          {activeAreaId === null ? (
+            <div className="rounded-xl border bg-white p-4">
+              <p className="mb-3 text-sm text-neutral-500">
+                Mesas sem posição ainda — escolha uma área pra colocar cada uma no mapa.
+              </p>
+              {unpositioned.length === 0 && (
+                <p className="text-sm text-neutral-400">Nenhuma mesa sem área no momento.</p>
+              )}
+              <div className="space-y-2">
+                {unpositioned.map((t) => (
+                  <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5">
+                    <span className="text-sm font-medium">{t.label}</span>
+                    {areas.length === 0 ? (
+                      <span className="text-xs text-neutral-400">Crie uma área primeiro</span>
+                    ) : (
+                      <div className="flex flex-wrap gap-1">
+                        {areas.map((area) => (
+                          <button
+                            key={area.id}
+                            onClick={() => handlePlaceUnpositioned(t.id, area.id, unpositioned.indexOf(t))}
+                            className="rounded-full border px-2.5 py-1 text-xs text-neutral-600 hover:bg-neutral-50"
+                          >
+                            + {area.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div ref={wrapperRef} className="relative h-[600px] overflow-hidden rounded-xl border bg-neutral-50">
-          <TransformWrapper
-            minScale={0.3}
-            maxScale={3}
-            initialScale={1}
-            limitToBounds={false}
-            panning={{ excluded: ["table-marker"] }}
-            doubleClick={{ disabled: true }}
-          >
-            <div className="absolute left-2 top-2 z-10">
-              <CanvasToolbar wrapperRef={wrapperRef} onCreateTable={handleCreateTable} />
-            </div>
-            <TransformComponent wrapperStyle={{ width: "100%", height: "100%" }}>
-              <div
-                className="relative"
-                style={{
-                  width: CANVAS_WIDTH,
-                  height: CANVAS_HEIGHT,
-                  backgroundImage: "radial-gradient(circle, #e5e5e5 1px, transparent 1px)",
-                  backgroundSize: "24px 24px",
-                }}
-              >
-                {tablesInActiveArea.map((t) => (
-                  <TableMarker
-                    key={t.id}
-                    table={t}
-                    onDragEnd={handleDragEnd}
-                    isEditing={editingTableId === t.id}
-                    onStartRename={setEditingTableId}
-                    onFinishRename={(tableId, label) => {
-                      setTables((prev) => prev.map((x) => (x.id === tableId ? { ...x, label } : x)));
-                      setEditingTableId(null);
-                    }}
-                    onDeleted={(tableId) => setTables((prev) => prev.filter((x) => x.id !== tableId))}
-                    onShapeChanged={(tableId, shape) =>
-                      setTables((prev) => prev.map((x) => (x.id === tableId ? { ...x, shape } : x)))
-                    }
-                    onApproveSession={handleApproveSession}
-                    onResolveCall={handleResolveCall}
-                    onReleaseTable={handleReleaseTable}
-                  />
                 ))}
               </div>
-            </TransformComponent>
-          </TransformWrapper>
+            </div>
+          ) : (
+            <div ref={wrapperRef} className="relative h-[600px] overflow-hidden rounded-xl border bg-neutral-50">
+              <TransformWrapper
+                minScale={0.3}
+                maxScale={3}
+                initialScale={1}
+                limitToBounds={false}
+                panning={{ excluded: ["table-marker"] }}
+                doubleClick={{ disabled: true }}
+              >
+                <div className="absolute left-2 top-2 z-10">
+                  <CanvasToolbar wrapperRef={wrapperRef} onCreateTable={handleCreateTable} />
+                </div>
+                <TransformComponent wrapperStyle={{ width: "100%", height: "100%" }}>
+                  <div
+                    className="relative"
+                    style={{
+                      width: CANVAS_WIDTH,
+                      height: CANVAS_HEIGHT,
+                      backgroundImage: "radial-gradient(circle, #e5e5e5 1px, transparent 1px)",
+                      backgroundSize: "24px 24px",
+                    }}
+                  >
+                    {tablesInActiveArea.map((t) => (
+                      <TableMarker
+                        key={t.id}
+                        table={t}
+                        onDragEnd={handleDragEnd}
+                        isEditing={editingTableId === t.id}
+                        onFinishRename={(tableId, label) => {
+                          setTables((prev) => prev.map((x) => (x.id === tableId ? { ...x, label } : x)));
+                          setEditingTableId(null);
+                        }}
+                        onApproveSession={handleApproveSession}
+                        onResolveCall={handleResolveCall}
+                        onOpenDetails={setSelectedTableId}
+                      />
+                    ))}
+                  </div>
+                </TransformComponent>
+              </TransformWrapper>
+            </div>
+          )}
         </div>
-      )}
+
+        <div className="md:flex-1">
+          <TableListPanel
+            tables={tables}
+            areas={areas}
+            initialFilter={initialFilter}
+            onSelectTable={setSelectedTableId}
+            onCreateTable={handleCreateTableFromList}
+          />
+        </div>
+      </div>
+
+      <TableDetailModal
+        table={selectedTable}
+        onClose={() => setSelectedTableId(null)}
+        onStartRename={(tableId) => {
+          const t = tables.find((x) => x.id === tableId);
+          setSelectedTableId(null);
+          // troca pra área da mesa — a edição inline só acontece dentro do
+          // marcador dela no quadro, que só existe quando a área ativa é a
+          // mesma (senão o input nunca apareceria em lugar nenhum)
+          if (t?.floorAreaId && t.posX !== null && t.posY !== null) {
+            setActiveAreaId(t.floorAreaId);
+          }
+          setEditingTableId(tableId);
+        }}
+        onDeleted={(tableId) => setTables((prev) => prev.filter((x) => x.id !== tableId))}
+        onShapeChanged={(tableId, shape) =>
+          setTables((prev) => prev.map((x) => (x.id === tableId ? { ...x, shape } : x)))
+        }
+        onApproveSession={handleApproveSession}
+        onDeclineSession={handleDeclineSession}
+        onResolveCall={handleResolveCall}
+        onReleaseTable={handleReleaseTable}
+      />
     </div>
   );
 }

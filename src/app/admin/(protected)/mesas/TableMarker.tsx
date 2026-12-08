@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useControls } from "react-zoom-pan-pinch";
-import { deleteTable, renameTable, updateTableShape } from "@/lib/actions/tables";
+import { renameTable } from "@/lib/actions/tables";
 
 export type TableMarkerView = {
   id: string;
@@ -17,13 +17,13 @@ export type TableMarkerView = {
   orderStatus: "LIVRE" | "A_PEDIR" | "OCUPADA";
 };
 
-const ORDER_STATUS_LABEL: Record<TableMarkerView["orderStatus"], string> = {
+export const ORDER_STATUS_LABEL: Record<TableMarkerView["orderStatus"], string> = {
   LIVRE: "Livre",
   A_PEDIR: "A pedir",
   OCUPADA: "Ocupada",
 };
 
-const ORDER_STATUS_CLASS: Record<TableMarkerView["orderStatus"], string> = {
+export const ORDER_STATUS_CLASS: Record<TableMarkerView["orderStatus"], string> = {
   LIVRE: "border-green-300 bg-green-50 text-green-700",
   A_PEDIR: "border-orange-300 bg-orange-50 text-orange-700",
   OCUPADA: "border-red-300 bg-red-50 text-red-700",
@@ -36,7 +36,7 @@ const ORDER_STATUS_LABEL_CLASS: Record<TableMarkerView["orderStatus"], string> =
 };
 
 // Limiar de movimento antes de considerar "arrastando" em vez de "toque" —
-// sem isso, um toque simples pra abrir o popover de editar já mexe a mesa
+// sem isso, um toque simples pra abrir o card de detalhes já mexe a mesa
 // um pouco, e um arrasto de verdade às vezes também dispara o clique ao
 // soltar. Mesmo espírito do handleTap do KdsBoard.tsx (toque vs. duplo
 // toque), aqui é toque vs. arrasto.
@@ -46,24 +46,18 @@ export function TableMarker({
   table,
   onDragEnd,
   isEditing,
-  onStartRename,
   onFinishRename,
-  onDeleted,
-  onShapeChanged,
   onApproveSession,
   onResolveCall,
-  onReleaseTable,
+  onOpenDetails,
 }: {
   table: TableMarkerView;
   onDragEnd: (tableId: string, posX: number, posY: number) => void;
   isEditing: boolean;
-  onStartRename: (tableId: string) => void;
   onFinishRename: (tableId: string, label: string) => void;
-  onDeleted: (tableId: string) => void;
-  onShapeChanged: (tableId: string, shape: "ROUND" | "SQUARE") => void;
   onApproveSession: (tableId: string) => void;
   onResolveCall: (tableCode: string, type: "WAITER" | "BILL") => void;
-  onReleaseTable: (tableId: string) => void;
+  onOpenDetails: (tableId: string) => void;
 }) {
   const { clientToContent } = useControls();
   const posRef = useRef({ x: table.posX, y: table.posY });
@@ -72,7 +66,6 @@ export function TableMarker({
     null
   );
   const movedRef = useRef(false);
-  const [showPopover, setShowPopover] = useState(false);
   const [nameDraft, setNameDraft] = useState(table.label);
   const markerRef = useRef<HTMLDivElement>(null);
 
@@ -89,7 +82,7 @@ export function TableMarker({
     e.stopPropagation();
     // nunca deixa um erro de captura (acontece em alguns navegadores/
     // dispositivos) interromper o resto do gesto — sem isso, uma exceção
-    // aqui impede até o clique simples (abrir o popover) de funcionar
+    // aqui impede até o clique simples (abrir o card) de funcionar
     try {
       (e.target as HTMLElement).setPointerCapture(e.pointerId);
     } catch {
@@ -113,9 +106,9 @@ export function TableMarker({
   }
 
   // Prioridade do toque simples (sem arrastar): 1) mesa pedindo acesso
-  // (pisca) → aprova na hora, sem popup de confirmar; 2) mesa chamando o
+  // (pisca) → aprova na hora, sem card de confirmar; 2) mesa chamando o
   // empregado/pedindo a conta → resolve o aviso; 3) nada pendente → abre o
-  // popover normal (renomear/forma/apagar/imprimir).
+  // card de detalhes (renomear/forma/apagar/liberar/imprimir).
   function handleTap() {
     if (table.sessionStatus === "PENDENTE") {
       onApproveSession(table.id);
@@ -124,7 +117,7 @@ export function TableMarker({
     if (table.callWaiterAt) onResolveCall(table.code, "WAITER");
     if (table.requestBillAt) onResolveCall(table.code, "BILL");
     if (table.callWaiterAt || table.requestBillAt) return;
-    setShowPopover((v) => !v);
+    onOpenDetails(table.id);
   }
 
   function onPointerUp(e: React.PointerEvent) {
@@ -144,28 +137,6 @@ export function TableMarker({
     if (!trimmed) return;
     await renameTable(table.id, trimmed);
     onFinishRename(table.id, trimmed);
-  }
-
-  async function handleDelete() {
-    const warn =
-      table.orderStatus !== "LIVRE"
-        ? "Essa mesa tem pedido em aberto. Remover mesmo assim? O QR code impresso deixará de funcionar."
-        : "Remover esta mesa? O QR code impresso deixará de funcionar.";
-    if (!confirm(warn)) return;
-    await deleteTable(table.id);
-    onDeleted(table.id);
-  }
-
-  async function handleSetShape(shape: "ROUND" | "SQUARE") {
-    if (shape === table.shape) return;
-    await updateTableShape(table.id, shape);
-    onShapeChanged(table.id, shape);
-  }
-
-  function handleRelease() {
-    if (!confirm("Liberar esta mesa? Isso limpa avisos pendentes e o carrinho não enviado.")) return;
-    setShowPopover(false);
-    onReleaseTable(table.id);
   }
 
   const hasCall = !!table.callWaiterAt || !!table.requestBillAt;
@@ -218,66 +189,6 @@ export function TableMarker({
         <span className="mt-0.5 rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
           {table.callWaiterAt ? "🔔" : ""} {table.requestBillAt ? "🧾" : ""}
         </span>
-      )}
-
-      {showPopover && (
-        <div
-          className="absolute top-20 z-20 w-48 rounded-xl border bg-white p-3 text-left shadow-lg"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            onClick={() => {
-              setShowPopover(false);
-              onStartRename(table.id);
-            }}
-            className="block w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-neutral-100"
-          >
-            ✏️ Renomear
-          </button>
-          <div className="flex gap-1 px-2 py-1.5">
-            <button
-              onClick={() => handleSetShape("ROUND")}
-              className={`flex-1 rounded-lg border py-1 text-xs ${table.shape === "ROUND" ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"}`}
-            >
-              ⭕ Redonda
-            </button>
-            <button
-              onClick={() => handleSetShape("SQUARE")}
-              className={`flex-1 rounded-lg border py-1 text-xs ${table.shape === "SQUARE" ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"}`}
-            >
-              ⬜ Quadrada
-            </button>
-          </div>
-          <a
-            href={`/admin/mesas-imprimir?tableId=${table.id}`}
-            target="_blank"
-            rel="noreferrer"
-            className="block w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-neutral-100"
-          >
-            🖨️ Imprimir QR code
-          </a>
-          {table.sessionStatus === "ABERTA" && (
-            <button
-              onClick={handleRelease}
-              className="block w-full rounded-lg px-2 py-1.5 text-left text-sm text-sky-700 hover:bg-sky-50"
-            >
-              🔓 Liberar mesa
-            </button>
-          )}
-          <button
-            onClick={handleDelete}
-            className="block w-full rounded-lg px-2 py-1.5 text-left text-sm text-red-600 hover:bg-red-50"
-          >
-            🗑️ Remover mesa
-          </button>
-          <button
-            onClick={() => setShowPopover(false)}
-            className="mt-1 block w-full rounded-lg px-2 py-1.5 text-left text-xs text-neutral-400 hover:bg-neutral-100"
-          >
-            Fechar
-          </button>
-        </div>
       )}
     </div>
   );

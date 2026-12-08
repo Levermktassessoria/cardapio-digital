@@ -4,7 +4,12 @@ import { tableOrderStatus } from "@/lib/order-analytics";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
 import { FloorPlanCanvas } from "./FloorPlanCanvas";
 
-export default async function MesasPage() {
+export default async function MesasPage({
+  searchParams,
+}: {
+  searchParams: { filtro?: string };
+}) {
+  const { filtro } = searchParams;
   const ctx = await getRestaurantFilter();
   if (!ctx.restaurantId) return <SearchClientPlaceholder what="as mesas" />;
   const { restaurantId } = ctx;
@@ -63,6 +68,11 @@ export default async function MesasPage() {
   }));
 
   return (
-    <FloorPlanCanvas restaurantId={restaurantId} initialAreas={areas} initialTables={initialTables} />
+    <FloorPlanCanvas
+      restaurantId={restaurantId}
+      initialAreas={areas}
+      initialTables={initialTables}
+      initialFilter={filtro}
+    />
   );
 }
