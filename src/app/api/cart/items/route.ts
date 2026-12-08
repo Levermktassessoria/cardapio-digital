@@ -24,6 +24,11 @@ export async function POST(req: NextRequest) {
   if (!table) {
     return NextResponse.json({ error: "Mesa não encontrada" }, { status: 404 });
   }
+  // Reforço de verdade (não só escondido na tela) — sem isso, alguém
+  // poderia chamar essa rota direto e pedir numa mesa que ninguém aprovou.
+  if (!table.isStaffOrderTable && table.sessionStatus !== "ABERTA") {
+    return NextResponse.json({ error: "Essa mesa ainda não foi liberada pelo restaurante" }, { status: 403 });
+  }
 
   const menuItem = await prisma.menuItem.findFirst({
     where: { id: menuItemId, restaurantId: table.restaurantId, isAvailable: true },

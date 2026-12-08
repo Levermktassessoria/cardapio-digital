@@ -50,6 +50,9 @@ export function TableMarker({
   onFinishRename,
   onDeleted,
   onShapeChanged,
+  onApproveSession,
+  onResolveCall,
+  onReleaseTable,
 }: {
   table: TableMarkerView;
   onDragEnd: (tableId: string, posX: number, posY: number) => void;
@@ -58,6 +61,9 @@ export function TableMarker({
   onFinishRename: (tableId: string, label: string) => void;
   onDeleted: (tableId: string) => void;
   onShapeChanged: (tableId: string, shape: "ROUND" | "SQUARE") => void;
+  onApproveSession: (tableId: string) => void;
+  onResolveCall: (tableCode: string, type: "WAITER" | "BILL") => void;
+  onReleaseTable: (tableId: string) => void;
 }) {
   const { clientToContent } = useControls();
   const posRef = useRef({ x: table.posX, y: table.posY });
@@ -106,6 +112,21 @@ export function TableMarker({
     setRenderPos(next);
   }
 
+  // Prioridade do toque simples (sem arrastar): 1) mesa pedindo acesso
+  // (pisca) → aprova na hora, sem popup de confirmar; 2) mesa chamando o
+  // empregado/pedindo a conta → resolve o aviso; 3) nada pendente → abre o
+  // popover normal (renomear/forma/apagar/imprimir).
+  function handleTap() {
+    if (table.sessionStatus === "PENDENTE") {
+      onApproveSession(table.id);
+      return;
+    }
+    if (table.callWaiterAt) onResolveCall(table.code, "WAITER");
+    if (table.requestBillAt) onResolveCall(table.code, "BILL");
+    if (table.callWaiterAt || table.requestBillAt) return;
+    setShowPopover((v) => !v);
+  }
+
   function onPointerUp(e: React.PointerEvent) {
     e.stopPropagation();
     if (!dragStartRef.current) return;
@@ -114,7 +135,7 @@ export function TableMarker({
     if (wasDrag) {
       onDragEnd(table.id, posRef.current.x, posRef.current.y);
     } else {
-      setShowPopover((v) => !v);
+      handleTap();
     }
   }
 
@@ -141,7 +162,14 @@ export function TableMarker({
     onShapeChanged(table.id, shape);
   }
 
+  function handleRelease() {
+    if (!confirm("Liberar esta mesa? Isso limpa avisos pendentes e o carrinho não enviado.")) return;
+    setShowPopover(false);
+    onReleaseTable(table.id);
+  }
+
   const hasCall = !!table.callWaiterAt || !!table.requestBillAt;
+  const isPending = table.sessionStatus === "PENDENTE";
   const shapeClass = table.shape === "SQUARE" ? "rounded-xl" : "rounded-full";
 
   return (
@@ -155,7 +183,11 @@ export function TableMarker({
     >
       <div
         className={`flex h-16 w-16 cursor-grab items-center justify-center border-2 text-center text-xs font-medium shadow-sm active:cursor-grabbing ${shapeClass} ${
-          hasCall ? "border-amber-400 bg-amber-50 text-amber-800" : ORDER_STATUS_CLASS[table.orderStatus]
+          isPending
+            ? "animate-pulse border-sky-400 bg-sky-50 text-sky-800"
+            : hasCall
+              ? "border-amber-400 bg-amber-50 text-amber-800"
+              : ORDER_STATUS_CLASS[table.orderStatus]
         }`}
       >
         {isEditing ? (
@@ -176,8 +208,10 @@ export function TableMarker({
         )}
       </div>
 
-      <span className={`mt-1 text-[10px] font-medium ${ORDER_STATUS_LABEL_CLASS[table.orderStatus]}`}>
-        {ORDER_STATUS_LABEL[table.orderStatus]}
+      <span
+        className={`mt-1 text-[10px] font-medium ${isPending ? "text-sky-700" : ORDER_STATUS_LABEL_CLASS[table.orderStatus]}`}
+      >
+        {isPending ? "Pedindo acesso" : ORDER_STATUS_LABEL[table.orderStatus]}
       </span>
 
       {hasCall && (
@@ -223,6 +257,14 @@ export function TableMarker({
           >
             🖨️ Imprimir QR code
           </a>
+          {table.sessionStatus === "ABERTA" && (
+            <button
+              onClick={handleRelease}
+              className="block w-full rounded-lg px-2 py-1.5 text-left text-sm text-sky-700 hover:bg-sky-50"
+            >
+              🔓 Liberar mesa
+            </button>
+          )}
           <button
             onClick={handleDelete}
             className="block w-full rounded-lg px-2 py-1.5 text-left text-sm text-red-600 hover:bg-red-50"

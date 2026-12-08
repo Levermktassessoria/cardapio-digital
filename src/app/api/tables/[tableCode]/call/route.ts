@@ -22,6 +22,9 @@ export async function POST(req: NextRequest, { params }: { params: { tableCode: 
   if (!table) {
     return NextResponse.json({ error: "Mesa não encontrada" }, { status: 404 });
   }
+  if (!table.isStaffOrderTable && table.sessionStatus !== "ABERTA") {
+    return NextResponse.json({ error: "Essa mesa ainda não foi liberada pelo restaurante" }, { status: 403 });
+  }
 
   const now = new Date();
   await prisma.table.update({

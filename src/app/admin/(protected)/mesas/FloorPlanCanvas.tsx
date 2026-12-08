@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TransformWrapper, TransformComponent, useControls } from "react-zoom-pan-pinch";
-import { createTable, updateTablePosition } from "@/lib/actions/tables";
+import { createTable, updateTablePosition, approveTableSession, releaseTable } from "@/lib/actions/tables";
 import { FloorAreaTabs, type FloorAreaView } from "./FloorAreaTabs";
 import { TableMarker } from "./TableMarker";
 
@@ -129,6 +129,42 @@ export function FloorPlanCanvas({
     await updateTablePosition(tableId, activeAreaId, posX, posY);
   }
 
+  async function handleApproveSession(tableId: string) {
+    // otimista: pisca nunca mais que um instante na tela do funcionário
+    setTables((prev) => prev.map((t) => (t.id === tableId ? { ...t, sessionStatus: "ABERTA" } : t)));
+    await approveTableSession(tableId);
+  }
+
+  async function handleResolveCall(tableCode: string, type: "WAITER" | "BILL") {
+    setTables((prev) =>
+      prev.map((t) =>
+        t.code === tableCode
+          ? { ...t, ...(type === "WAITER" ? { callWaiterAt: null } : { requestBillAt: null }) }
+          : t
+      )
+    );
+    await fetch(`/api/tables/${tableCode}/call/resolve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type }),
+    });
+  }
+
+  async function handleReleaseTable(tableId: string) {
+    const result = await releaseTable(tableId);
+    if (!result.ok) {
+      alert(result.error);
+      return;
+    }
+    setTables((prev) =>
+      prev.map((t) =>
+        t.id === tableId
+          ? { ...t, sessionStatus: "LIVRE", callWaiterAt: null, requestBillAt: null }
+          : t
+      )
+    );
+  }
+
   const unpositioned = tables.filter((t) => t.floorAreaId === null || t.posX === null || t.posY === null);
   const tablesInActiveArea = tables.filter(
     (t): t is TableRow & { posX: number; posY: number } =>
@@ -216,6 +252,9 @@ export function FloorPlanCanvas({
                     onShapeChanged={(tableId, shape) =>
                       setTables((prev) => prev.map((x) => (x.id === tableId ? { ...x, shape } : x)))
                     }
+                    onApproveSession={handleApproveSession}
+                    onResolveCall={handleResolveCall}
+                    onReleaseTable={handleReleaseTable}
                   />
                 ))}
               </div>

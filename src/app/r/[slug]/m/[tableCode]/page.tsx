@@ -66,6 +66,7 @@ export default async function MenuPage({
         translations={translations}
         address={restaurant.address}
         openingHoursText={restaurant.openingHoursText}
+        isStaffOrderTable={table.isStaffOrderTable}
       />
     </>
   );

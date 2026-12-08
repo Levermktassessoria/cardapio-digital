@@ -161,6 +161,7 @@ export function MenuView({
   embedded = false,
   address = null,
   openingHoursText = null,
+  isStaffOrderTable = false,
 }: {
   restaurantSlug: string;
   restaurantId: string;
@@ -184,6 +185,9 @@ export function MenuView({
   // assumem o viewport real da tela (min-h-screen, position:fixed, 90vh)
   // por versões que respeitam o tamanho do próprio mockup.
   embedded?: boolean;
+  // "Balcão" (Cardápio → Fazer pedido manualmente) nunca passa pela
+  // aprovação de sessão — não tem QR, ninguém "chega" nela de verdade.
+  isStaffOrderTable?: boolean;
 }) {
   const availableLanguages = useMemo(
     () => ["pt", ...enabledLanguages.filter((l) => l !== "pt")] as Lang[],
@@ -308,6 +312,58 @@ export function MenuView({
   const [addingToCart, setAddingToCart] = useState(false);
   const trackedView = useRef(false);
 
+  // Aprovação de sessão da mesa — LIVRE (ninguém aprovou ainda) / PENDENTE
+  // (pediu acesso, esperando o funcionário aprovar pela planta) / ABERTA
+  // (aprovada, cardápio libera normal pra todo mundo que escanear o mesmo
+  // QR enquanto durar). "null" = ainda não checou com o servidor (evita
+  // mostrar o cardápio de relance antes de saber se precisa da tela de
+  // espera). Balcão (isStaffOrderTable) nunca passa por isso.
+  const [sessionStatus, setSessionStatus] = useState<"LIVRE" | "PENDENTE" | "ABERTA" | null>(
+    previewMode || isStaffOrderTable ? "ABERTA" : null
+  );
+  const [requestingAccess, setRequestingAccess] = useState(false);
+  const sessionRequestIdRef = useRef(0);
+  const sessionGateActive = !previewMode && !isStaffOrderTable && sessionStatus !== "ABERTA";
+
+  async function loadSessionStatus() {
+    const requestId = ++sessionRequestIdRef.current;
+    const res = await fetch(`/api/tables/${tableCode}/session`, { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (requestId !== sessionRequestIdRef.current) return; // resposta antiga, descarta
+    setSessionStatus(data.sessionStatus);
+  }
+
+  useEffect(() => {
+    if (previewMode || isStaffOrderTable) return;
+    loadSessionStatus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Enquanto está PENDENTE (esperando o funcionário aprovar pela planta),
+  // continua perguntando pro servidor — assim que aprovar, a tela de
+  // espera libera sozinha pro cardápio, sem precisar recarregar a página.
+  useEffect(() => {
+    if (previewMode || isStaffOrderTable || sessionStatus !== "PENDENTE") return;
+    const interval = setInterval(loadSessionStatus, 3000);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionStatus, previewMode, isStaffOrderTable]);
+
+  async function requestTableAccess() {
+    if (requestingAccess) return;
+    setRequestingAccess(true);
+    try {
+      const res = await fetch(`/api/tables/${tableCode}/session/request`, { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        setSessionStatus(data.sessionStatus);
+      }
+    } finally {
+      setRequestingAccess(false);
+    }
+  }
+
   // Com algum card/popup maior aberto (prato, revisão do pedido, cancelar),
   // arrastar pra rolar DENTRO dele não pode rolar o cardápio por trás.
   // Importante: só `overflow:hidden` no body (sem mexer em position/top) —
@@ -327,7 +383,7 @@ export function MenuView({
   }, [overlayOpen, embedded]);
 
   useEffect(() => {
-    if (previewMode) return;
+    if (previewMode || sessionGateActive) return;
     trackViewContent({ restaurant: restaurantSlug });
     if (!trackedView.current) {
       trackedView.current = true;
@@ -341,7 +397,7 @@ export function MenuView({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restaurantSlug]);
+  }, [restaurantSlug, sessionGateActive]);
 
   const allTags = useMemo(() => {
     const set = new Set<string>();
@@ -409,7 +465,7 @@ export function MenuView({
   const ordersRequestIdRef = useRef(0);
 
   async function loadCart(force = false) {
-    if (previewMode || (cartMutatingRef.current && !force)) return;
+    if (previewMode || sessionGateActive || (cartMutatingRef.current && !force)) return;
     const res = await fetch(`/api/cart?tableCode=${tableCode}`, { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
@@ -417,12 +473,12 @@ export function MenuView({
   }
 
   useEffect(() => {
-    if (previewMode) return;
+    if (previewMode || sessionGateActive) return;
     loadCart();
     const interval = setInterval(loadCart, 3000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [previewMode, sessionGateActive]);
 
   function openItem(item: MenuItemView) {
     setSelectedItem(item);
@@ -905,6 +961,43 @@ export function MenuView({
           </div>
         </div>
       </button>
+    );
+  }
+
+  // Mesa ainda não liberada pro cliente — pede acesso e espera um
+  // funcionário aprovar (pela planta de mesas), em vez de mostrar o
+  // cardápio direto. "null" = ainda nem checou com o servidor.
+  if (sessionGateActive) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+        {logoUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logoUrl} alt={restaurantName} className="h-16 w-16 rounded-full object-cover" />
+        )}
+        <h1 className="text-lg font-semibold text-neutral-900">{restaurantName}</h1>
+        {sessionStatus === "PENDENTE" ? (
+          <>
+            <p className="max-w-xs text-sm text-neutral-500">
+              Aguardando o restaurante liberar sua mesa... Normalmente demora só alguns segundos.
+            </p>
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900" />
+          </>
+        ) : sessionStatus === "LIVRE" ? (
+          <>
+            <p className="max-w-xs text-sm text-neutral-500">Toque pra começar a pedir nessa mesa.</p>
+            <button
+              onClick={requestTableAccess}
+              disabled={requestingAccess}
+              className="rounded-xl px-6 py-3 font-semibold text-white disabled:opacity-60"
+              style={{ backgroundColor: accentColor }}
+            >
+              {requestingAccess ? "Só um instante..." : "Toque pra começar"}
+            </button>
+          </>
+        ) : (
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900" />
+        )}
+      </div>
     );
   }
 

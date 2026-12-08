@@ -34,6 +34,9 @@ export async function POST(req: NextRequest) {
   if (!isRestaurantUsable(table.restaurant)) {
     return NextResponse.json({ error: "Restaurante indisponível" }, { status: 403 });
   }
+  if (!table.isStaffOrderTable && table.sessionStatus !== "ABERTA") {
+    return NextResponse.json({ error: "Essa mesa ainda não foi liberada pelo restaurante" }, { status: 403 });
+  }
 
   const cart = await prisma.tableCart.findUnique({
     where: { tableId: table.id },

@@ -111,6 +111,60 @@ export async function updateTableShape(tableId: string, shape: "ROUND" | "SQUARE
   return { ok: true as const };
 }
 
+// Funcionário aprova o pedido de acesso (mesa piscando na planta) — um
+// toque só, sem popup de confirmar, igual o resto dos avisos rápidos.
+export async function approveTableSession(tableId: string) {
+  const session = await requireRestaurantSession();
+  const updated = await prisma.table.updateMany({
+    where: { id: tableId, restaurantId: session.user.restaurantId, sessionStatus: "PENDENTE" },
+    data: { sessionStatus: "ABERTA", sessionOpenedAt: new Date() },
+  });
+  if (updated.count === 0) return { ok: false as const, error: "Mesa não está pedindo acesso." };
+
+  revalidatePath("/admin/mesas");
+  return { ok: true as const };
+}
+
+// "Liberar mesa" — volta pra LIVRE, pra o QR físico (permanente) pedir
+// aprovação de novo da próxima vez que alguém escanear. Nunca libera se
+// ainda tiver pedido em aberto (ninguém pode liberar e deixar o próximo
+// grupo caindo no meio do pedido de quem já foi embora) — checa e escreve
+// na mesma transação, pra não ter brecha de um pedido chegar bem no meio.
+export async function releaseTable(tableId: string) {
+  const session = await requireRestaurantSession();
+
+  return prisma.$transaction(async (tx) => {
+    const table = await tx.table.findFirst({
+      where: { id: tableId, restaurantId: session.user.restaurantId },
+    });
+    if (!table) return { ok: false as const, error: "Mesa não encontrada." };
+
+    const activeOrders = await tx.order.count({
+      where: { tableId, status: { notIn: ["DELIVERED", "CANCELLED"] } },
+    });
+    if (activeOrders > 0) {
+      return { ok: false as const, error: "Essa mesa ainda tem pedido em aberto — espere terminar antes de liberar." };
+    }
+
+    await tx.tableCart.deleteMany({ where: { tableId } });
+    await tx.table.update({
+      where: { id: tableId },
+      data: {
+        sessionStatus: "LIVRE",
+        sessionRequestedAt: null,
+        sessionOpenedAt: null,
+        callWaiterAt: null,
+        requestBillAt: null,
+      },
+    });
+
+    return { ok: true as const };
+  }).then((result) => {
+    if (result.ok) revalidatePath("/admin/mesas");
+    return result;
+  });
+}
+
 // "Mesa" virtual usada só por Cardápio → Fazer pedido manualmente — não é
 // uma mesa física (sem QR code, não aparece em Mesas/QR codes), existe só
 // pra dar um tableCode válido pros pedidos feitos pelo balcão. Idempotente:
