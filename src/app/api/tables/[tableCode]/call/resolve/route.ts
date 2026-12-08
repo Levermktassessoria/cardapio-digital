@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { checkStaffOrderAccess } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -12,6 +13,10 @@ const resolveSchema = z.object({
 // Funcionário marca o aviso como resolvido na tela da cozinha/balcão — sem
 // login, igual o resto das telas de ambiente.
 export async function POST(req: NextRequest, { params }: { params: { tableCode: string } }) {
+  if (!(await checkStaffOrderAccess())) {
+    return NextResponse.json({ error: "Você não tem permissão pra essa ação." }, { status: 403 });
+  }
+
   const body = await req.json();
   const parsed = resolveSchema.safeParse(body);
   if (!parsed.success) {

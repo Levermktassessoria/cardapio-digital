@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getRestaurantFilter } from "@/lib/session";
+import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { formatCents } from "@/lib/money";
 import { parseDateRangeParams, isOrderLate, isItemLate } from "@/lib/order-analytics";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
@@ -27,6 +27,7 @@ export default async function PedidosPage({
   searchParams: { from?: string; to?: string; status?: string };
 }) {
   const { restaurantId } = await getRestaurantFilter();
+  if (restaurantId) await requireFeaturePage("pedidos");
   const restaurant = restaurantId ? await prisma.restaurant.findUnique({ where: { id: restaurantId } }) : null;
   const brandColor = restaurant?.brandColor ?? "#171717";
   const { fromDate, toDate } = parseDateRangeParams(searchParams.from, searchParams.to);

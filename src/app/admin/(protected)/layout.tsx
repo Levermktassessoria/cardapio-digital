@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { requireSession, requireRestaurantSession } from "@/lib/session";
+import { requireSession, requireRestaurantSession, getAllStaffPermissions, type Feature } from "@/lib/session";
 import { listSwitchableRestaurants } from "@/lib/actions/account";
 import { SignOutButton } from "./SignOutButton";
 import { NotificationBell } from "./NotificationBell";
@@ -9,12 +9,20 @@ import { ClientRestaurantPicker } from "@/components/ClientRestaurantPicker";
 import { PermissionErrorToast } from "@/components/PermissionErrorToast";
 import { AdminSidebarNavItem } from "./AdminSidebarNavItem";
 
-const BASE_NAV: { href: string; label: string; children?: { href: string; label: string }[] }[] = [
-  { href: "/admin", label: "Dashboard" },
-  { href: "/admin/pedidos", label: "Pedidos" },
+// `feature` ausente = sempre visível pra qualquer sessão autenticada
+// (hoje só "Minha conta", autoatendimento, fora da matriz de cargos).
+const BASE_NAV: {
+  href: string;
+  label: string;
+  feature?: Feature;
+  children?: { href: string; label: string }[];
+}[] = [
+  { href: "/admin", label: "Dashboard", feature: "dashboard" },
+  { href: "/admin/pedidos", label: "Pedidos", feature: "pedidos" },
   {
     href: "/admin/cardapio",
     label: "Cardápio",
+    feature: "cardapio",
     children: [
       { href: "/admin/cardapio", label: "Gerir cardápio" },
       { href: "/admin/cardapio/boas-vindas", label: "Boas-vindas" },
@@ -23,18 +31,19 @@ const BASE_NAV: { href: string; label: string; children?: { href: string; label:
       { href: "/admin/cardapio/importar-pdf", label: "Importar cardápio (PDF)" },
     ],
   },
-  { href: "/admin/ambientes", label: "Ambientes" },
-  { href: "/admin/promocoes", label: "Promoções" },
+  { href: "/admin/ambientes", label: "Ambientes", feature: "ambientes" },
+  { href: "/admin/promocoes", label: "Promoções", feature: "promocoes" },
   {
     href: "/admin/mesas",
     label: "Mesas",
+    feature: "mesas",
     children: [
       { href: "/admin/mesas", label: "Planta" },
       { href: "/admin/mesas/qr-codes", label: "QR codes" },
     ],
   },
-  { href: "/admin/avaliacoes", label: "Avaliações" },
-  { href: "/admin/configuracoes", label: "Configurações" },
+  { href: "/admin/avaliacoes", label: "Avaliações", feature: "avaliacoes" },
+  { href: "/admin/configuracoes", label: "Configurações", feature: "configuracoes" },
   { href: "/admin/conta", label: "Minha conta" },
 ];
 
@@ -59,20 +68,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const baseSession = await requireSession();
   const isSuperAdmin = baseSession.user.role === "SUPER_ADMIN";
   const isStaff = baseSession.user.role === "STAFF";
-  // Gerir cargos/funcionários nunca é delegável a um cargo — dono e agência
-  // sempre veem, funcionário nunca (mesmo critério que "Histórico" só
-  // aparece pro super admin).
-  const NAV = [
-    ...BASE_NAV,
-    ...(isStaff ? [] : [{ href: "/admin/equipe", label: "Equipe" }]),
-    ...(isSuperAdmin ? [{ href: "/admin/historico", label: "Histórico" }] : []),
-  ];
 
   let headerTitle: React.ReactNode;
   let email: string;
   let restaurantSwitcherOrPicker: React.ReactNode;
   let kitchenScreens: { href: string; label: string }[] = [];
   let bellRestaurantId: string | undefined;
+  let staffPerms: Record<Feature, { canView: boolean; canEdit: boolean }> | null = null;
 
   if (isSuperAdmin) {
     email = baseSession.user.email!;
@@ -92,9 +94,41 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     restaurantSwitcherOrPicker = (
       <RestaurantSwitcher currentRestaurantId={session.user.restaurantId} restaurants={restaurants} />
     );
-    kitchenScreens = await environmentScreens(session.user.restaurantSlug, session.user.restaurantId);
-    bellRestaurantId = session.user.restaurantId;
+
+    if (isStaff) {
+      staffPerms = await getAllStaffPermissions(session.user.cargoId);
+      // O link só aparece se o cargo tiver "editar" em Pedidos OU Mesas — a
+      // própria tela de cozinha/balcão não distingue ver/editar por dentro,
+      // então a permissão é sobre conseguir abrir a tela, não sobre cada
+      // toque dela (ver nota em tables.ts/o backstop nas rotas de pedidos).
+      if (staffPerms.pedidos.canEdit || staffPerms.mesas.canEdit) {
+        kitchenScreens = await environmentScreens(session.user.restaurantSlug, session.user.restaurantId);
+      }
+      if (staffPerms.mesas.canView || staffPerms.mesas.canEdit) {
+        bellRestaurantId = session.user.restaurantId;
+      }
+    } else {
+      kitchenScreens = await environmentScreens(session.user.restaurantSlug, session.user.restaurantId);
+      bellRestaurantId = session.user.restaurantId;
+    }
   }
+
+  // Gerir cargos/funcionários nunca é delegável a um cargo — dono e agência
+  // sempre veem, funcionário nunca (mesmo critério que "Histórico" só
+  // aparece pro super admin). Pra STAFF, cada item de BASE_NAV com `feature`
+  // só aparece se o cargo tiver "ver" ou "editar" (editar já implica ver).
+  const visibleBaseNav = staffPerms
+    ? BASE_NAV.filter((item) => {
+        if (!item.feature) return true;
+        const perm = staffPerms![item.feature];
+        return perm.canView || perm.canEdit;
+      })
+    : BASE_NAV;
+  const NAV = [
+    ...visibleBaseNav,
+    ...(isStaff ? [] : [{ href: "/admin/equipe", label: "Equipe" }]),
+    ...(isSuperAdmin ? [{ href: "/admin/historico", label: "Histórico" }] : []),
+  ];
 
   return (
     <div className="min-h-screen bg-neutral-50">

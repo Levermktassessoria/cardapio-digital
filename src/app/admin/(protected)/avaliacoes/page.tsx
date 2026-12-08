@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getRestaurantFilter } from "@/lib/session";
+import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { parseDateRangeParams } from "@/lib/order-analytics";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 
@@ -9,6 +9,7 @@ export default async function AvaliacoesPage({
   searchParams: { from?: string; to?: string };
 }) {
   const { restaurantId } = await getRestaurantFilter();
+  if (restaurantId) await requireFeaturePage("avaliacoes");
   const { fromDate, toDate } = parseDateRangeParams(searchParams.from, searchParams.to);
 
   const reviews = await prisma.review.findMany({

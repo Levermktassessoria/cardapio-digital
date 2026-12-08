@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { checkStaffOrderAccess } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -16,6 +17,10 @@ const cancelItemsSchema = z.object({
 // só enquanto o pedido ainda está "RECEIVED" (nada começou a ser preparado).
 // Se sobrar só pratos já cancelados, o pedido inteiro vira CANCELLED também.
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+  if (!(await checkStaffOrderAccess())) {
+    return NextResponse.json({ error: "Você não tem permissão pra essa ação." }, { status: 403 });
+  }
+
   const body = await req.json();
   const parsed = cancelItemsSchema.safeParse(body);
   if (!parsed.success) {

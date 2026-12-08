@@ -113,6 +113,24 @@ async function getStaffPermission(cargoId: string | null, feature: Feature) {
   return { canView: perm?.canView ?? false, canEdit: perm?.canEdit ?? false };
 }
 
+// Pro filtro do menu lateral — uma query só pras 8 permissões, em vez de
+// uma por item do menu.
+export async function getAllStaffPermissions(
+  cargoId: string | null
+): Promise<Record<Feature, { canView: boolean; canEdit: boolean }>> {
+  const empty = Object.fromEntries(FEATURES.map((f) => [f, { canView: false, canEdit: false }])) as Record<
+    Feature,
+    { canView: boolean; canEdit: boolean }
+  >;
+  if (!cargoId) return empty;
+
+  const perms = await prisma.cargoPermission.findMany({ where: { cargoId } });
+  for (const perm of perms) {
+    empty[perm.feature as Feature] = { canView: perm.canView, canEdit: perm.canEdit };
+  }
+  return empty;
+}
+
 // isActive só é checado pra STAFF — desativar um funcionário precisa valer
 // na hora (até numa aba já aberta), não só bloquear o próximo login.
 async function isStaffStillActive(userId: string) {
@@ -121,13 +139,17 @@ async function isStaffStillActive(userId: string) {
 }
 
 // Pra Server Components (páginas) — redireciona se não tiver nem "ver".
-export async function requireFeaturePage(feature: Feature) {
+// `fallback` é só pra página do Dashboard (ver dashboard/page.tsx): como
+// ela já é o destino padrão de "sem permissão" das outras páginas, usar
+// esse mesmo destino nela criaria um loop de redirecionamento infinito —
+// por isso ela passa "/admin/conta" (sempre acessível, autoatendimento).
+export async function requireFeaturePage(feature: Feature, fallback = "/admin") {
   const session = await requireRestaurantSession();
   if (session.user.role === "OWNER" || session.user.role === "SUPER_ADMIN") return session;
 
   if (!(await isStaffStillActive(session.user.id))) redirect("/admin/login");
   const { canView, canEdit } = await getStaffPermission(session.user.cargoId, feature);
-  if (!canView && !canEdit) redirect("/admin");
+  if (!canView && !canEdit) redirect(fallback);
   return session;
 }
 
@@ -153,4 +175,19 @@ export async function requireOwnerSession() {
   const session = await requireRestaurantSession();
   if (session.user.role === "STAFF") redirect("/admin");
   return session;
+}
+
+// Backstop pras 5 rotas compartilhadas de pedidos/mesas (sem login por
+// design — usadas pelo cliente final E pela tela de cozinha/balcão, que
+// também não tem login). A checagem de verdade é se o link "Tela:
+// Cozinha/Balcão" aparece no menu (precisa "editar" em pedidos OU mesas,
+// ver layout.tsx) — isso aqui só cobre alguém com sessão de STAFF tentando
+// chamar a rota direto sem passar por esse link. Sessão anônima (cliente,
+// tablet nunca logado) ou OWNER/SUPER_ADMIN seguem exatamente como hoje.
+export async function checkStaffOrderAccess(): Promise<boolean> {
+  const session = await getServerSession(authOptions);
+  if (!session || session.user.role !== "STAFF") return true;
+  if (!(await isStaffStillActive(session.user.id))) return false;
+  const perms = await getAllStaffPermissions(session.user.cargoId);
+  return perms.pedidos.canEdit || perms.mesas.canEdit;
 }

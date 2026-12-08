@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { checkStaffOrderAccess } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -17,6 +18,10 @@ const cancelSchema = z.object({
 // preparado (status "RECEIVED"). Uma vez a cozinha/balcão iniciar qualquer
 // prato, o botão de cancelar nem aparece mais (ver MenuView e KdsBoard).
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+  if (!(await checkStaffOrderAccess())) {
+    return NextResponse.json({ error: "Você não tem permissão pra essa ação." }, { status: 403 });
+  }
+
   const body = await req.json();
   const parsed = cancelSchema.safeParse(body);
   if (!parsed.success) {
