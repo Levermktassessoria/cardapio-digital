@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { getRestaurantFilter } from "@/lib/session";
+import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { listClients } from "@/lib/actions/super-admin";
 import { SettingsForm } from "./SettingsForm";
 import { ClientesForm } from "./ClientesForm";
@@ -11,6 +11,7 @@ import { ResetOwnerPasswordButton } from "./ResetOwnerPasswordButton";
 export default async function ConfiguracoesPage() {
   const { session, restaurantId } = await getRestaurantFilter();
   const isSuperAdmin = session.user.role === "SUPER_ADMIN";
+  if (restaurantId) await requireFeaturePage("configuracoes");
 
   return (
     <div className="space-y-8">

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { requireFeatureAction } from "@/lib/session";
 import { translateBatch } from "@/lib/translate";
 import type { Lang } from "@/lib/i18n";
 
@@ -125,7 +125,7 @@ async function translateAndStore(restaurantId: string, language: Lang) {
 }
 
 export async function listLanguageStatus() {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("configuracoes", "view");
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: session.user.restaurantId },
     select: { enabledLanguages: true },
@@ -137,7 +137,7 @@ export async function listLanguageStatus() {
 }
 
 export async function acquireLanguage(language: Lang) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("configuracoes", "edit");
   const restaurantId = session.user.restaurantId;
 
   await translateAndStore(restaurantId, language);
@@ -152,13 +152,13 @@ export async function acquireLanguage(language: Lang) {
 }
 
 export async function refreshTranslations(language: Lang) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("configuracoes", "edit");
   await translateAndStore(session.user.restaurantId, language);
   revalidateAll();
 }
 
 export async function removeLanguage(language: Lang) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("configuracoes", "edit");
   const restaurantId = session.user.restaurantId;
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: restaurantId },
@@ -170,7 +170,7 @@ export async function removeLanguage(language: Lang) {
 }
 
 export async function listTranslationsForReview(language: Lang) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("configuracoes", "edit");
   const restaurantId = session.user.restaurantId;
 
   const [translations, categories, items, tags, groups, options, promotions, featuredGroups] = await Promise.all([
@@ -245,7 +245,7 @@ export async function updateTranslation(
   language: Lang,
   text: string
 ) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("configuracoes", "edit");
   const restaurantId = session.user.restaurantId;
   await prisma.translation.upsert({
     where: { restaurantId_entityType_entityId_field_language: { restaurantId, entityType, entityId, field, language } },
