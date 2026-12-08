@@ -56,7 +56,10 @@ export default async function MesasPage() {
     callWaiterAt: t.callWaiterAt ? t.callWaiterAt.toISOString() : null,
     requestBillAt: t.requestBillAt ? t.requestBillAt.toISOString() : null,
     sessionStatus: t.sessionStatus as "LIVRE" | "PENDENTE" | "ABERTA",
-    orderStatus: tableOrderStatus(statusesByTable.get(t.id) ?? []),
+    orderStatus: tableOrderStatus(
+      t.sessionStatus as "LIVRE" | "PENDENTE" | "ABERTA",
+      statusesByTable.get(t.id) ?? []
+    ),
   }));
 
   return (

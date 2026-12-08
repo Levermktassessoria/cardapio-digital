@@ -51,9 +51,9 @@ export async function GET(req: NextRequest) {
     statusesByTable.set(o.tableId, set);
   }
 
-  function orderStatusFor(tableId: string) {
+  function orderStatusFor(tableId: string, sessionStatus: string) {
     const statuses = statusesByTable.get(tableId);
-    return tableOrderStatus(statuses ? Array.from(statuses) : []);
+    return tableOrderStatus(sessionStatus as "LIVRE" | "PENDENTE" | "ABERTA", statuses ? Array.from(statuses) : []);
   }
 
   return NextResponse.json({
@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
       callWaiterAt: t.callWaiterAt,
       requestBillAt: t.requestBillAt,
       sessionStatus: t.sessionStatus,
-      orderStatus: orderStatusFor(t.id),
+      orderStatus: orderStatusFor(t.id, t.sessionStatus),
     })),
   });
 }

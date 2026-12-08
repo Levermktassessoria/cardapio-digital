@@ -33,17 +33,26 @@ export function isOrderLate(order: { items: ItemTiming[] }): boolean {
   return order.items.some(isItemLate);
 }
 
-// Cor/status da mesa na planta — "o pior pedido ganha": se algum pedido
-// ativo já está em preparo/pronto, a mesa fica "ocupada" (vermelho), senão
-// se tem pedido recém-chegado ainda sem iniciar, fica "a pedir" (laranja).
-// PENDING_CONFIRMATION nunca entra aqui (ainda nem chegou na cozinha de
-// verdade) — quem chama essa função já deve ter filtrado esse status fora.
+// Cor/status da mesa na planta. Verde só enquanto a sessão não está aberta
+// — uma vez aprovada (ABERTA), a mesa nunca mais volta a ficar verde por
+// conta própria, mesmo com todos os pedidos já entregues: só "Liberar mesa"
+// a traz de volta pra livre. Dentro de uma sessão aberta, "o pior pedido
+// ganha": pedido recém-chegado ainda sem iniciar (RECEIVED) é o que mais
+// precisa de atenção, então fica "a pedir" (laranja) mesmo que outro pedido
+// já esteja em preparo ao mesmo tempo; qualquer outro caso (nada em aberto,
+// ou tudo em preparo/pronto) é "ocupada" (vermelho). PENDING_CONFIRMATION
+// nunca entra aqui (ainda nem chegou na cozinha de verdade) — quem chama
+// essa função já deve ter filtrado esse status fora.
 export type TableOrderStatus = "LIVRE" | "A_PEDIR" | "OCUPADA";
+export type TableSessionStatus = "LIVRE" | "PENDENTE" | "ABERTA";
 
-export function tableOrderStatus(activeOrderStatuses: string[]): TableOrderStatus {
-  if (activeOrderStatuses.some((s) => s === "PREPARING" || s === "READY")) return "OCUPADA";
+export function tableOrderStatus(
+  sessionStatus: TableSessionStatus,
+  activeOrderStatuses: string[]
+): TableOrderStatus {
+  if (sessionStatus !== "ABERTA") return "LIVRE";
   if (activeOrderStatuses.some((s) => s === "RECEIVED")) return "A_PEDIR";
-  return "LIVRE";
+  return "OCUPADA";
 }
 
 // Pedido com quantidade fora do normal de um mesmo item (ex.: alguém pedindo
