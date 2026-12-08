@@ -465,6 +465,11 @@ model MenuItem {
   description String?
   priceCents  Int
   imageUrl    String?
+  // modelo 3D opcional (escaneado fora do sistema, ex.: Polycam/Scaniverse) —
+  // só aparece no cardápio quando tiver foto E modelo GLB; USDZ é um extra
+  // que só ativa o AR nativo do iPhone (Quick Look), nunca obrigatório
+  modelGlbUrl  String?
+  modelUsdzUrl String?
   isAvailable Boolean @default(true)
   // a qual grupo de destaque (ver FeaturedGroup) este prato pertence agora,
   // se algum — nulo = não está em destaque. Independente da categoryId.

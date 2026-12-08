@@ -42,6 +42,8 @@ export default async function CardapioPage() {
       description: item.description,
       priceCents: item.priceCents,
       imageUrl: item.imageUrl,
+      modelGlbUrl: item.modelGlbUrl,
+      modelUsdzUrl: item.modelUsdzUrl,
       isAvailable: item.isAvailable,
       featuredGroupId: item.featuredGroupId,
       dietaryTags: item.dietaryTags,

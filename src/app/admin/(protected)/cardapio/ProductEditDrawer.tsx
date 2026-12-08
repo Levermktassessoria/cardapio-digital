@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  clearItemModel,
   createMenuItem,
   deleteMenuItem,
   setItemBasics,
@@ -10,6 +11,8 @@ import {
   setItemEnvironment,
   setItemFeaturedGroup,
   setItemImage,
+  setItemModelGlb,
+  setItemModelUsdz,
   setItemPrepTime,
   setItemTags,
   toggleItemAvailability,
@@ -23,6 +26,8 @@ export type ProductItem = {
   description: string | null;
   priceCents: number;
   imageUrl: string | null;
+  modelGlbUrl: string | null;
+  modelUsdzUrl: string | null;
   isAvailable: boolean;
   featuredGroupId: string | null;
   dietaryTags: string | null;
@@ -62,13 +67,19 @@ export function ProductEditDrawer({
     item?.discountType === "PERCENT" ? String(item.discountValue ?? "") : item?.discountValue ? (item.discountValue / 100).toFixed(2) : ""
   );
   const [imageUrl, setImageUrl] = useState(item?.imageUrl ?? null);
+  const [modelGlbUrl, setModelGlbUrl] = useState(item?.modelGlbUrl ?? null);
+  const [modelUsdzUrl, setModelUsdzUrl] = useState(item?.modelUsdzUrl ?? null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showModifiers, setShowModifiers] = useState(false);
   const [showTags, setShowTags] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [modelGlbError, setModelGlbError] = useState<string | null>(null);
+  const [modelUsdzError, setModelUsdzError] = useState<string | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const glbInputRef = useRef<HTMLInputElement>(null);
+  const usdzInputRef = useRef<HTMLInputElement>(null);
 
   const isCreate = !current;
 
@@ -99,6 +110,8 @@ export function ProductEditDrawer({
         description: created.description,
         priceCents: created.priceCents,
         imageUrl: created.imageUrl,
+        modelGlbUrl: created.modelGlbUrl,
+        modelUsdzUrl: created.modelUsdzUrl,
         isAvailable: created.isAvailable,
         featuredGroupId: created.featuredGroupId,
         dietaryTags: created.dietaryTags,
@@ -188,6 +201,44 @@ export function ProductEditDrawer({
     }
   }
 
+  async function onModelFileSelected(e: React.ChangeEvent<HTMLInputElement>, which: "glb" | "usdz") {
+    const file = e.target.files?.[0];
+    const inputRef = which === "glb" ? glbInputRef : usdzInputRef;
+    const setModelError = which === "glb" ? setModelGlbError : setModelUsdzError;
+    if (!file || !current) return;
+    setModelError(null);
+    setPending(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("kind", which === "glb" ? "model_glb" : "model_usdz");
+      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Falha no upload");
+      if (which === "glb") {
+        await setItemModelGlb(current.id, data.url);
+        setModelGlbUrl(data.url);
+      } else {
+        await setItemModelUsdz(current.id, data.url);
+        setModelUsdzUrl(data.url);
+      }
+      router.refresh();
+    } catch (err) {
+      setModelError(err instanceof Error ? err.message : "Falha no upload");
+    } finally {
+      setPending(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  async function removeModel(which: "glb" | "usdz") {
+    if (!current) return;
+    await clearItemModel(current.id, which);
+    if (which === "glb") setModelGlbUrl(null);
+    else setModelUsdzUrl(null);
+    router.refresh();
+  }
+
   async function remove() {
     if (!current) return;
     setConfirmingRemove(false);
@@ -231,6 +282,56 @@ export function ProductEditDrawer({
               onChange={onFileSelected}
             />
             {uploadError && <p className="mt-1 text-xs text-red-600">{uploadError}</p>}
+
+            <div className="mt-3 space-y-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => glbInputRef.current?.click()}
+                    className="rounded-lg border px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+                  >
+                    {modelGlbUrl ? "Trocar modelo 3D (.glb)" : "Carregar modelo 3D (.glb)"}
+                  </button>
+                  {modelGlbUrl && (
+                    <button onClick={() => removeModel("glb")} className="text-xs text-red-600 hover:underline">
+                      Remover
+                    </button>
+                  )}
+                </div>
+                <input
+                  ref={glbInputRef}
+                  type="file"
+                  accept=".glb"
+                  className="hidden"
+                  onChange={(e) => onModelFileSelected(e, "glb")}
+                />
+                {modelGlbError && <p className="mt-1 text-xs text-red-600">{modelGlbError}</p>}
+              </div>
+
+              <div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => usdzInputRef.current?.click()}
+                    className="rounded-lg border px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+                  >
+                    {modelUsdzUrl ? "Trocar modelo pro iPhone (.usdz)" : "Carregar modelo pro iPhone (.usdz) — opcional"}
+                  </button>
+                  {modelUsdzUrl && (
+                    <button onClick={() => removeModel("usdz")} className="text-xs text-red-600 hover:underline">
+                      Remover
+                    </button>
+                  )}
+                </div>
+                <input
+                  ref={usdzInputRef}
+                  type="file"
+                  accept=".usdz"
+                  className="hidden"
+                  onChange={(e) => onModelFileSelected(e, "usdz")}
+                />
+                {modelUsdzError && <p className="mt-1 text-xs text-red-600">{modelUsdzError}</p>}
+              </div>
+            </div>
           </div>
         )}
 

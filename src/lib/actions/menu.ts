@@ -122,6 +122,36 @@ export async function setItemImage(itemId: string, imageUrl: string) {
   revalidatePath("/admin/cardapio");
 }
 
+export async function setItemModelGlb(itemId: string, modelGlbUrl: string) {
+  const session = await requireRestaurantSession();
+  await prisma.menuItem.updateMany({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+    data: { modelGlbUrl },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
+export async function setItemModelUsdz(itemId: string, modelUsdzUrl: string) {
+  const session = await requireRestaurantSession();
+  await prisma.menuItem.updateMany({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+    data: { modelUsdzUrl },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
+// Diferente da foto (só "substituir"), o modelo 3D também pode ser removido
+// — não dá pra "escolher nada" num <input type=file>, então precisa de um
+// jeito de tirar um scan ruim sem precisar subir outro por cima.
+export async function clearItemModel(itemId: string, which: "glb" | "usdz") {
+  const session = await requireRestaurantSession();
+  await prisma.menuItem.updateMany({
+    where: { id: itemId, restaurantId: session.user.restaurantId },
+    data: which === "glb" ? { modelGlbUrl: null } : { modelUsdzUrl: null },
+  });
+  revalidatePath("/admin/cardapio");
+}
+
 export async function setItemTags(itemId: string, tags: string) {
   const session = await requireRestaurantSession();
   const normalized = tags
