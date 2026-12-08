@@ -99,7 +99,12 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
   }, [poll]);
 
   async function resolveAction(action: PendingAction) {
-    // otimista: tira da tela na hora, o próximo poll confirma
+    // invalida qualquer poll já em voo — sem isso, um poll que começou um
+    // instante antes do clique pode voltar com o estado antigo (escrita
+    // ainda não commitada) e sobrescrever o otimista, fazendo o aviso
+    // "reaparecer" até o próximo ciclo de 5s
+    requestIdRef.current++;
+    // otimista: tira da tela na hora
     setPendingActions((prev) => prev.filter((a) => a.key !== action.key));
     setToasts((prev) => prev.filter((a) => a.key !== action.key));
     setCenterQueue((prev) => prev.filter((a) => a.key !== action.key));
@@ -112,6 +117,7 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
         body: JSON.stringify({ type: action.type }),
       });
     }
+    poll(); // confirma a verdade na hora, sem esperar o próximo ciclo
   }
 
   function goToTable(action: PendingAction) {
@@ -131,7 +137,7 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
     <div className="relative">
       <button
         onClick={() => setDropdownOpen((v) => !v)}
-        className="relative flex h-8 w-8 items-center justify-center rounded-full border text-sm hover:bg-neutral-50"
+        className="touch-manipulation relative flex h-8 w-8 items-center justify-center rounded-full border text-sm hover:bg-neutral-50"
         aria-label="Notificações"
       >
         🔔
@@ -152,13 +158,13 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
           ) : (
             pendingActions.map((a) => (
               <div key={a.key} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-neutral-50">
-                <button onClick={() => goToTable(a)} className="flex-1 text-left text-sm">
+                <button onClick={() => goToTable(a)} className="touch-manipulation flex-1 text-left text-sm">
                   <span className="font-medium">{a.tableLabel}</span>{" "}
                   <span className="text-neutral-500">{ACTION_TITLE[a.type]}</span>
                 </button>
                 <button
                   onClick={() => resolveAction(a)}
-                  className="font-semibold text-green-600 hover:text-green-700"
+                  className="touch-manipulation font-semibold text-green-600 hover:text-green-700"
                   aria-label="Resolver"
                 >
                   ✓
@@ -172,20 +178,20 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
       <div className="fixed bottom-4 right-4 z-40 flex w-80 flex-col gap-2">
         {toasts.map((t) => (
           <div key={t.key} className="flex items-start gap-2 rounded-xl border bg-white p-3 shadow-lg">
-            <button onClick={() => goToTable(t)} className="flex-1 text-left text-sm">
+            <button onClick={() => goToTable(t)} className="touch-manipulation flex-1 text-left text-sm">
               <span className="font-medium">{t.tableLabel}</span>{" "}
               <span className="text-neutral-500">{ACTION_TITLE[t.type]}</span>
             </button>
             <button
               onClick={() => resolveAction(t)}
-              className="font-semibold text-green-600 hover:text-green-700"
+              className="touch-manipulation font-semibold text-green-600 hover:text-green-700"
               aria-label="Resolver"
             >
               ✓
             </button>
             <button
               onClick={() => setToasts((prev) => prev.filter((x) => x.key !== t.key))}
-              className="text-neutral-400 hover:text-neutral-600"
+              className="touch-manipulation text-neutral-400 hover:text-neutral-600"
               aria-label="Fechar"
             >
               ✕
@@ -208,13 +214,13 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
             <div className="mt-4 flex gap-2">
               <button
                 onClick={() => goToTable(centerQueue[0])}
-                className="flex-1 rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white hover:bg-neutral-800"
+                className="touch-manipulation flex-1 rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white hover:bg-neutral-800"
               >
                 Resolver agora
               </button>
               <button
                 onClick={() => dismissCenter(centerQueue[0])}
-                className="rounded-lg border px-3 py-2 text-sm text-neutral-500 hover:bg-neutral-50"
+                className="touch-manipulation rounded-lg border px-3 py-2 text-sm text-neutral-500 hover:bg-neutral-50"
               >
                 Fechar
               </button>

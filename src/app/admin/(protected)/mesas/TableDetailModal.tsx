@@ -91,7 +91,7 @@ export function TableDetailModal({
                 {visual.label}
               </p>
             </div>
-            <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600">
+            <button onClick={onClose} className="touch-manipulation text-neutral-400 hover:text-neutral-600">
               ✕
             </button>
           </div>
@@ -107,7 +107,7 @@ export function TableDetailModal({
                   onApproveSession(table.id);
                   onClose();
                 }}
-                className="flex-1 rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700"
+                className="touch-manipulation flex-1 rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700"
               >
                 ✓ Aprovar acesso
               </button>
@@ -116,7 +116,7 @@ export function TableDetailModal({
                   onDeclineSession(table.id);
                   onClose();
                 }}
-                className="flex-1 rounded-lg border px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50"
+                className="touch-manipulation flex-1 rounded-lg border px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50"
               >
                 Recusar
               </button>
@@ -129,7 +129,7 @@ export function TableDetailModal({
                 onResolveCall(table.code, "WAITER");
                 onClose();
               }}
-              className="mt-3 flex w-full items-center justify-between rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800"
+              className="touch-manipulation mt-3 flex w-full items-center justify-between rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800"
             >
               <span>🔔 Chamando o funcionário</span>
               <span className="font-semibold text-green-600">✓ Resolver</span>
@@ -141,7 +141,7 @@ export function TableDetailModal({
                 onResolveCall(table.code, "BILL");
                 onClose();
               }}
-              className="mt-3 flex w-full items-center justify-between rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800"
+              className="touch-manipulation mt-3 flex w-full items-center justify-between rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800"
             >
               <span>🧾 Pedindo a conta</span>
               <span className="font-semibold text-green-600">✓ Resolver</span>
@@ -154,7 +154,7 @@ export function TableDetailModal({
                 onStartRename(table.id);
                 onClose();
               }}
-              className="block w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-neutral-100"
+              className="touch-manipulation block w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-neutral-100"
             >
               ✏️ Renomear
             </button>
@@ -162,13 +162,13 @@ export function TableDetailModal({
             <div className="flex gap-1 px-2 py-1">
               <button
                 onClick={() => handleSetShape("ROUND")}
-                className={`flex-1 rounded-lg border py-1 text-xs ${table.shape === "ROUND" ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"}`}
+                className={`touch-manipulation flex-1 rounded-lg border py-1 text-xs ${table.shape === "ROUND" ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"}`}
               >
                 ⭕ Redonda
               </button>
               <button
                 onClick={() => handleSetShape("SQUARE")}
-                className={`flex-1 rounded-lg border py-1 text-xs ${table.shape === "SQUARE" ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"}`}
+                className={`touch-manipulation flex-1 rounded-lg border py-1 text-xs ${table.shape === "SQUARE" ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"}`}
               >
                 ⬜ Quadrada
               </button>
@@ -178,7 +178,7 @@ export function TableDetailModal({
               href={`/admin/mesas-imprimir?tableId=${table.id}`}
               target="_blank"
               rel="noreferrer"
-              className="block w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-neutral-100"
+              className="touch-manipulation block w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-neutral-100"
             >
               🖨️ Imprimir QR code
             </a>
@@ -186,7 +186,7 @@ export function TableDetailModal({
             {table.sessionStatus === "ABERTA" && (
               <button
                 onClick={handleRelease}
-                className="block w-full rounded-lg px-2 py-1.5 text-left text-sm text-sky-700 hover:bg-sky-50"
+                className="touch-manipulation block w-full rounded-lg px-2 py-1.5 text-left text-sm text-sky-700 hover:bg-sky-50"
               >
                 🔓 Liberar mesa
               </button>
@@ -194,7 +194,7 @@ export function TableDetailModal({
 
             <button
               onClick={handleDelete}
-              className="block w-full rounded-lg px-2 py-1.5 text-left text-sm text-red-600 hover:bg-red-50"
+              className="touch-manipulation block w-full rounded-lg px-2 py-1.5 text-left text-sm text-red-600 hover:bg-red-50"
             >
               🗑️ Remover mesa
             </button>

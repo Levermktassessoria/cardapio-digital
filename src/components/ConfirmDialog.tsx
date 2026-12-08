@@ -36,7 +36,7 @@ export function ConfirmDialog({
         <div className="mt-4 flex justify-end gap-2">
           <button
             onClick={onClose}
-            className="rounded-lg border px-3 py-1.5 text-sm text-neutral-600 hover:bg-neutral-50"
+            className="touch-manipulation rounded-lg border px-3 py-1.5 text-sm text-neutral-600 hover:bg-neutral-50"
           >
             Cancelar
           </button>
@@ -45,7 +45,7 @@ export function ConfirmDialog({
               await request.onConfirm();
               onClose();
             }}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium text-white ${
+            className={`touch-manipulation rounded-lg px-3 py-1.5 text-sm font-medium text-white ${
               request.danger ? "bg-red-600 hover:bg-red-700" : "bg-neutral-900 hover:bg-neutral-800"
             }`}
           >

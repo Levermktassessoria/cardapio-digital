@@ -69,7 +69,7 @@ export function TableListPanel({
             <button
               key={f.key}
               onClick={() => setFilter(f.key)}
-              className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+              className={`touch-manipulation rounded-full px-2.5 py-1 text-xs font-medium ${
                 filter === f.key ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-600"
               }`}
             >
@@ -90,7 +90,7 @@ export function TableListPanel({
               <button
                 key={t.id}
                 onClick={() => onSelectTable(t.id)}
-                className={`flex w-full items-center justify-between rounded-xl border-2 px-3 py-2.5 text-left shadow-sm transition hover:brightness-95 ${visual.cardClass} ${
+                className={`touch-manipulation flex w-full items-center justify-between rounded-xl border-2 px-3 py-2.5 text-left shadow-sm transition hover:brightness-95 ${visual.cardClass} ${
                   visual.pulse ? "animate-pulse" : ""
                 }`}
               >
@@ -128,14 +128,14 @@ export function TableListPanel({
               <button
                 type="button"
                 onClick={() => setNewShape("ROUND")}
-                className={`rounded-lg border px-2.5 text-xs ${newShape === "ROUND" ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"}`}
+                className={`touch-manipulation rounded-lg border px-2.5 text-xs ${newShape === "ROUND" ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"}`}
               >
                 ⭕
               </button>
               <button
                 type="button"
                 onClick={() => setNewShape("SQUARE")}
-                className={`rounded-lg border px-2.5 text-xs ${newShape === "SQUARE" ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"}`}
+                className={`touch-manipulation rounded-lg border px-2.5 text-xs ${newShape === "SQUARE" ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"}`}
               >
                 ⬜
               </button>
@@ -143,14 +143,14 @@ export function TableListPanel({
             <div className="flex gap-1.5">
               <button
                 disabled={pending}
-                className="flex-1 rounded-lg bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
+                className="touch-manipulation flex-1 rounded-lg bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
               >
                 Criar mesa
               </button>
               <button
                 type="button"
                 onClick={() => setCreating(false)}
-                className="rounded-lg border px-3 py-1.5 text-sm text-neutral-500"
+                className="touch-manipulation rounded-lg border px-3 py-1.5 text-sm text-neutral-500"
               >
                 Cancelar
               </button>
@@ -159,7 +159,7 @@ export function TableListPanel({
         ) : (
           <button
             onClick={() => setCreating(true)}
-            className="w-full rounded-lg border border-dashed px-3 py-1.5 text-sm text-neutral-500 hover:bg-neutral-50"
+            className="touch-manipulation w-full rounded-lg border border-dashed px-3 py-1.5 text-sm text-neutral-500 hover:bg-neutral-50"
           >
             + Nova mesa
           </button>

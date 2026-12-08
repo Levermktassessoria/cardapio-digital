@@ -111,7 +111,17 @@ export function FloorPlanCanvas({
     return () => clearInterval(interval);
   }, [loadStatus]);
 
+  // Invalida qualquer polling já em andamento (chamado ANTES de toda
+  // atualização otimista) — sem isso, um poll que começou um instante antes
+  // do clique podia terminar depois, trazer o estado antigo do banco (ainda
+  // sem a escrita) e sobrescrever a atualização otimista, fazendo a mesa
+  // "voltar atrás" até o próximo ciclo de 4s (exatamente o delay reclamado).
+  function invalidateInFlightPoll() {
+    statusRequestIdRef.current++;
+  }
+
   async function handleCreateTable(posX: number, posY: number) {
+    invalidateInFlightPoll();
     const table = await createTable("Nova mesa", { floorAreaId: activeAreaId ?? undefined, posX, posY });
     setTables((prev) => [
       ...prev,
@@ -130,9 +140,11 @@ export function FloorPlanCanvas({
       },
     ]);
     setEditingTableId(table.id);
+    loadStatus();
   }
 
   async function handleCreateTableFromList(label: string, floorAreaId: string | null, shape: "ROUND" | "SQUARE") {
+    invalidateInFlightPoll();
     const areaTables = tables.filter((t) => t.floorAreaId === floorAreaId);
     const { posX, posY } = cascadePosition(areaTables.length);
     const table = await createTable(label, { floorAreaId: floorAreaId ?? undefined, posX, posY, shape });
@@ -153,36 +165,47 @@ export function FloorPlanCanvas({
       },
     ]);
     if (floorAreaId) setActiveAreaId(floorAreaId);
+    loadStatus();
   }
 
   async function handlePlaceUnpositioned(tableId: string, areaId: string, index: number) {
+    invalidateInFlightPoll();
     const { posX, posY } = cascadePosition(index);
     const result = await updateTablePosition(tableId, areaId, posX, posY);
     if (result.ok) {
       setTables((prev) => prev.map((t) => (t.id === tableId ? { ...t, floorAreaId: areaId, posX, posY } : t)));
       setActiveAreaId(areaId);
     }
+    loadStatus();
   }
 
   async function handleDragEnd(tableId: string, posX: number, posY: number) {
+    invalidateInFlightPoll();
     setTables((prev) => prev.map((t) => (t.id === tableId ? { ...t, posX, posY } : t)));
     await updateTablePosition(tableId, activeAreaId, posX, posY);
+    loadStatus();
   }
 
   async function handleApproveSession(tableId: string) {
-    // otimista: pisca nunca mais que um instante na tela do funcionário
+    // invalida qualquer poll em voo ANTES do otimista — evita a mesa
+    // "voltar" pro estado antigo até o próximo ciclo de 4s
+    invalidateInFlightPoll();
     setTables((prev) => prev.map((t) => (t.id === tableId ? { ...t, sessionStatus: "ABERTA" } : t)));
     await approveTableSession(tableId);
+    loadStatus(); // confirma a verdade na hora, sem esperar o próximo ciclo
   }
 
   async function handleDeclineSession(tableId: string) {
+    invalidateInFlightPoll();
     setTables((prev) =>
       prev.map((t) => (t.id === tableId ? { ...t, sessionStatus: "LIVRE" } : t))
     );
     await declineTableSession(tableId);
+    loadStatus();
   }
 
   async function handleResolveCall(tableCode: string, type: "WAITER" | "BILL") {
+    invalidateInFlightPoll();
     setTables((prev) =>
       prev.map((t) =>
         t.code === tableCode
@@ -195,9 +218,11 @@ export function FloorPlanCanvas({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type }),
     });
+    loadStatus();
   }
 
   async function handleReleaseTable(tableId: string): Promise<{ ok: boolean; error?: string }> {
+    invalidateInFlightPoll();
     const result = await releaseTable(tableId);
     if (!result.ok) return result;
     setTables((prev) =>
@@ -207,6 +232,7 @@ export function FloorPlanCanvas({
           : t
       )
     );
+    loadStatus();
     return result;
   }
 
