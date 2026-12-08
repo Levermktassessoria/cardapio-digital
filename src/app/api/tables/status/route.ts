@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
         callWaiterAt: true,
         requestBillAt: true,
         sessionStatus: true,
+        sessionRequestedAt: true,
       },
     }),
     // sem distinct: uma mesa pode ter mais de um pedido ativo ao mesmo
@@ -68,6 +69,7 @@ export async function GET(req: NextRequest) {
       callWaiterAt: t.callWaiterAt,
       requestBillAt: t.requestBillAt,
       sessionStatus: t.sessionStatus,
+      sessionRequestedAt: t.sessionRequestedAt,
       orderStatus: orderStatusFor(t.id, t.sessionStatus),
     })),
   });
