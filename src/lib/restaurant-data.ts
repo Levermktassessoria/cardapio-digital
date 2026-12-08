@@ -163,6 +163,8 @@ type MenuViewSourceCategory = {
     name: string;
     description: string | null;
     imageUrl: string | null;
+    modelGlbUrl: string | null;
+    modelUsdzUrl: string | null;
     priceCents: number;
     featuredGroupId: string | null;
     discountType: string | null;
@@ -203,6 +205,8 @@ export function buildMenuViewCategories(
         name: item.name,
         description: item.description,
         imageUrl: item.imageUrl,
+        modelGlbUrl: item.modelGlbUrl,
+        modelUsdzUrl: item.modelUsdzUrl,
         priceCents: item.priceCents,
         finalPriceCents: discountedPriceCents(item.priceCents, discount),
         promotionTitle: discount?.title ?? null,

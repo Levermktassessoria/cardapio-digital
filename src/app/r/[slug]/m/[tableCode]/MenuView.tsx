@@ -64,6 +64,8 @@ type MenuItemView = {
   name: string;
   description: string | null;
   imageUrl: string | null;
+  modelGlbUrl: string | null;
+  modelUsdzUrl: string | null;
   priceCents: number;
   finalPriceCents: number;
   promotionTitle: string | null;
@@ -312,6 +314,13 @@ export function MenuView({
   const [addingToCart, setAddingToCart] = useState(false);
   const trackedView = useRef(false);
 
+  // "Ver em 3D" — sempre volta pra foto (padrão) a cada prato novo aberto,
+  // nunca lembra a preferência de um prato pro outro: a foto é o caminho
+  // confiável de sempre, o 3D é sempre uma escolha extra do cliente.
+  const [show3d, setShow3d] = useState(false);
+  const [model3dLoading, setModel3dLoading] = useState(false);
+  const modelViewerRef = useRef<HTMLElement>(null);
+
   // Aprovação de sessão da mesa — LIVRE (ninguém aprovou ainda) / PENDENTE
   // (pediu acesso, esperando o funcionário aprovar pela planta) / ABERTA
   // (aprovada, cardápio libera normal pra todo mundo que escanear o mesmo
@@ -486,6 +495,8 @@ export function MenuView({
     setModalNotes("");
     setModalSelections({});
     setAddError(null);
+    setShow3d(false);
+    setModel3dLoading(false);
     // conta como visualização do prato específico (diferente do carregamento
     // geral do cardápio) — alimenta o dashboard de mais vistos
     if (!previewMode) {
@@ -496,6 +507,37 @@ export function MenuView({
       }).catch(() => null);
     }
   }
+
+  // Só baixa a lib (~100KB+) na primeira vez que o cliente realmente clica
+  // em "Ver em 3D" — restaurante sem nenhum prato em 3D, ou cliente que
+  // nunca clica, nunca paga esse custo. Guarda contra registrar o custom
+  // element duas vezes (o Fast Refresh do Next em dev reexecuta o import).
+  async function toggle3d() {
+    if (show3d) {
+      setShow3d(false);
+      return;
+    }
+    setModel3dLoading(true);
+    if (!customElements.get("model-viewer")) {
+      await import("@google/model-viewer");
+    }
+    setShow3d(true);
+  }
+
+  // O "load" do <model-viewer> não borbulha, então escuto direto no
+  // elemento via ref (prop onLoad do React não é garantida pra um custom
+  // element) — cobre o tempo de baixar/processar o próprio modelo (pode
+  // demorar mais que o import da lib num arquivo grande em wifi ruim).
+  useEffect(() => {
+    if (!show3d) return;
+    const el = modelViewerRef.current;
+    if (!el) return;
+    function onLoad() {
+      setModel3dLoading(false);
+    }
+    el.addEventListener("load", onLoad);
+    return () => el.removeEventListener("load", onLoad);
+  }, [show3d]);
 
   function toggleOption(group: ModifierGroupView, optionId: string) {
     setModalSelections((prev) => {
@@ -1579,7 +1621,23 @@ export function MenuView({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative aspect-video w-full bg-neutral-100">
-              {selectedItem.imageUrl ? (
+              {show3d ? (
+                <>
+                  <model-viewer
+                    ref={modelViewerRef as React.RefObject<HTMLElement>}
+                    src={selectedItem.modelGlbUrl ?? undefined}
+                    ios-src={selectedItem.modelUsdzUrl}
+                    camera-controls
+                    ar
+                    style={{ width: "100%", height: "100%" }}
+                  />
+                  {model3dLoading && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-neutral-100 text-sm text-neutral-500">
+                      Carregando modelo 3D…
+                    </div>
+                  )}
+                </>
+              ) : selectedItem.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={selectedItem.imageUrl}
@@ -1588,6 +1646,14 @@ export function MenuView({
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center text-5xl text-neutral-300">🍽️</div>
+              )}
+              {selectedItem.imageUrl && selectedItem.modelGlbUrl && (
+                <button
+                  onClick={toggle3d}
+                  className="absolute bottom-3 right-3 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-neutral-700 shadow"
+                >
+                  {show3d ? "Ver foto" : "Ver em 3D"}
+                </button>
               )}
               <button
                 onClick={() => setSelectedItem(null)}
