@@ -9,7 +9,7 @@ export default async function PromocoesPage() {
   if (!restaurantId) return <SearchClientPlaceholder what="as promoções" />;
   await requireFeaturePage("promocoes");
 
-  const [promotions, menuItems, restaurant] = await Promise.all([
+  const [promotions, menuItems, menus, restaurant] = await Promise.all([
     prisma.promotion.findMany({
       where: { restaurantId },
       include: { items: { include: { menuItem: true } } },
@@ -18,13 +18,19 @@ export default async function PromocoesPage() {
     prisma.menuItem.findMany({
       where: { restaurantId },
       orderBy: { name: "asc" },
+      include: { menus: { select: { menuId: true } } },
+    }),
+    prisma.menu.findMany({
+      where: { restaurantId },
+      orderBy: { order: "asc" },
+      select: { id: true, name: true, kind: true },
     }),
     prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { brandColor: true } }),
   ]);
 
   return (
     <div className="space-y-6">
-      <AddPromotionForm menuItems={menuItems} defaultColor={restaurant?.brandColor ?? "#111111"} />
+      <AddPromotionForm menuItems={menuItems} menus={menus} defaultColor={restaurant?.brandColor ?? "#111111"} />
       <div className="space-y-3">
         {promotions.map((promo) => (
           <PromotionRow key={promo.id} promotion={promo} />

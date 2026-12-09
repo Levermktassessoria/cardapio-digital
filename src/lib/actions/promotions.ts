@@ -11,6 +11,9 @@ export async function createPromotion(data: {
   discountValue: string;
   badgeColor: string;
   menuItemIds: string[];
+  // de qual cardápio os produtos foram escolhidos — só informativo (não
+  // resolve os itens de novo depois, ver comentário no schema)
+  menuId: string | null;
 }) {
   const session = await requireFeatureAction("promocoes", "edit");
   if (data.menuItemIds.length === 0) throw new Error("Selecione pelo menos um item");
@@ -28,6 +31,7 @@ export async function createPromotion(data: {
       discountValue: value,
       badgeColor: data.badgeColor || null,
       restaurantId: session.user.restaurantId,
+      menuId: data.menuId,
       items: { create: data.menuItemIds.map((id) => ({ menuItemId: id })) },
     },
   });
