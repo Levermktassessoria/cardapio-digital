@@ -42,6 +42,16 @@ const BASE_NAV: {
       { href: "/admin/mesas/qr-codes", label: "QR codes" },
     ],
   },
+  {
+    href: "/admin/encomendas",
+    label: "Encomendas",
+    feature: "encomendas",
+    children: [
+      { href: "/admin/encomendas", label: "Pedidos para levar" },
+      { href: "/admin/encomendas/horarios", label: "Horário de funcionamento" },
+      { href: "/admin/encomendas/clientes", label: "Base de clientes" },
+    ],
+  },
   { href: "/admin/avaliacoes", label: "Avaliações", feature: "avaliacoes" },
   { href: "/admin/configuracoes", label: "Configurações", feature: "configuracoes" },
   { href: "/admin/conta", label: "Minha conta" },

@@ -87,7 +87,8 @@ export type Feature =
   | "promocoes"
   | "mesas"
   | "avaliacoes"
-  | "configuracoes";
+  | "configuracoes"
+  | "encomendas";
 
 export const FEATURES: Feature[] = [
   "dashboard",
@@ -98,6 +99,7 @@ export const FEATURES: Feature[] = [
   "mesas",
   "avaliacoes",
   "configuracoes",
+  "encomendas",
 ];
 
 // Fechado por padrão: sem cargo, cargo apagado, ou sem linha de permissão

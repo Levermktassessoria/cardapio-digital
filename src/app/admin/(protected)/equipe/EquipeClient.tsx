@@ -25,6 +25,7 @@ const FEATURE_LABELS: Record<Feature, string> = {
   mesas: "Mesas",
   avaliacoes: "Avaliações",
   configuracoes: "Configurações",
+  encomendas: "Encomendas",
 };
 
 type PermissionView = { feature: Feature; canView: boolean; canEdit: boolean };

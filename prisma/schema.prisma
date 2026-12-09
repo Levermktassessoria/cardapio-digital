@@ -309,8 +309,8 @@ model CargoPermission {
   cargo   Cargo  @relation(fields: [cargoId], references: [id], onDelete: Cascade)
 
   // "dashboard" | "pedidos" | "cardapio" | "ambientes" | "promocoes" |
-  // "mesas" | "avaliacoes" | "configuracoes" — um item por entrada do menu
-  // do admin, não por sub-página
+  // "mesas" | "avaliacoes" | "configuracoes" | "encomendas" — um item por
+  // entrada do menu do admin, não por sub-página
   feature String
   canView Boolean @default(false)
   canEdit Boolean @default(false)
