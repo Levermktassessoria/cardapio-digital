@@ -19,7 +19,7 @@ export default async function MenuPage({
 }: {
   params: { slug: string; tableCode: string };
 }) {
-  const data = await getRestaurantMenuBySlug(params.slug);
+  const data = await getRestaurantMenuBySlug(params.slug, "SALAO");
   if (!data) notFound();
   const { restaurant, discountByMenuItemId } = data;
 

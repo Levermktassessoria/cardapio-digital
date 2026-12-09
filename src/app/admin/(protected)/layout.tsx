@@ -24,7 +24,8 @@ const BASE_NAV: {
     label: "Cardápio",
     feature: "cardapio",
     children: [
-      { href: "/admin/cardapio", label: "Gerir cardápio" },
+      { href: "/admin/cardapio", label: "Salão" },
+      { href: "/admin/cardapio/takeaway", label: "Takeaway" },
       { href: "/admin/cardapio/boas-vindas", label: "Boas-vindas" },
       { href: "/admin/cardapio/modelos", label: "Central de modelos" },
       { href: "/admin/cardapio/pedido-manual", label: "Fazer pedido manualmente" },
@@ -40,6 +41,16 @@ const BASE_NAV: {
     children: [
       { href: "/admin/mesas", label: "Planta" },
       { href: "/admin/mesas/qr-codes", label: "QR codes" },
+    ],
+  },
+  {
+    href: "/admin/encomendas",
+    label: "Encomendas",
+    feature: "encomendas",
+    children: [
+      { href: "/admin/encomendas", label: "Pedidos para levar" },
+      { href: "/admin/encomendas/horarios", label: "Horário de funcionamento" },
+      { href: "/admin/encomendas/clientes", label: "Base de clientes" },
     ],
   },
   { href: "/admin/avaliacoes", label: "Avaliações", feature: "avaliacoes" },
@@ -64,6 +75,18 @@ async function environmentScreens(restaurantSlug: string, restaurantId: string) 
   }));
 }
 
+// Cardápios criados livremente pelo dono (kind "CUSTOM") aparecem como
+// subpágina de "Cardápio", igual os ambientes já aparecem em "Telas pra
+// deixar abertas" — só que esses entram direto nos children do item de nav.
+async function customMenuScreens(restaurantId: string) {
+  const menus = await prisma.menu.findMany({
+    where: { restaurantId, kind: "CUSTOM" },
+    orderBy: { order: "asc" },
+    select: { id: true, name: true },
+  });
+  return menus.map((menu) => ({ href: `/admin/cardapio/${menu.id}`, label: menu.name }));
+}
+
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const baseSession = await requireSession();
   const isSuperAdmin = baseSession.user.role === "SUPER_ADMIN";
@@ -73,6 +96,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   let email: string;
   let restaurantSwitcherOrPicker: React.ReactNode;
   let kitchenScreens: { href: string; label: string }[] = [];
+  let customMenus: { href: string; label: string }[] = [];
   let bellRestaurantId: string | undefined;
   let staffPerms: Record<Feature, { canView: boolean; canEdit: boolean }> | null = null;
 
@@ -84,6 +108,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     );
     if (baseSession.user.restaurantSlug && baseSession.user.restaurantId) {
       kitchenScreens = await environmentScreens(baseSession.user.restaurantSlug, baseSession.user.restaurantId);
+      customMenus = await customMenuScreens(baseSession.user.restaurantId);
       bellRestaurantId = baseSession.user.restaurantId;
     }
   } else {
@@ -94,6 +119,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     restaurantSwitcherOrPicker = (
       <RestaurantSwitcher currentRestaurantId={session.user.restaurantId} restaurants={restaurants} />
     );
+    customMenus = await customMenuScreens(session.user.restaurantId);
 
     if (isStaff) {
       staffPerms = await getAllStaffPermissions(session.user.cargoId);
@@ -124,8 +150,22 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         return perm.canView || perm.canEdit;
       })
     : BASE_NAV;
+  // Cardápios criados pelo dono (kind "CUSTOM") entram como mais um child
+  // de "Cardápio", depois dos fixos — junto com o link pra criar um novo.
+  const navWithCustomMenus = visibleBaseNav.map((item) =>
+    item.href === "/admin/cardapio"
+      ? {
+          ...item,
+          children: [
+            ...(item.children ?? []),
+            ...customMenus,
+            { href: "/admin/cardapio/novo", label: "+ Novo cardápio" },
+          ],
+        }
+      : item
+  );
   const NAV = [
-    ...visibleBaseNav,
+    ...navWithCustomMenus,
     ...(isStaff ? [] : [{ href: "/admin/equipe", label: "Equipe" }]),
     ...(isSuperAdmin ? [{ href: "/admin/historico", label: "Histórico" }] : []),
   ];

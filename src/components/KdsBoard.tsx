@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatCents } from "@/lib/money";
-import { isItemLate } from "@/lib/order-analytics";
+import { isItemLate, orderLabel } from "@/lib/order-analytics";
 import { ItemTimer } from "@/components/ItemTimer";
 
 type ItemView = {
@@ -25,7 +25,8 @@ type OrderView = {
   notes: string | null;
   totalCents: number;
   createdAt: string;
-  table: { label: string };
+  table: { label: string } | null;
+  customer: { name: string } | null;
   items: ItemView[];
 };
 
@@ -78,7 +79,7 @@ function buildTiles(orders: OrderView[], environmentId: string): Tile[] {
       tiles.push({
         key: `${order.id}-${status}`,
         orderId: order.id,
-        tableLabel: order.table.label,
+        tableLabel: orderLabel(order),
         createdAt: order.createdAt,
         status,
         items,
@@ -489,7 +490,7 @@ export function KdsBoard({
               key={order.id}
               className="flex touch-manipulation flex-wrap items-center gap-2 rounded-full border border-sky-300 bg-sky-50 px-3 py-1.5 text-sm font-medium text-sky-800"
             >
-              ⚠️ {order.table.label} ·{" "}
+              ⚠️ {orderLabel(order)} ·{" "}
               {order.items.map((i) => `${i.quantity}× ${i.nameSnapshot}`).join(", ")} — confirmar?
               <button
                 onClick={() => confirmOrder(order.id)}

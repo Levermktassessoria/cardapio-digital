@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { formatCents } from "@/lib/money";
-import { parseDateRangeParams, isOrderLate, isItemLate } from "@/lib/order-analytics";
+import { parseDateRangeParams, isOrderLate, isItemLate, orderLabel } from "@/lib/order-analytics";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { StatusFilterChips } from "./StatusFilterChips";
 
@@ -12,6 +12,7 @@ const ORDER_STATUS_LABEL: Record<string, string> = {
   DELIVERED: "Concluído",
   CANCELLED: "Cancelado",
   PENDING_CONFIRMATION: "Aguardando confirmação",
+  AWAITING_TAKEAWAY_APPROVAL: "Aguardando aprovação (takeaway)",
 };
 
 const ITEM_STATUS_LABEL: Record<string, string> = {
@@ -52,6 +53,7 @@ export default async function PedidosPage({
     include: {
       items: { include: { modifiers: true } },
       table: true,
+      customer: true,
       restaurant: { select: { name: true } },
     },
     orderBy: { createdAt: "desc" },
@@ -87,7 +89,9 @@ export default async function PedidosPage({
             <div key={order.id} className="rounded-xl border bg-white p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="font-medium">{order.table.label}</span>
+                  <span className="font-medium">
+                    {orderLabel(order)}
+                  </span>
                   {!restaurantId && (
                     <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500">
                       {order.restaurant.name}

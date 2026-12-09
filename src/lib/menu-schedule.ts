@@ -2,7 +2,7 @@
 // da manhã primeiro de manhã, almoço primeiro no horário de almoço) sem nunca
 // esconder nada — só reordena, o resto continua a uma aba de distância.
 
-function parseHHmm(value: string): number | null {
+export function parseHHmm(value: string): number | null {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
   if (!match) return null;
   const hours = Number(match[1]);

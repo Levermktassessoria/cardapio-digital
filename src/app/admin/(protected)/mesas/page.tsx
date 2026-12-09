@@ -38,14 +38,16 @@ export default async function MesasPage({
       orderBy: { createdAt: "asc" },
     }),
     prisma.order.findMany({
-      where: { restaurantId, status: { notIn: ["DELIVERED", "CANCELLED"] } },
+      // orderType: "DINE_IN" — pedido de takeaway não tem mesa, não participa
+      // da cor da planta (tableId dele é sempre nulo)
+      where: { restaurantId, orderType: "DINE_IN", status: { notIn: ["DELIVERED", "CANCELLED"] } },
       select: { tableId: true, status: true },
     }),
   ]);
 
   const statusesByTable = new Map<string, string[]>();
   for (const o of activeOrders) {
-    if (o.status === "PENDING_CONFIRMATION") continue;
+    if (o.status === "PENDING_CONFIRMATION" || !o.tableId) continue;
     const list = statusesByTable.get(o.tableId) ?? [];
     list.push(o.status);
     statusesByTable.set(o.tableId, list);

@@ -37,7 +37,9 @@ export async function GET(req: NextRequest) {
     // tempo (segunda rodada enquanto a primeira ainda está no forno) — o
     // "pior" status entre eles é que decide a cor da mesa.
     prisma.order.findMany({
-      where: { restaurantId, status: { notIn: ["DELIVERED", "CANCELLED"] } },
+      // orderType: "DINE_IN" — pedido de takeaway não tem mesa, não participa
+      // da cor da planta (tableId dele é sempre nulo)
+      where: { restaurantId, orderType: "DINE_IN", status: { notIn: ["DELIVERED", "CANCELLED"] } },
       select: { tableId: true, status: true },
     }),
   ]);
@@ -46,7 +48,7 @@ export async function GET(req: NextRequest) {
   // cozinha de verdade, não é "a pedir" nesse sentido.
   const statusesByTable = new Map<string, Set<string>>();
   for (const o of activeOrders) {
-    if (o.status === "PENDING_CONFIRMATION") continue;
+    if (o.status === "PENDING_CONFIRMATION" || !o.tableId) continue;
     const set = statusesByTable.get(o.tableId) ?? new Set<string>();
     set.add(o.status);
     statusesByTable.set(o.tableId, set);

@@ -35,16 +35,16 @@ model Client {
 // ---------------------------------------------------------------------------
 
 model Restaurant {
-  id         String @id @default(cuid())
-  slug       String @unique
-  name       String
-  logoUrl    String?
+  id       String  @id @default(cuid())
+  slug     String  @unique
+  name     String
+  logoUrl  String?
   // controlado pelo super admin — cliente que não paga fica pausado: cardápio
   // público, cozinha/balcão e painel do dono ficam bloqueados até reativar
-  isActive   Boolean @default(true)
+  isActive Boolean @default(true)
 
-  clientId String
-  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId   String
+  client     Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
   // cor principal usada no cardápio público (branding por restaurante)
   brandColor String @default("#111111")
   // fuso horário do restaurante (ex.: "Europe/Lisbon", "America/Sao_Paulo") —
@@ -59,13 +59,13 @@ model Restaurant {
   // Página de boas-vindas (opcional, antes do cardápio) — se ativa, o QR
   // code da mesa cai aqui em vez de ir direto pro cardápio, e o cliente
   // escolhe entre ver o cardápio, avaliar ou seguir as redes sociais.
-  welcomePageEnabled Boolean @default(false)
-  welcomeTitle       String?
+  welcomePageEnabled         Boolean @default(false)
+  welcomeTitle               String?
   // cor do texto (título, botão de avaliar e Instagram) — precisa poder
   // mudar pra não ficar texto branco em cima de fundo claro
-  welcomeTextColor String @default("#ffffff")
+  welcomeTextColor           String  @default("#ffffff")
   // diâmetro da logo em pixels na página de boas-vindas
-  welcomeLogoSize Int @default(96)
+  welcomeLogoSize            Int     @default(96)
   // "COLOR" | "IMAGE" — validado na aplicação
   welcomeBackgroundType      String  @default("COLOR")
   welcomeBackgroundColor     String?
@@ -78,14 +78,22 @@ model Restaurant {
   // conta, é informação pra qualquer cliente sentado na mesa (mesmo
   // critério de visibilidade do link do Instagram: só aparece se ativado E
   // preenchido).
-  welcomeWifiEnabled    Boolean @default(false)
-  welcomeWifiButtonText String  @default("Wi-Fi")
-  welcomeWifiPassword   String?
+  welcomeWifiEnabled         Boolean @default(false)
+  welcomeWifiButtonText      String  @default("Wi-Fi")
+  welcomeWifiPassword        String?
+  // Botão opcional pra pedir takeaway — só aparece na boas-vindas sem mesa
+  // (/r/[slug]/boas-vindas), a de mesa nunca mostra esse botão.
+  welcomeOrderEnabled        Boolean @default(false)
+  welcomeOrderButtonText     String  @default("Pedir aqui")
+  // Número de WhatsApp do restaurante (só dígitos, com código do país) —
+  // usado pra montar o link wa.me na confirmação de um pedido de takeaway.
+  // Não é segredo, mesmo critério das outras integrações acima.
+  whatsappNumber             String?
 
   // Tema visual do cardápio (layout: Estiloso/Luxo/Clássico/criado do zero)
   // — opcional. Nulo = cardápio no visual padrão, sem nenhum tema aplicado.
-  activeMenuThemeId String?
-  activeMenuTheme   MenuTheme?  @relation("ActiveTheme", fields: [activeMenuThemeId], references: [id], onDelete: SetNull)
+  activeMenuThemeId     String?
+  activeMenuTheme       MenuTheme?      @relation("ActiveTheme", fields: [activeMenuThemeId], references: [id], onDelete: SetNull)
   // Tema SAZONAL (ex.: Natal) ligado por cima do layout ativo, opcional e
   // independente — trocar o sazonal nunca mexe no layout, e vice-versa. Ver
   // resolveTheme() em src/lib/theme-resolve.ts.
@@ -97,11 +105,11 @@ model Restaurant {
   translations          Translation[]
   // pro hero do layout Clássico (morada + horário) — opcionais, a linha
   // some no cardápio se estiverem vazios
-  address          String?
-  openingHoursText String?
+  address               String?
+  openingHoursText      String?
   // idiomas extras "adquiridos" além do português (sempre disponível), ex.:
   // ["en", "es"] — controla quais aparecem no seletor de idioma pro cliente
-  enabledLanguages String[] @default([])
+  enabledLanguages      String[]        @default([])
 
   // Formulário de cancelamento (pergunta principal customizável; os motivos
   // de múltipla escolha ficam em CancellationReason) — pedido/prato só pode
@@ -121,6 +129,10 @@ model Restaurant {
   reviews             Review[]
   cancellationReasons CancellationReason[]
   cancellationRecords CancellationRecord[]
+  customers           Customer[]
+  businessHours       BusinessHours[]
+  takeawayCarts       TakeawayCart[]
+  menus               Menu[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -135,65 +147,65 @@ model Restaurant {
 // preenchido) — assim o dono edita a cópia à vontade sem afetar o modelo
 // original nem outros restaurantes que também usaram o mesmo modelo.
 model MenuTheme {
-  id             String  @id @default(cuid())
-  restaurantId   String?
-  restaurant     Restaurant? @relation("OwnedThemes", fields: [restaurantId], references: [id], onDelete: Cascade)
+  id                String       @id @default(cuid())
+  restaurantId      String?
+  restaurant        Restaurant?  @relation("OwnedThemes", fields: [restaurantId], references: [id], onDelete: Cascade)
   activeFor         Restaurant[] @relation("ActiveTheme")
   activeForSeasonal Restaurant[] @relation("ActiveSeasonalTheme")
 
-  isPreset        Boolean @default(false)
-  name            String
+  isPreset         Boolean @default(false)
+  name             String
   // chave livre só pra organizar a central (ex.: "natal", "ano-novo") —
   // não precisa ser única
-  seasonKey       String?
+  seasonKey        String?
   // "estiloso" | "luxo" | "classico" — só em temas de LAYOUT (a estrutura
   // visual base). Nulo em temas sazonais (ex.: Natal), que não são um
   // layout, são uma camada aplicada por cima do layout ativo.
-  layoutKey String?
+  layoutKey        String?
   // só em temas SAZONAIS: cores por layout, ex. { "luxo": { "primaryColor":
   // "#d6b46f" } } — se o layout ativo não estiver aqui, usa as cores do
   // próprio tema sazonal. Ver resolveTheme().
-  layoutOverrides Json?
+  layoutOverrides  Json?
   // frase curta em letra cursiva acima do título do hero (ex.: "Boas
   // Festas") — normalmente só usada por temas sazonais
   bannerRibbonText String?
   // textos separados por vírgula pra faixa que rola sem parar no herói do
   // layout Estiloso (ex.: "Carnes nobres, Drinks autorais, Sobremesas") —
   // vazio usa os nomes das categorias do cardápio automaticamente
-  marqueeText String?
+  marqueeText      String?
 
   // Cores de texto — todas opcionais; nulo = ajusta sozinho (preto/branco
   // conforme o fundo escolhido, ver src/lib/color.ts) pra nunca ficar
   // ilegível. Dono só define se quiser personalizar além do automático.
-  categoryTitleColor String?
-  productTitleColor  String?
-  descriptionColor   String?
-  tagTextColor       String?
+  categoryTitleColor    String?
+  productTitleColor     String?
+  descriptionColor      String?
+  tagTextColor          String?
   // fundo do herói/banner (quando não tem foto de carrossel) — independente
   // da cor de fundo da página; nulo usa o padrão de cada layout
   bannerBackgroundColor String?
   // cor (texto/contorno) dos chips de categoria, tags de dieta (sem
   // lactose, vegano...) e das abas Cardápio/Meus pedidos QUANDO não estão
   // selecionados — nulo ajusta sozinho pro fundo da página
-  filterTextColor String?
+  filterTextColor       String?
 
-  primaryColor    String  @default("#111111")
-  secondaryColor  String  @default("#ffffff")
+  primaryColor       String  @default("#111111")
+  secondaryColor     String  @default("#ffffff")
   // "COLOR" | "GRADIENT" | "IMAGE" — validado na aplicação
-  backgroundType   String  @default("COLOR")
-  backgroundColor  String  @default("#ffffff")
-  backgroundColor2 String?
+  backgroundType     String  @default("COLOR")
+  backgroundColor    String  @default("#ffffff")
+  backgroundColor2   String?
   backgroundImageUrl String?
   // chaves em src/lib/fonts.ts — cada elemento do cardápio tem a sua
-  categoryTitleFont String @default("default")
-  productTitleFont  String @default("default")
-  descriptionFont   String @default("default")
+  categoryTitleFont  String  @default("default")
+  productTitleFont   String  @default("default")
+  descriptionFont    String  @default("default")
   // "classic" (foto em cima, texto embaixo) | "overlay" (texto por cima da
   // foto) | "lista" (nome + preço numa linha, miniatura redonda) —
   // validado na aplicação, ver ItemCard em MenuView.tsx
-  cardStyle String @default("classic")
+  cardStyle          String  @default("classic")
   // chave em src/components/ThemeDecorations.tsx
-  decoration String @default("none")
+  decoration         String  @default("none")
 
   // Banner no topo do cardápio público — "logo" (logo + nome), "text" (frase
   // grande) ou "carousel" (fotos passando sozinhas). Validado na aplicação.
@@ -213,14 +225,14 @@ model MenuTheme {
 // ---------------------------------------------------------------------------
 
 model MenuTag {
-  id           String   @id @default(cuid())
+  id           String        @id @default(cuid())
   restaurantId String
-  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   name         String
   description  String?
-  order        Int      @default(0)
+  order        Int           @default(0)
   items        MenuItemTag[]
-  createdAt    DateTime @default(now())
+  createdAt    DateTime      @default(now())
 }
 
 model MenuItemTag {
@@ -244,7 +256,7 @@ model MenuItemTag {
 // ---------------------------------------------------------------------------
 
 model Translation {
-  id           String   @id @default(cuid())
+  id           String     @id @default(cuid())
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   entityType   String
@@ -252,7 +264,7 @@ model Translation {
   field        String
   language     String
   text         String
-  updatedAt    DateTime @updatedAt
+  updatedAt    DateTime   @updatedAt
 
   @@unique([restaurantId, entityType, entityId, field, language])
   @@index([restaurantId, language])
@@ -285,7 +297,7 @@ model User {
 // Fechado por padrão: sem cargo ou sem linha de permissão pra uma
 // funcionalidade = sem acesso, nunca acesso total.
 model Cargo {
-  id           String @id @default(cuid())
+  id           String     @id @default(cuid())
   name         String
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
@@ -302,8 +314,8 @@ model CargoPermission {
   cargo   Cargo  @relation(fields: [cargoId], references: [id], onDelete: Cascade)
 
   // "dashboard" | "pedidos" | "cardapio" | "ambientes" | "promocoes" |
-  // "mesas" | "avaliacoes" | "configuracoes" — um item por entrada do menu
-  // do admin, não por sub-página
+  // "mesas" | "avaliacoes" | "configuracoes" | "encomendas" — um item por
+  // entrada do menu do admin, não por sub-página
   feature String
   canView Boolean @default(false)
   canEdit Boolean @default(false)
@@ -393,8 +405,8 @@ model FloorArea {
 model TableCart {
   id String @id @default(cuid())
 
-  tableId String    @unique
-  table   Table     @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  tableId String          @unique
+  table   Table           @relation(fields: [tableId], references: [id], onDelete: Cascade)
   items   TableCartItem[]
 
   updatedAt DateTime @updatedAt
@@ -433,6 +445,61 @@ model TableCartItemModifier {
   priceCentsSnapshot  Int
   // congela o modo de preço do grupo (soma ou substitui) no momento da
   // escolha — se o dono mudar o grupo depois, não afeta quem já escolheu
+  pricingModeSnapshot ModifierPricingMode @default(ADDITIVE)
+}
+
+// ---------------------------------------------------------------------------
+// Carrinho de takeaway — igual o TableCart acima, mas sem mesa nenhuma: um
+// cliente anônimo identificado só por um token opaco guardado num cookie
+// (nunca por login). Não dá pra reaproveitar o TableCart porque ele é
+// @unique por mesa (um carrinho POR MESA, compartilhado por quem escaneou o
+// mesmo QR) — aqui cada cliente de takeaway precisa do próprio carrinho
+// isolado, sem mesa nenhuma pra ser a chave.
+// ---------------------------------------------------------------------------
+
+model TakeawayCart {
+  id    String @id @default(cuid())
+  token String @unique
+
+  restaurantId String
+  restaurant   Restaurant         @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  items        TakeawayCartItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([restaurantId])
+}
+
+model TakeawayCartItem {
+  id       String  @id @default(cuid())
+  quantity Int
+  notes    String?
+
+  cartId String
+  cart   TakeawayCart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  modifiers TakeawayCartItemModifier[]
+
+  createdAt DateTime @default(now())
+}
+
+// Modificador escolhido pelo cliente num item do carrinho de takeaway —
+// mesmo espírito do TableCartItemModifier (snapshot de nome/preço já aqui).
+model TakeawayCartItemModifier {
+  id String @id @default(cuid())
+
+  cartItemId String
+  cartItem   TakeawayCartItem @relation(fields: [cartItemId], references: [id], onDelete: Cascade)
+
+  optionId String
+  option   ModifierOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  nameSnapshot        String
+  priceCentsSnapshot  Int
   pricingModeSnapshot ModifierPricingMode @default(ADDITIVE)
 }
 
@@ -507,30 +574,30 @@ model FeaturedGroup {
 }
 
 model MenuItem {
-  id          String  @id @default(cuid())
-  name        String
-  description String?
-  priceCents  Int
-  imageUrl    String?
+  id              String         @id @default(cuid())
+  name            String
+  description     String?
+  priceCents      Int
+  imageUrl        String?
   // modelo 3D opcional (escaneado fora do sistema, ex.: Polycam/Scaniverse) —
   // só aparece no cardápio quando tiver foto E modelo GLB; USDZ é um extra
   // que só ativa o AR nativo do iPhone (Quick Look), nunca obrigatório
-  modelGlbUrl  String?
-  modelUsdzUrl String?
-  isAvailable Boolean @default(true)
+  modelGlbUrl     String?
+  modelUsdzUrl    String?
+  isAvailable     Boolean        @default(true)
   // a qual grupo de destaque (ver FeaturedGroup) este prato pertence agora,
   // se algum — nulo = não está em destaque. Independente da categoryId.
   featuredGroupId String?
   featuredGroup   FeaturedGroup? @relation(fields: [featuredGroupId], references: [id], onDelete: SetNull)
   // tags dietéticas separadas por vírgula (ex.: "vegetariano,sem lactose"), usadas
   // pra gerar os filtros do cardápio público
-  dietaryTags String?
+  dietaryTags     String?
   // tempo esperado de preparo (minutos) — base pra saber se um pedido com
   // este prato atrasou (fica vermelho na cozinha/balcão) e pra taxa de
   // pontualidade por prato no dashboard. Zero = sem controle de tempo (uso
   // típico: bebidas) — não mostra botão de "iniciar preparo", só "pronto".
-  prepTimeMinutes Int @default(15)
-  order       Int     @default(0)
+  prepTimeMinutes Int            @default(15)
+  order           Int            @default(0)
 
   // desconto simples direto no produto (sempre ativo, sem horário/data) —
   // independente das Promoções, que continuam servindo pra desconto
@@ -548,12 +615,14 @@ model MenuItem {
   environmentId String
   environment   Environment @relation(fields: [environmentId], references: [id], onDelete: Restrict)
 
-  modifierGroups MenuItemModifierGroup[]
-  orderItems     OrderItem[]
-  promotions     PromotionItem[]
-  tableCartItems TableCartItem[]
-  viewEvents     MenuItemViewEvent[]
-  tags           MenuItemTag[]
+  modifierGroups    MenuItemModifierGroup[]
+  orderItems        OrderItem[]
+  promotions        PromotionItem[]
+  tableCartItems    TableCartItem[]
+  takeawayCartItems TakeawayCartItem[]
+  viewEvents        MenuItemViewEvent[]
+  tags              MenuItemTag[]
+  menus             MenuItemMenu[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -584,19 +653,19 @@ enum ModifierPricingMode {
 }
 
 model ModifierGroup {
-  id    String @id @default(cuid())
-  name  String
+  id            String              @id @default(cuid())
+  name          String
   // true = cliente tem que escolher algo dessa categoria antes de adicionar
   // o prato ao carrinho
-  isRequired Boolean @default(false)
+  isRequired    Boolean             @default(false)
   // true = pode marcar várias opções (checkbox); false = só uma (radio)
-  allowMultiple Boolean @default(false)
-  order         Int     @default(0)
+  allowMultiple Boolean             @default(false)
+  order         Int                 @default(0)
   // ADDITIVE (padrão) = preço da opção soma ao preço do prato (ex.: extras,
   // upsell). ABSOLUTE = preço da opção SUBSTITUI o preço do prato em vez de
   // somar — usado pra tamanho/variante, onde cada opção já é o preço final
   // (evita confusão tipo "tamanho pequeno a 0€" aparecer como "grátis").
-  pricingMode ModifierPricingMode @default(ADDITIVE)
+  pricingMode   ModifierPricingMode @default(ADDITIVE)
 
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
@@ -617,8 +686,9 @@ model ModifierOption {
   groupId String
   group   ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
-  cartSelections  TableCartItemModifier[]
-  orderSelections OrderItemModifier[]
+  cartSelections         TableCartItemModifier[]
+  orderSelections        OrderItemModifier[]
+  takeawayCartSelections TakeawayCartItemModifier[]
 
   createdAt DateTime @default(now())
 }
@@ -638,13 +708,47 @@ model MenuItemModifierGroup {
 }
 
 // ---------------------------------------------------------------------------
+// Cardápios — marcação independente de categoria/tema/ambiente: em qual(is)
+// "cardápio" (Salão, Takeaway, ou um criado pelo dono) cada prato aparece.
+// Salão e Takeaway são os dois cardápios "de sistema" (sempre existem, têm
+// fluxo público de verdade, nunca podem ser apagados); CUSTOM é criado
+// livremente pelo dono, hoje só pra organização interna (ex.: preparar o
+// Rodízio) — ainda sem tela pública própria.
+// ---------------------------------------------------------------------------
+
+model Menu {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  name  String
+  // "SALAO" | "TAKEAWAY" | "CUSTOM" — validado na aplicação
+  kind  String @default("CUSTOM")
+  order Int    @default(0)
+
+  items      MenuItemMenu[]
+  promotions Promotion[]
+
+  createdAt DateTime @default(now())
+}
+
+model MenuItemMenu {
+  menuId     String
+  menu       Menu     @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  @@id([menuId, menuItemId])
+}
+
+// ---------------------------------------------------------------------------
 // Promoções
 // ---------------------------------------------------------------------------
 
 model Promotion {
-  id          String  @id @default(cuid())
-  title       String
-  description String?
+  id            String    @id @default(cuid())
+  title         String
+  description   String?
   // "PERCENT" | "FIXED_AMOUNT" — validado na aplicação
   discountType  String
   // percentual (ex.: 10 = 10%) ou valor fixo em cents, conforme discountType
@@ -655,7 +759,15 @@ model Promotion {
   // cor do selo mostrado no cardápio público (ex.: "Promoção") — editável
   // pra poder usar a cor da identidade do restaurante em vez de ficar preso
   // num laranja fixo; nulo = usa a cor principal do tema/marca
-  badgeColor String?
+  badgeColor    String?
+
+  // De qual cardápio os produtos foram escolhidos ao criar — só informativo
+  // (reabre a edição já filtrado nesse cardápio); os produtos de verdade
+  // aplicados continuam sendo as linhas de PromotionItem, fixas desde a
+  // criação (produto novo adicionado depois nesse cardápio NÃO entra
+  // automaticamente na promoção já criada).
+  menuId String?
+  menu   Menu?   @relation(fields: [menuId], references: [id], onDelete: SetNull)
 
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
@@ -680,11 +792,16 @@ model PromotionItem {
 // ---------------------------------------------------------------------------
 
 model Order {
-  id String @id @default(cuid())
+  id          String  @id @default(cuid())
   // "RECEIVED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED" |
-  // "PENDING_CONFIRMATION" (pedido com quantidade anômala, esperando a
-  // caixa confirmar antes de virar "RECEIVED" e aparecer na cozinha)
-  status String @default("RECEIVED")
+  // "PENDING_CONFIRMATION" (pedido de mesa com quantidade anômala, esperando
+  // a caixa confirmar antes de virar "RECEIVED" e aparecer na cozinha) |
+  // "AWAITING_TAKEAWAY_APPROVAL" (pedido de takeaway sem pagamento online
+  // ainda, esperando o balcão aceitar ou recusar — motivo de espera
+  // DIFERENTE do PENDING_CONFIRMATION, por isso é um status à parte mesmo
+  // sendo mecanicamente parecido: some da cozinha até ser aprovado, vira
+  // "RECEIVED" ao aceitar, cai na mesma rota de cancelamento ao recusar)
+  status      String  @default("RECEIVED")
   // "KITCHEN" | "COUNTER" — pra onde o pedido deve ir (cozinha ou balcão)
   destination String  @default("KITCHEN")
   notes       String?
@@ -694,13 +811,33 @@ model Order {
   // preparo (readyAt - createdAt) e pra detectar pedido atrasado
   readyAt DateTime?
 
-  tableId String
-  table   Table @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  // Nulo pra pedido de takeaway (sem mesa nenhuma, ver customerId abaixo)
+  tableId String?
+  table   Table?  @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  // Preenchido só pra pedido de takeaway — liga ao cadastro do cliente
+  // (CRM), nunca usado em pedido de mesa
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  // "DINE_IN" | "TAKEAWAY" — diferença de negócio que o resto do código (KDS,
+  // Pedidos, analytics) usa pra decidir o que mostrar; não é só "tableId é
+  // nulo", é o campo que carrega essa intenção explicitamente
+  orderType     String    @default("DINE_IN")
+  // Só takeaway usa por enquanto (nulo em pedido de mesa, não é aplicável)
+  // — "PAY_AT_PICKUP" é o único valor válido nesta fase, definido na
+  // criação do pedido de takeaway, não aqui no default; uma fase futura de
+  // pagamento online (Stripe) só precisa aceitar mais um valor de string,
+  // sem migração nem redesenho do fluxo de aprovação (um pedido já pago
+  // nasceria direto em "RECEIVED" em vez de "AWAITING_TAKEAWAY_APPROVAL")
+  paymentMethod String?
+  // Horário de retirada escolhido pelo cliente (takeaway) — nulo em pedido de mesa
+  pickupAt      DateTime?
 
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
-  items OrderItem[]
+  items               OrderItem[]
   cancellationRecords CancellationRecord[]
 
   createdAt DateTime @default(now())
@@ -716,7 +853,7 @@ model OrderItem {
   // mudar depois no cardápio sem afetar pedidos já feitos)
   nameSnapshot            String
   priceCentsSnapshot      Int
-  prepTimeMinutesSnapshot Int    @default(15)
+  prepTimeMinutesSnapshot Int          @default(15)
   // ambiente pra onde este prato foi no momento do pedido — nome sempre
   // preservado (histórico), id some se o ambiente for apagado depois
   environmentIdSnapshot   String?
@@ -735,7 +872,7 @@ model OrderItem {
   readyAt   DateTime?
 
   orderId String
-  order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   // id some se o prato for apagado do cardápio depois — o pedido já feito
   // continua mostrando certo porque nunca dependeu do MenuItem sobreviver,
@@ -752,7 +889,7 @@ model OrderItem {
 // nome/preço (igual o resto do pedido), sobrevive mesmo se o modificador
 // for apagado/mudado depois no cardápio.
 model OrderItemModifier {
-  id          String @id @default(cuid())
+  id          String    @id @default(cuid())
   orderItemId String
   orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
 
@@ -792,18 +929,68 @@ model CancellationRecord {
   order        Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   // "ORDER" (pedido inteiro) | "ITEM" (um ou mais pratos específicos)
-  scope String
+  scope        String
   // nomes snapshot dos pratos cancelados (só quando scope = "ITEM") — não
   // depende do OrderItem sobreviver pra manter o histórico legível
-  itemNames String[] @default([])
+  itemNames    String[] @default([])
   // "CUSTOMER" | "RESTAURANT"
-  cancelledBy String
+  cancelledBy  String
   // snapshot dos textos dos motivos escolhidos — não depende do
   // CancellationReason sobreviver se o dono editar/apagar depois
   reasonLabels String[] @default([])
   note         String?
 
   createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Takeaway (pedido pra levar) — base de clientes e horário de funcionamento.
+// A base de clientes é SEMPRE isolada por restaurante, mesmo quando o mesmo
+// dono tem várias unidades (nunca compartilhada entre elas).
+// ---------------------------------------------------------------------------
+
+model Customer {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  name  String
+  // normalizado (só dígitos + prefixo, ver normalizePhone()) — é a chave de
+  // identificação: mesmo telefone no mesmo restaurante sempre cai no mesmo
+  // cliente (nome/email são atualizados a cada pedido novo, corrige erro de
+  // digitação sozinho). Sem senha — isto é um cadastro de CRM, não conta de login.
+  phone String
+  email String
+
+  orders Order[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([restaurantId, phone])
+}
+
+// Horário de funcionamento de verdade (usado pra validar o horário de
+// retirada escolhido no takeaway) — diferente de Restaurant.openingHoursText,
+// que é só um texto livre pra mostrar na tela, sem nenhuma validação. Uma
+// linha por intervalo (ex.: segunda 12:00-15:00 E segunda 19:00-23:00 = duas
+// linhas, pra separar almoço/jantar). Restaurante que atravessa meia-noite
+// ganha duas linhas (uma terminando "23:59", outra começando "00:00" no
+// dayOfWeek seguinte) — diferente de MenuCategory, que permite endTime <
+// startTime numa linha só; aqui não, pra manter o cálculo de horários
+// disponíveis simples.
+model BusinessHours {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  dayOfWeek Int // 0=domingo..6=sábado, igual Date.getDay()
+  startTime String // "HH:mm"
+  endTime   String // "HH:mm"
+
+  createdAt DateTime @default(now())
+
+  @@index([restaurantId, dayOfWeek])
 }
 
 // ---------------------------------------------------------------------------

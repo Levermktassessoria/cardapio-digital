@@ -30,6 +30,8 @@ export async function updateWelcomePage(data: {
   welcomeWifiEnabled: boolean;
   welcomeWifiButtonText: string;
   welcomeWifiPassword: string;
+  welcomeOrderEnabled: boolean;
+  welcomeOrderButtonText: string;
 }) {
   const session = await requireFeatureAction("cardapio", "edit");
   await prisma.restaurant.update({
@@ -49,6 +51,8 @@ export async function updateWelcomePage(data: {
       welcomeWifiEnabled: data.welcomeWifiEnabled,
       welcomeWifiButtonText: data.welcomeWifiButtonText.trim() || "Wi-Fi",
       welcomeWifiPassword: data.welcomeWifiPassword.trim() || null,
+      welcomeOrderEnabled: data.welcomeOrderEnabled,
+      welcomeOrderButtonText: data.welcomeOrderButtonText.trim() || "Pedir aqui",
     },
   });
   await logAudit({
@@ -59,6 +63,7 @@ export async function updateWelcomePage(data: {
     targetId: session.user.restaurantId,
   });
   revalidateWelcomePaths();
+  revalidatePath(`/r/${session.user.restaurantSlug}/boas-vindas`);
 }
 
 export async function setWelcomeLogo(url: string | null) {

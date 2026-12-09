@@ -12,6 +12,7 @@ export function PromotionRow({ promotion }: { promotion: PromotionWithItems }) {
   const [pending, setPending] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const [showItems, setShowItems] = useState(false);
   const [title, setTitle] = useState(promotion.title);
   const [description, setDescription] = useState(promotion.description ?? "");
   const [badgeColor, setBadgeColor] = useState(promotion.badgeColor ?? "#111111");
@@ -104,8 +105,14 @@ export function PromotionRow({ promotion }: { promotion: PromotionWithItems }) {
             {promotion.discountType === "PERCENT"
               ? `${promotion.discountValue}% de desconto`
               : `€${(promotion.discountValue / 100).toFixed(2)} de desconto`}{" "}
-            em: {promotion.items.map((i) => i.menuItem.name).join(", ")}
+            em {promotion.items.length} produto{promotion.items.length === 1 ? "" : "s"}{" "}
+            <button type="button" onClick={() => setShowItems((v) => !v)} className="underline">
+              {showItems ? "ocultar" : "ver produtos"}
+            </button>
           </p>
+          {showItems && (
+            <p className="mt-1 text-xs text-neutral-400">{promotion.items.map((i) => i.menuItem.name).join(", ")}</p>
+          )}
         </div>
         <div className="flex shrink-0 gap-2">
           <button

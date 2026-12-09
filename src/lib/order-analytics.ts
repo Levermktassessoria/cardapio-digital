@@ -11,6 +11,14 @@ export type ItemTiming = {
   prepTimeMinutesSnapshot: number;
 };
 
+// Rótulo "onde/quem" de um pedido — mesa, ou TAKEAWAY com o nome do
+// cliente quando não tem mesa (takeaway). Usado em toda tela que mistura
+// pedido de mesa com pedido de takeaway (Cozinha/Balcão, Pedidos), pra
+// deixar bem claro que aquele pedido é pra levar.
+export function orderLabel(order: { table: { label: string } | null; customer: { name: string } | null }) {
+  return order.table?.label ?? `TAKEAWAY — ${order.customer?.name ?? "Cliente"}`;
+}
+
 export function isItemLate(item: ItemTiming): boolean {
   // 0 min = sem controle de tempo (bebidas) — nunca conta atraso
   if (item.prepTimeMinutesSnapshot <= 0) return false;
