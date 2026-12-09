@@ -4,9 +4,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { formatCents } from "@/lib/money";
 import { computeUnitPriceCents } from "@/lib/modifier-pricing";
 import { nextAvailableSlots, type BusinessHoursRow } from "@/lib/business-hours";
+import { readableTextColor } from "@/lib/color";
+import { resolveMenuDisplayStyle } from "@/lib/menu-display-style";
 import { ThemeDecorations } from "@/components/ThemeDecorations";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { MenuBrowseGrid, MenuThemedBanner } from "@/components/MenuBrowseGrid";
+import type { Lang } from "@/lib/i18n";
 import type { ResolvedTheme } from "@/lib/theme-resolve";
-import type { Category, MenuItemView, ModifierGroupView } from "@/app/r/[slug]/m/[tableCode]/MenuView";
+import type { Category, MenuItemView, ModifierGroupView, FeaturedGroupView, TrFn } from "@/app/r/[slug]/m/[tableCode]/MenuView";
 
 type CustomerView = { id: string; name: string; phone: string; email: string };
 
@@ -45,8 +50,14 @@ export function TakeawayView({
   restaurantSlug,
   restaurantName,
   brandColor,
+  logoUrl = null,
   theme,
   categories,
+  featuredGroups = [],
+  enabledLanguages = [],
+  translations = {},
+  address = null,
+  openingHoursText = null,
   businessHours,
   timezone,
   whatsappNumber,
@@ -55,8 +66,14 @@ export function TakeawayView({
   restaurantSlug: string;
   restaurantName: string;
   brandColor: string;
+  logoUrl?: string | null;
   theme: ResolvedTheme | null;
   categories: Category[];
+  featuredGroups?: FeaturedGroupView[];
+  enabledLanguages?: string[];
+  translations?: Record<string, Record<string, string>>;
+  address?: string | null;
+  openingHoursText?: string | null;
   businessHours: BusinessHoursRow[];
   timezone: string;
   whatsappNumber: string | null;
@@ -80,13 +97,47 @@ export function TakeawayView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const accentColor = theme?.primaryColor ?? brandColor;
+  // Preferência de idioma própria do takeaway — chave de localStorage
+  // separada da do salão (cardapio-lang-${slug}, sem sufixo) de propósito:
+  // são fluxos diferentes (um sem mesa), não devem depender um do outro.
+  const availableLanguages = useMemo(
+    () => ["pt", ...enabledLanguages.filter((l) => l !== "pt")] as Lang[],
+    [enabledLanguages]
+  );
+  const [lang, setLang] = useState<Lang>("pt");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`cardapio-lang-${restaurantSlug}-levar`) as Lang | null;
+      if (saved && availableLanguages.includes(saved)) setLang(saved);
+    } catch {
+      /* localStorage indisponível — fica em português */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function changeLang(next: Lang) {
+    setLang(next);
+    try {
+      localStorage.setItem(`cardapio-lang-${restaurantSlug}-levar`, next);
+    } catch {
+      /* ignora falha ao persistir preferência de idioma */
+    }
+  }
+
+  const tr: TrFn = (entityType, entityId, field, fallback) => {
+    if (lang === "pt") return fallback;
+    return translations[lang]?.[`${entityType}:${entityId}:${field}`] ?? fallback;
+  };
+
+  const { accentColor, filterTextColor } = resolveMenuDisplayStyle(theme, brandColor);
   const useThemeImage = theme?.backgroundType === "IMAGE" && !!theme.backgroundImageUrl;
   const pageBackgroundStyle: React.CSSProperties = theme
     ? useThemeImage
       ? { backgroundImage: `url(${theme.backgroundImageUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
       : { backgroundColor: theme.backgroundColor || brandColor }
     : {};
+  const stickyChromeStyle: React.CSSProperties = { backgroundColor: theme ? theme.backgroundColor : "#fafafa" };
 
   if (step === "confirmed" && confirmedOrder) {
     return (
@@ -105,34 +156,56 @@ export function TakeawayView({
       style={pageBackgroundStyle}
     >
       {theme && <ThemeDecorations decoration={theme.decoration} />}
-      <header className="sticky top-0 z-10 border-b bg-white px-4 py-3">
-        <p className="text-xs text-neutral-500">Pedido pra levar</p>
-        <h1 className="text-lg font-semibold text-neutral-900">{restaurantName}</h1>
-        <div className="mt-2 flex gap-2">
-          <button
-            onClick={() => setTab("cardapio")}
-            className={`touch-manipulation rounded-full px-3 py-1.5 text-sm font-medium ${
-              tab === "cardapio" ? "text-white" : "bg-neutral-100 text-neutral-600"
-            }`}
-            style={tab === "cardapio" ? { backgroundColor: accentColor } : undefined}
-          >
-            Cardápio
-          </button>
-          <button
-            onClick={() => setTab("carrinho")}
-            className={`touch-manipulation rounded-full px-3 py-1.5 text-sm font-medium ${
-              tab === "carrinho" ? "text-white" : "bg-neutral-100 text-neutral-600"
-            }`}
-            style={tab === "carrinho" ? { backgroundColor: accentColor } : undefined}
-          >
-            Carrinho{cart && cart.items.length > 0 ? ` (${cart.items.reduce((s, i) => s + i.quantity, 0)})` : ""}
-          </button>
-        </div>
-      </header>
+
+      <LanguageSwitcher lang={lang} available={availableLanguages} onChange={changeLang} />
+
+      <MenuThemedBanner
+        theme={theme}
+        restaurantName={restaurantName}
+        logoUrl={logoUrl}
+        brandColor={brandColor}
+        address={address}
+        openingHoursText={openingHoursText}
+        fallbackSubtitle="Pedido pra levar"
+        categories={categories}
+        lang={lang}
+        tr={tr}
+        onSeeMenu={() => setTab("cardapio")}
+      />
+
+      <nav className={`sticky top-0 z-20 flex gap-2 p-2 ${theme ? "" : "border-b"}`} style={stickyChromeStyle}>
+        <button
+          onClick={() => setTab("cardapio")}
+          className="flex-1 touch-manipulation rounded-lg py-2.5 text-sm font-medium transition-colors"
+          style={
+            tab === "cardapio"
+              ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
+              : { color: filterTextColor }
+          }
+        >
+          Cardápio
+        </button>
+        <button
+          onClick={() => setTab("carrinho")}
+          className="flex-1 touch-manipulation rounded-lg py-2.5 text-sm font-medium transition-colors"
+          style={
+            tab === "carrinho"
+              ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
+              : { color: filterTextColor }
+          }
+        >
+          Carrinho{cart && cart.items.length > 0 ? ` (${cart.items.reduce((s, i) => s + i.quantity, 0)})` : ""}
+        </button>
+      </nav>
 
       <div hidden={tab !== "cardapio"}>
         <CardapioTab
           categories={categories}
+          featuredGroups={featuredGroups}
+          theme={theme}
+          brandColor={brandColor}
+          lang={lang}
+          tr={tr}
           restaurantSlug={restaurantSlug}
           accentColor={accentColor}
           onAdded={loadCart}
@@ -159,15 +232,29 @@ export function TakeawayView({
 
 function CardapioTab({
   categories,
+  featuredGroups,
+  theme,
+  brandColor,
+  lang,
+  tr,
   restaurantSlug,
   accentColor,
   onAdded,
 }: {
   categories: Category[];
+  featuredGroups: FeaturedGroupView[];
+  theme: ResolvedTheme | null;
+  brandColor: string;
+  lang: Lang;
+  tr: TrFn;
   restaurantSlug: string;
   accentColor: string;
   onAdded: () => void;
 }) {
+  const { productFont, descriptionFont, productTitleColorOnCard, descriptionColorOnCard } = resolveMenuDisplayStyle(
+    theme,
+    brandColor
+  );
   const [selectedItem, setSelectedItem] = useState<MenuItemView | null>(null);
   const [modalSelections, setModalSelections] = useState<Record<string, string[]>>({});
   const [addPending, setAddPending] = useState(false);
@@ -233,31 +320,16 @@ function CardapioTab({
   }
 
   return (
-    <div className="space-y-6 p-4">
-      {categories.map((category) => (
-        <div key={category.id}>
-          <h2 className="mb-2 text-base font-semibold text-neutral-900">{category.name}</h2>
-          <div className="space-y-2">
-            {category.items.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => openItem(item)}
-                className="flex w-full touch-manipulation items-center justify-between gap-3 rounded-xl border bg-white p-3 text-left"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-neutral-900">{item.name}</p>
-                  {item.description && (
-                    <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">{item.description}</p>
-                  )}
-                </div>
-                <span className="shrink-0 text-sm font-semibold text-neutral-900">
-                  {formatCents(item.finalPriceCents)}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
+    <>
+      <MenuBrowseGrid
+        theme={theme}
+        brandColor={brandColor}
+        categories={categories}
+        featuredGroups={featuredGroups}
+        lang={lang}
+        tr={tr}
+        onItemSelect={openItem}
+      />
 
       {selectedItem && (
         <div className="fixed inset-0 z-20 flex items-end bg-black/40 sm:items-center sm:justify-center" onClick={() => setSelectedItem(null)}>
@@ -265,8 +337,14 @@ function CardapioTab({
             className="max-h-[85vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 sm:max-w-md sm:rounded-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-semibold text-neutral-900">{selectedItem.name}</h3>
-            {selectedItem.description && <p className="mt-1 text-sm text-neutral-500">{selectedItem.description}</p>}
+            <h3 className={`text-base font-semibold ${productFont}`} style={{ color: productTitleColorOnCard }}>
+              {tr("MenuItem", selectedItem.id, "name", selectedItem.name)}
+            </h3>
+            {selectedItem.description && (
+              <p className={`mt-1 text-sm ${descriptionFont}`} style={{ color: descriptionColorOnCard }}>
+                {tr("MenuItem", selectedItem.id, "description", selectedItem.description)}
+              </p>
+            )}
 
             {selectedItem.modifierGroups.map((group) => (
               <div key={group.id} className="mt-4">
@@ -320,7 +398,7 @@ function CardapioTab({
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 

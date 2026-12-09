@@ -1,7 +1,13 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getRestaurantMenuBySlug, isRestaurantUsable, buildMenuViewCategories } from "@/lib/restaurant-data";
+import {
+  getRestaurantMenuBySlug,
+  isRestaurantUsable,
+  buildMenuViewCategories,
+  buildFeaturedGroupsView,
+  buildTranslationMap,
+} from "@/lib/restaurant-data";
 import { takeawayCustomerCookieName } from "@/lib/takeaway-cookies";
 import { resolveTheme } from "@/lib/theme-resolve";
 import { TakeawayView } from "./TakeawayView";
@@ -28,7 +34,14 @@ export default async function LevarPage({ params }: { params: { slug: string } }
 
   const businessHoursRows = await prisma.businessHours.findMany({ where: { restaurantId: restaurant.id } });
   const categories = buildMenuViewCategories(restaurant.categories, restaurant.timezone, discountByMenuItemId);
+  const featuredGroups = buildFeaturedGroupsView(restaurant.featuredGroups, restaurant.timezone);
   const theme = resolveTheme(restaurant.activeMenuTheme, restaurant.activeSeasonalTheme);
+
+  const translationRows =
+    restaurant.enabledLanguages.length > 0
+      ? await prisma.translation.findMany({ where: { restaurantId: restaurant.id } })
+      : [];
+  const translations = buildTranslationMap(translationRows);
 
   const customerId = cookies().get(takeawayCustomerCookieName(params.slug))?.value;
   const customer = customerId
@@ -43,8 +56,14 @@ export default async function LevarPage({ params }: { params: { slug: string } }
       restaurantSlug={restaurant.slug}
       restaurantName={restaurant.name}
       brandColor={restaurant.brandColor}
+      logoUrl={restaurant.logoUrl}
       theme={theme}
       categories={categories}
+      featuredGroups={featuredGroups}
+      enabledLanguages={restaurant.enabledLanguages}
+      translations={translations}
+      address={restaurant.address}
+      openingHoursText={restaurant.openingHoursText}
       businessHours={businessHoursRows.map((h) => ({ dayOfWeek: h.dayOfWeek, startTime: h.startTime, endTime: h.endTime }))}
       timezone={restaurant.timezone}
       whatsappNumber={restaurant.whatsappNumber}
