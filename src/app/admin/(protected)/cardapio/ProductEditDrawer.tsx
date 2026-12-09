@@ -19,6 +19,7 @@ import {
 } from "@/lib/actions/menu";
 import { ModifierGroupsPanel } from "./ModifierGroupsPanel";
 import { MenuTagsPanel } from "./MenuTagsPanel";
+import { ItemMenusPanel } from "./ItemMenusPanel";
 
 export type ProductItem = {
   id: string;
@@ -41,12 +42,14 @@ export type ProductItem = {
 export function ProductEditDrawer({
   item,
   categoryId,
+  menuId,
   environments,
   featuredGroups,
   onClose,
 }: {
   item: ProductItem | null;
   categoryId: string;
+  menuId: string;
   environments: { id: string; name: string }[];
   featuredGroups: { id: string; name: string }[];
   onClose: () => void;
@@ -73,6 +76,7 @@ export function ProductEditDrawer({
   const [error, setError] = useState<string | null>(null);
   const [showModifiers, setShowModifiers] = useState(false);
   const [showTags, setShowTags] = useState(false);
+  const [showMenus, setShowMenus] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [modelGlbError, setModelGlbError] = useState<string | null>(null);
   const [modelUsdzError, setModelUsdzError] = useState<string | null>(null);
@@ -103,6 +107,7 @@ export function ProductEditDrawer({
         priceEuros,
         prepTimeMinutes: prepTime,
         environmentId,
+        menuId,
       });
       setCurrent({
         id: created.id,
@@ -503,6 +508,14 @@ export function ProductEditDrawer({
               </button>
 
               <button
+                onClick={() => setShowMenus(true)}
+                className="flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-sm"
+              >
+                <span className="font-medium text-neutral-700">Cardápios (onde esse prato aparece)</span>
+                <span className="text-neutral-400">+</span>
+              </button>
+
+              <button
                 onClick={() => setConfirmingRemove(true)}
                 className="w-full rounded-lg border border-red-200 py-2 text-sm font-medium text-red-600"
               >
@@ -546,6 +559,16 @@ export function ProductEditDrawer({
           menuItemId={current.id}
           onClose={() => {
             setShowTags(false);
+            router.refresh();
+          }}
+        />
+      )}
+
+      {showMenus && current && (
+        <ItemMenusPanel
+          menuItemId={current.id}
+          onClose={() => {
+            setShowMenus(false);
             router.refresh();
           }}
         />

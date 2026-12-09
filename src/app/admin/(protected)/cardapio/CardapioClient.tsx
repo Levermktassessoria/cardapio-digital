@@ -23,10 +23,12 @@ export function CardapioClient({
   categories,
   environments,
   featuredGroups,
+  menuId,
 }: {
   categories: CategoryView[];
   environments: { id: string; name: string }[];
   featuredGroups: FeaturedGroupData[];
+  menuId: string;
 }) {
   const router = useRouter();
   const [editingItem, setEditingItem] = useState<ProductItem | null>(null);
@@ -121,6 +123,7 @@ export function CardapioClient({
           key={editingItem?.id ?? `new-${creatingCategoryId}`}
           item={editingItem}
           categoryId={creatingCategoryId ?? ""}
+          menuId={menuId}
           environments={environments}
           featuredGroups={featuredGroups}
           onClose={() => {

@@ -28,6 +28,7 @@ export async function createMenuItem(data: {
   priceEuros: string;
   prepTimeMinutes: string;
   environmentId: string;
+  menuId: string;
 }) {
   const session = await requireFeatureAction("cardapio", "edit");
   const category = await prisma.menuCategory.findFirst({
@@ -40,10 +41,18 @@ export async function createMenuItem(data: {
   });
   if (!environment) throw new Error("Ambiente inválido");
 
+  const menu = await prisma.menu.findFirst({
+    where: { id: data.menuId, restaurantId: session.user.restaurantId },
+  });
+  if (!menu) throw new Error("Cardápio inválido");
+
   const priceCents = Math.round(parseFloat(data.priceEuros.replace(",", ".")) * 100);
   const prepTimeMinutes = parsePrepTime(data.prepTimeMinutes);
   const count = await prisma.menuItem.count({ where: { categoryId: data.categoryId } });
 
+  // Nasce já pertencendo ao cardápio de onde foi criado (ex.: criar um
+  // prato na subpágina "Takeaway" já o deixa visível lá, sem precisar de
+  // um segundo passo pra atribuir).
   const item = await prisma.menuItem.create({
     data: {
       name: data.name,
@@ -54,6 +63,7 @@ export async function createMenuItem(data: {
       categoryId: data.categoryId,
       restaurantId: session.user.restaurantId,
       order: count,
+      menus: { create: { menuId: menu.id } },
     },
   });
   await logAudit({
