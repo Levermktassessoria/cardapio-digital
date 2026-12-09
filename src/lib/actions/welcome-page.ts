@@ -27,6 +27,9 @@ export async function updateWelcomePage(data: {
   welcomeInstagramUrl: string;
   welcomeInstagramButtonText: string;
   googleReviewUrl: string;
+  welcomeWifiEnabled: boolean;
+  welcomeWifiButtonText: string;
+  welcomeWifiPassword: string;
 }) {
   const session = await requireFeatureAction("cardapio", "edit");
   await prisma.restaurant.update({
@@ -43,6 +46,9 @@ export async function updateWelcomePage(data: {
       welcomeInstagramUrl: data.welcomeInstagramUrl.trim() || null,
       welcomeInstagramButtonText: data.welcomeInstagramButtonText.trim() || "Seguir no Instagram",
       googleReviewUrl: data.googleReviewUrl.trim() || null,
+      welcomeWifiEnabled: data.welcomeWifiEnabled,
+      welcomeWifiButtonText: data.welcomeWifiButtonText.trim() || "Wi-Fi",
+      welcomeWifiPassword: data.welcomeWifiPassword.trim() || null,
     },
   });
   await logAudit({

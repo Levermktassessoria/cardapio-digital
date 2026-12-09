@@ -74,6 +74,13 @@ model Restaurant {
   welcomeReviewButtonText    String  @default("Avaliar")
   welcomeInstagramUrl        String?
   welcomeInstagramButtonText String  @default("Seguir no Instagram")
+  // Senha de wifi mostrada em texto puro de propósito — não é credencial de
+  // conta, é informação pra qualquer cliente sentado na mesa (mesmo
+  // critério de visibilidade do link do Instagram: só aparece se ativado E
+  // preenchido).
+  welcomeWifiEnabled    Boolean @default(false)
+  welcomeWifiButtonText String  @default("Wi-Fi")
+  welcomeWifiPassword   String?
 
   // Tema visual do cardápio (layout: Estiloso/Luxo/Clássico/criado do zero)
   // — opcional. Nulo = cardápio no visual padrão, sem nenhum tema aplicado.

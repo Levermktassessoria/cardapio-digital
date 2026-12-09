@@ -77,6 +77,9 @@ export function WelcomePageForm({
   const [googleReviewUrl, setGoogleReviewUrl] = useState(restaurant.googleReviewUrl ?? "");
   const [instagramUrl, setInstagramUrl] = useState(restaurant.welcomeInstagramUrl ?? "");
   const [instagramButtonText, setInstagramButtonText] = useState(restaurant.welcomeInstagramButtonText);
+  const [wifiEnabled, setWifiEnabled] = useState(restaurant.welcomeWifiEnabled);
+  const [wifiButtonText, setWifiButtonText] = useState(restaurant.welcomeWifiButtonText);
+  const [wifiPassword, setWifiPassword] = useState(restaurant.welcomeWifiPassword ?? "");
 
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -146,6 +149,9 @@ export function WelcomePageForm({
       welcomeInstagramUrl: instagramUrl,
       welcomeInstagramButtonText: instagramButtonText,
       googleReviewUrl,
+      welcomeWifiEnabled: wifiEnabled,
+      welcomeWifiButtonText: wifiButtonText,
+      welcomeWifiPassword: wifiPassword,
     });
     setPending(false);
     setSaved(true);
@@ -313,6 +319,30 @@ export function WelcomePageForm({
           </p>
         </div>
 
+        <div className="rounded-lg border p-3">
+          <label className="mb-2 flex items-center gap-2">
+            <input type="checkbox" checked={wifiEnabled} onChange={(e) => setWifiEnabled(e.target.checked)} />
+            <span className="text-sm font-medium text-neutral-700">Wi-Fi</span>
+          </label>
+          <label className="mb-1 block text-sm text-neutral-600">Texto do botão</label>
+          <input
+            value={wifiButtonText}
+            onChange={(e) => setWifiButtonText(e.target.value)}
+            className="mb-2 w-full rounded-lg border px-3 py-2 text-sm"
+          />
+          <label className="mb-1 block text-sm text-neutral-600">Senha do Wi-Fi</label>
+          <input
+            value={wifiPassword}
+            onChange={(e) => setWifiPassword(e.target.value)}
+            placeholder="Ex: casa12345"
+            className="w-full rounded-lg border px-3 py-2 text-sm"
+          />
+          <p className="mt-1 text-xs text-neutral-400">
+            Só aparece pro cliente se estiver ativado e tiver uma senha preenchida aqui. O cliente clica no
+            botão, a senha aparece numa barra com um botão de copiar.
+          </p>
+        </div>
+
         <div>
           <button
             onClick={save}
@@ -352,6 +382,9 @@ export function WelcomePageForm({
               reviewButtonText={reviewButtonText}
               instagramUrl={instagramUrl || null}
               instagramButtonText={instagramButtonText}
+              wifiEnabled={wifiEnabled}
+              wifiButtonText={wifiButtonText}
+              wifiPassword={wifiPassword || null}
               decoration={activeThemeDecoration}
               interactive={false}
             />

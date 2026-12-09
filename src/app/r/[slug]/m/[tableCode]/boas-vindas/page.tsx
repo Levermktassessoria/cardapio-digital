@@ -68,6 +68,9 @@ export default async function BoasVindasPage({
       reviewButtonText={restaurant.welcomeReviewButtonText}
       instagramUrl={restaurant.welcomeInstagramUrl}
       instagramButtonText={restaurant.welcomeInstagramButtonText}
+      wifiEnabled={restaurant.welcomeWifiEnabled}
+      wifiButtonText={restaurant.welcomeWifiButtonText}
+      wifiPassword={restaurant.welcomeWifiPassword}
       menuHref={menuHref}
       reviewHref={reviewHref}
       reviewOpensNewTab={!!restaurant.googleReviewUrl}
