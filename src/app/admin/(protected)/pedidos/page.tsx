@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { formatCents } from "@/lib/money";
-import { parseDateRangeParams, isOrderLate, isItemLate } from "@/lib/order-analytics";
+import { parseDateRangeParams, isOrderLate, isItemLate, orderLabel } from "@/lib/order-analytics";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { StatusFilterChips } from "./StatusFilterChips";
 
@@ -90,7 +90,7 @@ export default async function PedidosPage({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="font-medium">
-                    {order.table?.label ?? `Para levar: ${order.customer?.name ?? "Cliente"}`}
+                    {orderLabel(order)}
                   </span>
                   {!restaurantId && (
                     <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500">

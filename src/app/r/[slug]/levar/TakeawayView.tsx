@@ -426,7 +426,7 @@ function CarrinhoTab({
 
   async function submit() {
     if (!pickupAt) {
-      setError("Escolha um horário de retirada.");
+      setError("Escolha um horário de levantamento.");
       return;
     }
     setPending(true);
@@ -486,7 +486,7 @@ function CarrinhoTab({
       </div>
 
       <div className="rounded-xl border bg-white p-3">
-        <label className="mb-1.5 block text-sm font-medium text-neutral-700">Horário de retirada</label>
+        <label className="mb-1.5 block text-sm font-medium text-neutral-700">Horário de levantamento</label>
         {slots.length === 0 ? (
           <p className="text-sm text-neutral-500">Nenhum horário disponível no momento.</p>
         ) : (
@@ -538,7 +538,7 @@ function CarrinhoTab({
         disabled={pending}
         className="w-full touch-manipulation rounded-lg bg-neutral-900 px-4 py-3 text-sm font-medium text-white disabled:opacity-60"
       >
-        {pending ? "A enviar..." : "Confirmar pedido — pagar na retirada"}
+        {pending ? "A enviar..." : "Confirmar pedido — pagar no levantamento"}
       </button>
     </div>
   );
@@ -563,7 +563,7 @@ function ConfirmationStep({
       `Pedido pra levar — ${restaurantName}`,
       ...order.items.map((i) => `${i.quantity}x ${i.nameSnapshot}`),
       `Total: ${formatCents(order.totalCents)}`,
-      `Retirada: ${new Date(order.pickupAt).toLocaleString("pt-PT")}`,
+      `Levantamento: ${new Date(order.pickupAt).toLocaleString("pt-PT")}`,
     ];
     return `https://wa.me/${digits}?text=${encodeURIComponent(lines.join("\n"))}`;
   }, [whatsappNumber, order, restaurantName]);
@@ -585,7 +585,7 @@ function ConfirmationStep({
           ))}
         </ul>
         <div className="mt-2 flex items-center justify-between border-t pt-2 font-medium text-neutral-900">
-          <span>Total (pagar na retirada)</span>
+          <span>Total (pagar no levantamento)</span>
           <span>{formatCents(order.totalCents)}</span>
         </div>
       </div>

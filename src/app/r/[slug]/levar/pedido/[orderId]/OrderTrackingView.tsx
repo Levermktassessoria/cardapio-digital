@@ -23,8 +23,8 @@ const STATUS_LABEL: Record<string, string> = {
   AWAITING_TAKEAWAY_APPROVAL: "Aguardando o restaurante aceitar",
   RECEIVED: "Aceito — a cozinha vai começar a preparar",
   PREPARING: "Em preparação",
-  READY: "Pronto para retirar!",
-  DELIVERED: "Retirado — até a próxima!",
+  READY: "Pronto para levantamento!",
+  DELIVERED: "Levantado — até a próxima!",
   CANCELLED: "Pedido cancelado",
 };
 
@@ -87,7 +87,7 @@ export function OrderTrackingView({
 
       <div className="mt-4 rounded-xl border bg-white p-4 text-sm">
         <p className="text-neutral-500">
-          Retirada:{" "}
+          Levantamento:{" "}
           <span className="font-medium text-neutral-900">
             {new Date(order.pickupAt).toLocaleString("pt-PT", {
               day: "2-digit",
@@ -108,7 +108,7 @@ export function OrderTrackingView({
           ))}
         </ul>
         <div className="mt-3 flex items-center justify-between border-t pt-3 font-semibold text-neutral-900">
-          <span>Total (pagar na retirada)</span>
+          <span>Total (pagar no levantamento)</span>
           <span>{formatCents(order.totalCents)}</span>
         </div>
       </div>

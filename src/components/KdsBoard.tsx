@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatCents } from "@/lib/money";
-import { isItemLate } from "@/lib/order-analytics";
+import { isItemLate, orderLabel } from "@/lib/order-analytics";
 import { ItemTimer } from "@/components/ItemTimer";
 
 type ItemView = {
@@ -29,10 +29,6 @@ type OrderView = {
   customer: { name: string } | null;
   items: ItemView[];
 };
-
-function orderLabel(order: { table: { label: string } | null; customer: { name: string } | null }) {
-  return order.table?.label ?? `Para levar: ${order.customer?.name ?? "Cliente"}`;
-}
 
 function toItemTiming(item: ItemView) {
   return {

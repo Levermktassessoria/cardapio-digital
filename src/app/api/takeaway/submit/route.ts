@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   // BusinessHours do restaurante aqui, igual tudo mais no app.
   const pickupDate = new Date(pickupAt);
   if (Number.isNaN(pickupDate.getTime()) || !isWithinBusinessHours(restaurant.businessHours, pickupDate, restaurant.timezone)) {
-    return NextResponse.json({ error: "Horário de retirada inválido ou fora do funcionamento." }, { status: 400 });
+    return NextResponse.json({ error: "Horário de levantamento inválido ou fora do funcionamento." }, { status: 400 });
   }
 
   const customerId = cookies().get(takeawayCustomerCookieName(restaurantSlug))?.value;

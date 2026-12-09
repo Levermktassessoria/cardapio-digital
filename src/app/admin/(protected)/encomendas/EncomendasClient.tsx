@@ -64,7 +64,7 @@ export function EncomendasClient({ orders }: { orders: AwaitingOrderView[] }) {
               {order.customer && <span className="ml-2 text-xs text-neutral-500">{order.customer.phone}</span>}
             </div>
             <span className="rounded-full bg-sky-200 px-2 py-0.5 text-xs font-medium text-sky-800">
-              Retirada:{" "}
+              Levantamento:{" "}
               {new Date(order.pickupAt).toLocaleString("pt-PT", {
                 day: "2-digit",
                 month: "2-digit",

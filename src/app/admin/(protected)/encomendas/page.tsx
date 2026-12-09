@@ -69,7 +69,7 @@ export default async function EncomendasPage() {
                   <div>
                     <span className="font-medium">{order.customer?.name ?? "Cliente"}</span>
                     <span className="ml-2 text-xs text-neutral-400">
-                      Retirada:{" "}
+                      Levantamento:{" "}
                       {order.pickupAt?.toLocaleString("pt-PT", {
                         day: "2-digit",
                         month: "2-digit",
