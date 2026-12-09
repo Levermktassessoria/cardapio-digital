@@ -40,6 +40,7 @@ async function collectTranslatableTexts(restaurantId: string): Promise<TextRef[]
         welcomeMenuButtonText: true,
         welcomeReviewButtonText: true,
         welcomeInstagramButtonText: true,
+        welcomeWifiButtonText: true,
         activeMenuTheme: { select: { id: true, bannerText: true } },
       },
     }),
@@ -84,6 +85,7 @@ async function collectTranslatableTexts(restaurantId: string): Promise<TextRef[]
     push("Restaurant", restaurantId, "welcomeMenuButtonText", restaurant.welcomeMenuButtonText);
     push("Restaurant", restaurantId, "welcomeReviewButtonText", restaurant.welcomeReviewButtonText);
     push("Restaurant", restaurantId, "welcomeInstagramButtonText", restaurant.welcomeInstagramButtonText);
+    push("Restaurant", restaurantId, "welcomeWifiButtonText", restaurant.welcomeWifiButtonText);
     if (restaurant.activeMenuTheme) {
       push("MenuTheme", restaurant.activeMenuTheme.id, "bannerText", restaurant.activeMenuTheme.bannerText);
     }

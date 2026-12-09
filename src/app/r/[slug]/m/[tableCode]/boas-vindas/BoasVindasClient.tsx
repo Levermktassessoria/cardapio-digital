@@ -21,6 +21,9 @@ export function BoasVindasClient({
   reviewButtonText,
   instagramUrl,
   instagramButtonText,
+  wifiEnabled,
+  wifiButtonText,
+  wifiPassword,
   menuHref,
   reviewHref,
   reviewOpensNewTab,
@@ -43,6 +46,9 @@ export function BoasVindasClient({
   reviewButtonText: string;
   instagramUrl: string | null;
   instagramButtonText: string;
+  wifiEnabled: boolean;
+  wifiButtonText: string;
+  wifiPassword: string | null;
   menuHref: string;
   reviewHref: string;
   reviewOpensNewTab: boolean;
@@ -94,6 +100,9 @@ export function BoasVindasClient({
         reviewButtonText={tr("welcomeReviewButtonText", reviewButtonText)}
         instagramUrl={instagramUrl}
         instagramButtonText={tr("welcomeInstagramButtonText", instagramButtonText)}
+        wifiEnabled={wifiEnabled}
+        wifiButtonText={tr("welcomeWifiButtonText", wifiButtonText)}
+        wifiPassword={wifiPassword}
         menuHref={menuHref}
         reviewHref={reviewHref}
         reviewOpensNewTab={reviewOpensNewTab}
