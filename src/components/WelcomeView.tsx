@@ -102,7 +102,9 @@ export function WelcomeView({
   wifiEnabled = false,
   wifiButtonText = "Wi-Fi",
   wifiPassword = null,
-  menuHref = "#",
+  menuHref,
+  orderHref,
+  orderButtonText = "Pedir aqui",
   reviewHref = "#",
   reviewOpensNewTab = false,
   interactive = true,
@@ -118,7 +120,9 @@ export function WelcomeView({
   backgroundType: "COLOR" | "IMAGE";
   backgroundColor: string | null;
   backgroundImageUrl: string | null;
-  menuButtonText: string;
+  // ausente = sem botão de cardápio de mesa (ex.: boas-vindas sem mesa, só
+  // takeaway) — presente nas duas boas-vindas de mesa, sempre com texto.
+  menuButtonText?: string;
   reviewButtonText: string;
   instagramUrl: string | null;
   instagramButtonText: string;
@@ -126,6 +130,10 @@ export function WelcomeView({
   wifiButtonText?: string;
   wifiPassword?: string | null;
   menuHref?: string;
+  // botão de pedir takeaway — só aparece com orderHref preenchido (a
+  // boas-vindas de mesa nunca passa esse prop)
+  orderHref?: string;
+  orderButtonText?: string;
   reviewHref?: string;
   reviewOpensNewTab?: boolean;
   interactive?: boolean;
@@ -160,13 +168,24 @@ export function WelcomeView({
           {title || restaurantName}
         </h1>
         <div className="flex w-full max-w-xs flex-col gap-3">
-          <WelcomeButton
-            href={menuHref}
-            interactive={interactive}
-            className="block w-full rounded-full bg-white px-6 py-3 text-sm font-semibold text-neutral-900 shadow"
-          >
-            {menuButtonText}
-          </WelcomeButton>
+          {menuHref && menuButtonText && (
+            <WelcomeButton
+              href={menuHref}
+              interactive={interactive}
+              className="block w-full rounded-full bg-white px-6 py-3 text-sm font-semibold text-neutral-900 shadow"
+            >
+              {menuButtonText}
+            </WelcomeButton>
+          )}
+          {orderHref && (
+            <WelcomeButton
+              href={orderHref}
+              interactive={interactive}
+              className="block w-full rounded-full bg-white px-6 py-3 text-sm font-semibold text-neutral-900 shadow"
+            >
+              {orderButtonText}
+            </WelcomeButton>
+          )}
           <WelcomeButton
             href={reviewHref}
             interactive={interactive}

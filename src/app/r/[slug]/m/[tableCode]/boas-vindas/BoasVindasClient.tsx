@@ -25,6 +25,8 @@ export function BoasVindasClient({
   wifiButtonText,
   wifiPassword,
   menuHref,
+  orderHref,
+  orderButtonText,
   reviewHref,
   reviewOpensNewTab,
   decoration,
@@ -42,14 +44,16 @@ export function BoasVindasClient({
   backgroundType: "COLOR" | "IMAGE";
   backgroundColor: string | null;
   backgroundImageUrl: string | null;
-  menuButtonText: string;
+  menuButtonText?: string;
   reviewButtonText: string;
   instagramUrl: string | null;
   instagramButtonText: string;
   wifiEnabled: boolean;
   wifiButtonText: string;
   wifiPassword: string | null;
-  menuHref: string;
+  menuHref?: string;
+  orderHref?: string;
+  orderButtonText?: string;
   reviewHref: string;
   reviewOpensNewTab: boolean;
   decoration: string;
@@ -96,7 +100,7 @@ export function BoasVindasClient({
         backgroundType={backgroundType}
         backgroundColor={backgroundColor}
         backgroundImageUrl={backgroundImageUrl}
-        menuButtonText={tr("welcomeMenuButtonText", menuButtonText)}
+        menuButtonText={menuButtonText ? tr("welcomeMenuButtonText", menuButtonText) : undefined}
         reviewButtonText={tr("welcomeReviewButtonText", reviewButtonText)}
         instagramUrl={instagramUrl}
         instagramButtonText={tr("welcomeInstagramButtonText", instagramButtonText)}
@@ -104,6 +108,8 @@ export function BoasVindasClient({
         wifiButtonText={tr("welcomeWifiButtonText", wifiButtonText)}
         wifiPassword={wifiPassword}
         menuHref={menuHref}
+        orderHref={orderHref}
+        orderButtonText={orderButtonText ? tr("welcomeOrderButtonText", orderButtonText) : undefined}
         reviewHref={reviewHref}
         reviewOpensNewTab={reviewOpensNewTab}
         decoration={decoration}

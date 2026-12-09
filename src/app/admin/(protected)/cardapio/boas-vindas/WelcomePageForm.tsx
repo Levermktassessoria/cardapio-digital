@@ -80,6 +80,8 @@ export function WelcomePageForm({
   const [wifiEnabled, setWifiEnabled] = useState(restaurant.welcomeWifiEnabled);
   const [wifiButtonText, setWifiButtonText] = useState(restaurant.welcomeWifiButtonText);
   const [wifiPassword, setWifiPassword] = useState(restaurant.welcomeWifiPassword ?? "");
+  const [orderEnabled, setOrderEnabled] = useState(restaurant.welcomeOrderEnabled);
+  const [orderButtonText, setOrderButtonText] = useState(restaurant.welcomeOrderButtonText);
 
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -152,6 +154,8 @@ export function WelcomePageForm({
       welcomeWifiEnabled: wifiEnabled,
       welcomeWifiButtonText: wifiButtonText,
       welcomeWifiPassword: wifiPassword,
+      welcomeOrderEnabled: orderEnabled,
+      welcomeOrderButtonText: orderButtonText,
     });
     setPending(false);
     setSaved(true);
@@ -343,6 +347,24 @@ export function WelcomePageForm({
           </p>
         </div>
 
+        <div className="rounded-lg border p-3">
+          <label className="mb-2 flex items-center gap-2">
+            <input type="checkbox" checked={orderEnabled} onChange={(e) => setOrderEnabled(e.target.checked)} />
+            <span className="text-sm font-medium text-neutral-700">Pedir takeaway</span>
+          </label>
+          <label className="mb-1 block text-sm text-neutral-600">Texto do botão</label>
+          <input
+            value={orderButtonText}
+            onChange={(e) => setOrderButtonText(e.target.value)}
+            className="w-full rounded-lg border px-3 py-2 text-sm"
+          />
+          <p className="mt-1 text-xs text-neutral-400">
+            Só aparece na boas-vindas sem mesa (link pra divulgar no Instagram/QR code do takeaway, em{" "}
+            <code className="rounded bg-neutral-100 px-1">/boas-vindas</code>) — a boas-vindas da mesa nunca
+            mostra esse botão.
+          </p>
+        </div>
+
         <div>
           <button
             onClick={save}
@@ -385,6 +407,8 @@ export function WelcomePageForm({
               wifiEnabled={wifiEnabled}
               wifiButtonText={wifiButtonText}
               wifiPassword={wifiPassword || null}
+              orderHref={orderEnabled ? "#" : undefined}
+              orderButtonText={orderButtonText}
               decoration={activeThemeDecoration}
               interactive={false}
             />
@@ -395,6 +419,12 @@ export function WelcomePageForm({
             ? `Efeito de tela seguindo o modelo "${activeThemeName}" do cardápio.`
             : "Sem efeito de tela — ative um modelo em Cardápio > Central de modelos."}
         </p>
+        {orderEnabled && (
+          <p className="mt-1 text-center text-xs text-neutral-400">
+            O botão &quot;{orderButtonText}&quot; só aparece na boas-vindas sem mesa (não nesta pré-visualização
+            da mesa) — mesmo assim, mostrado aqui pra conferir o texto/cor.
+          </p>
+        )}
       </div>
     </div>
   );
