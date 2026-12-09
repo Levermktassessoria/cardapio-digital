@@ -87,7 +87,12 @@ export default async function PedidosPage({
             <div key={order.id} className="rounded-xl border bg-white p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="font-medium">{order.table.label}</span>
+                  {/* pedido de takeaway (sem mesa) ainda não aparece aqui de
+                      verdade nesta etapa — isso é só a guarda de tipo pro
+                      campo já poder ser nulo; a etiqueta completa ("Para
+                      levar: Nome") fica pra quando a Etapa 4 integrar o
+                      takeaway nesta lista */}
+                  <span className="font-medium">{order.table?.label ?? "Para levar"}</span>
                   {!restaurantId && (
                     <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500">
                       {order.restaurant.name}

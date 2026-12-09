@@ -81,6 +81,10 @@ model Restaurant {
   welcomeWifiEnabled    Boolean @default(false)
   welcomeWifiButtonText String  @default("Wi-Fi")
   welcomeWifiPassword   String?
+  // Número de WhatsApp do restaurante (só dígitos, com código do país) —
+  // usado pra montar o link wa.me na confirmação de um pedido de takeaway.
+  // Não é segredo, mesmo critério das outras integrações acima.
+  whatsappNumber String?
 
   // Tema visual do cardápio (layout: Estiloso/Luxo/Clássico/criado do zero)
   // — opcional. Nulo = cardápio no visual padrão, sem nenhum tema aplicado.
@@ -121,6 +125,9 @@ model Restaurant {
   reviews             Review[]
   cancellationReasons CancellationReason[]
   cancellationRecords CancellationRecord[]
+  customers           Customer[]
+  businessHours       BusinessHours[]
+  takeawayCarts       TakeawayCart[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -437,6 +444,61 @@ model TableCartItemModifier {
 }
 
 // ---------------------------------------------------------------------------
+// Carrinho de takeaway — igual o TableCart acima, mas sem mesa nenhuma: um
+// cliente anônimo identificado só por um token opaco guardado num cookie
+// (nunca por login). Não dá pra reaproveitar o TableCart porque ele é
+// @unique por mesa (um carrinho POR MESA, compartilhado por quem escaneou o
+// mesmo QR) — aqui cada cliente de takeaway precisa do próprio carrinho
+// isolado, sem mesa nenhuma pra ser a chave.
+// ---------------------------------------------------------------------------
+
+model TakeawayCart {
+  id    String @id @default(cuid())
+  token String @unique
+
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  items        TakeawayCartItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([restaurantId])
+}
+
+model TakeawayCartItem {
+  id       String  @id @default(cuid())
+  quantity Int
+  notes    String?
+
+  cartId String
+  cart   TakeawayCart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  modifiers TakeawayCartItemModifier[]
+
+  createdAt DateTime @default(now())
+}
+
+// Modificador escolhido pelo cliente num item do carrinho de takeaway —
+// mesmo espírito do TableCartItemModifier (snapshot de nome/preço já aqui).
+model TakeawayCartItemModifier {
+  id String @id @default(cuid())
+
+  cartItemId String
+  cartItem   TakeawayCartItem @relation(fields: [cartItemId], references: [id], onDelete: Cascade)
+
+  optionId String
+  option   ModifierOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  nameSnapshot        String
+  priceCentsSnapshot  Int
+  pricingModeSnapshot ModifierPricingMode @default(ADDITIVE)
+}
+
+// ---------------------------------------------------------------------------
 // Ambiente de produção (Cozinha, Balcão, Bar, Balcão de Pizza...) — cada um
 // tem sua própria tela de KDS (gerada automaticamente em /r/[slug]/[envSlug])
 // e aparece no menu lateral do painel. Todo restaurante nasce com Cozinha e
@@ -548,12 +610,13 @@ model MenuItem {
   environmentId String
   environment   Environment @relation(fields: [environmentId], references: [id], onDelete: Restrict)
 
-  modifierGroups MenuItemModifierGroup[]
-  orderItems     OrderItem[]
-  promotions     PromotionItem[]
-  tableCartItems TableCartItem[]
-  viewEvents     MenuItemViewEvent[]
-  tags           MenuItemTag[]
+  modifierGroups   MenuItemModifierGroup[]
+  orderItems       OrderItem[]
+  promotions       PromotionItem[]
+  tableCartItems   TableCartItem[]
+  takeawayCartItems TakeawayCartItem[]
+  viewEvents       MenuItemViewEvent[]
+  tags             MenuItemTag[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -617,8 +680,9 @@ model ModifierOption {
   groupId String
   group   ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
-  cartSelections  TableCartItemModifier[]
-  orderSelections OrderItemModifier[]
+  cartSelections         TableCartItemModifier[]
+  orderSelections        OrderItemModifier[]
+  takeawayCartSelections TakeawayCartItemModifier[]
 
   createdAt DateTime @default(now())
 }
@@ -682,8 +746,13 @@ model PromotionItem {
 model Order {
   id String @id @default(cuid())
   // "RECEIVED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELLED" |
-  // "PENDING_CONFIRMATION" (pedido com quantidade anômala, esperando a
-  // caixa confirmar antes de virar "RECEIVED" e aparecer na cozinha)
+  // "PENDING_CONFIRMATION" (pedido de mesa com quantidade anômala, esperando
+  // a caixa confirmar antes de virar "RECEIVED" e aparecer na cozinha) |
+  // "AWAITING_TAKEAWAY_APPROVAL" (pedido de takeaway sem pagamento online
+  // ainda, esperando o balcão aceitar ou recusar — motivo de espera
+  // DIFERENTE do PENDING_CONFIRMATION, por isso é um status à parte mesmo
+  // sendo mecanicamente parecido: some da cozinha até ser aprovado, vira
+  // "RECEIVED" ao aceitar, cai na mesma rota de cancelamento ao recusar)
   status String @default("RECEIVED")
   // "KITCHEN" | "COUNTER" — pra onde o pedido deve ir (cozinha ou balcão)
   destination String  @default("KITCHEN")
@@ -694,8 +763,28 @@ model Order {
   // preparo (readyAt - createdAt) e pra detectar pedido atrasado
   readyAt DateTime?
 
-  tableId String
-  table   Table @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  // Nulo pra pedido de takeaway (sem mesa nenhuma, ver customerId abaixo)
+  tableId String?
+  table   Table? @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  // Preenchido só pra pedido de takeaway — liga ao cadastro do cliente
+  // (CRM), nunca usado em pedido de mesa
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  // "DINE_IN" | "TAKEAWAY" — diferença de negócio que o resto do código (KDS,
+  // Pedidos, analytics) usa pra decidir o que mostrar; não é só "tableId é
+  // nulo", é o campo que carrega essa intenção explicitamente
+  orderType String @default("DINE_IN")
+  // Só takeaway usa por enquanto (nulo em pedido de mesa, não é aplicável)
+  // — "PAY_AT_PICKUP" é o único valor válido nesta fase, definido na
+  // criação do pedido de takeaway, não aqui no default; uma fase futura de
+  // pagamento online (Stripe) só precisa aceitar mais um valor de string,
+  // sem migração nem redesenho do fluxo de aprovação (um pedido já pago
+  // nasceria direto em "RECEIVED" em vez de "AWAITING_TAKEAWAY_APPROVAL")
+  paymentMethod String?
+  // Horário de retirada escolhido pelo cliente (takeaway) — nulo em pedido de mesa
+  pickupAt DateTime?
 
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
@@ -804,6 +893,56 @@ model CancellationRecord {
   note         String?
 
   createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Takeaway (pedido pra levar) — base de clientes e horário de funcionamento.
+// A base de clientes é SEMPRE isolada por restaurante, mesmo quando o mesmo
+// dono tem várias unidades (nunca compartilhada entre elas).
+// ---------------------------------------------------------------------------
+
+model Customer {
+  id           String @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  name  String
+  // normalizado (só dígitos + prefixo, ver normalizePhone()) — é a chave de
+  // identificação: mesmo telefone no mesmo restaurante sempre cai no mesmo
+  // cliente (nome/email são atualizados a cada pedido novo, corrige erro de
+  // digitação sozinho). Sem senha — isto é um cadastro de CRM, não conta de login.
+  phone String
+  email String
+
+  orders Order[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([restaurantId, phone])
+}
+
+// Horário de funcionamento de verdade (usado pra validar o horário de
+// retirada escolhido no takeaway) — diferente de Restaurant.openingHoursText,
+// que é só um texto livre pra mostrar na tela, sem nenhuma validação. Uma
+// linha por intervalo (ex.: segunda 12:00-15:00 E segunda 19:00-23:00 = duas
+// linhas, pra separar almoço/jantar). Restaurante que atravessa meia-noite
+// ganha duas linhas (uma terminando "23:59", outra começando "00:00" no
+// dayOfWeek seguinte) — diferente de MenuCategory, que permite endTime <
+// startTime numa linha só; aqui não, pra manter o cálculo de horários
+// disponíveis simples.
+model BusinessHours {
+  id           String @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  dayOfWeek Int    // 0=domingo..6=sábado, igual Date.getDay()
+  startTime String // "HH:mm"
+  endTime   String // "HH:mm"
+
+  createdAt DateTime @default(now())
+
+  @@index([restaurantId, dayOfWeek])
 }
 
 // ---------------------------------------------------------------------------
