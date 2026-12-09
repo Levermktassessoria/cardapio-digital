@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { sortCategoriesBySchedule, isFeaturedGroupActiveNow, getCurrentMinutesInTimezone } from "@/lib/menu-schedule";
+import { getOrCreateSystemMenu } from "@/lib/menus";
 
 // Organiza as linhas de Translation num mapa idioma -> "entityType:entityId:field" ->
 // texto, pra consulta instantânea no cliente ao trocar de idioma (sem bater
@@ -55,6 +56,14 @@ export async function getActivePromotionDiscountMap(
 }
 
 export async function getRestaurantMenuBySlug(slug: string, menuKind: "SALAO" | "TAKEAWAY" = "SALAO") {
+  // Auto-reparo: garante que o Menu deste kind já existe (e, se for a
+  // primeira vez do restaurante, já herdou os itens existentes — ver
+  // getOrCreateSystemMenu) ANTES do filtro abaixo. Sem isso, um banco que
+  // ainda não passou pelo backfill de Cardápios múltiplos mostraria o
+  // cardápio público vazio pra todo mundo.
+  const basic = await prisma.restaurant.findUnique({ where: { slug }, select: { id: true } });
+  if (basic) await getOrCreateSystemMenu(basic.id, menuKind);
+
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug },
     include: {
