@@ -92,6 +92,7 @@ export function TakeawayView({
     return (
       <ConfirmationStep
         order={confirmedOrder}
+        restaurantSlug={restaurantSlug}
         restaurantName={restaurantName}
         whatsappNumber={whatsappNumber}
       />
@@ -545,10 +546,12 @@ function CarrinhoTab({
 
 function ConfirmationStep({
   order,
+  restaurantSlug,
   restaurantName,
   whatsappNumber,
 }: {
   order: OrderView;
+  restaurantSlug: string;
   restaurantName: string;
   whatsappNumber: string | null;
 }) {
@@ -597,6 +600,13 @@ function ConfirmationStep({
           Mandar pedido pro WhatsApp
         </a>
       )}
+
+      <a
+        href={`/r/${restaurantSlug}/levar/pedido/${order.id}`}
+        className="mt-2 w-full touch-manipulation rounded-lg border px-4 py-2.5 text-sm font-medium text-neutral-700"
+      >
+        Acompanhar pedido
+      </a>
     </div>
   );
 }
