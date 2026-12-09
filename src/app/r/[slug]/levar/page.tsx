@@ -1,0 +1,51 @@
+import { cookies } from "next/headers";
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { getRestaurantMenuBySlug, isRestaurantUsable, buildMenuViewCategories } from "@/lib/restaurant-data";
+import { takeawayCustomerCookieName } from "@/lib/takeaway-cookies";
+import { TakeawayView } from "./TakeawayView";
+
+// Nunca pode vir de cache — preço/disponibilidade/horário de funcionamento
+// precisam estar sempre atualizados (mesmo critério do cardápio de mesa).
+export const dynamic = "force-dynamic";
+
+export default async function LevarPage({ params }: { params: { slug: string } }) {
+  const data = await getRestaurantMenuBySlug(params.slug);
+  if (!data) notFound();
+  const { restaurant, discountByMenuItemId } = data;
+
+  if (!isRestaurantUsable(restaurant)) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-2 p-8 text-center">
+        <h1 className="text-lg font-semibold text-neutral-900">Indisponível</h1>
+        <p className="max-w-sm text-sm text-neutral-600">
+          Este restaurante está temporariamente indisponível. Tente novamente mais tarde.
+        </p>
+      </div>
+    );
+  }
+
+  const businessHoursRows = await prisma.businessHours.findMany({ where: { restaurantId: restaurant.id } });
+  const categories = buildMenuViewCategories(restaurant.categories, restaurant.timezone, discountByMenuItemId);
+
+  const customerId = cookies().get(takeawayCustomerCookieName(params.slug))?.value;
+  const customer = customerId
+    ? await prisma.customer.findFirst({
+        where: { id: customerId, restaurantId: restaurant.id },
+        select: { id: true, name: true, phone: true, email: true },
+      })
+    : null;
+
+  return (
+    <TakeawayView
+      restaurantSlug={restaurant.slug}
+      restaurantName={restaurant.name}
+      brandColor={restaurant.brandColor}
+      categories={categories}
+      businessHours={businessHoursRows.map((h) => ({ dayOfWeek: h.dayOfWeek, startTime: h.startTime, endTime: h.endTime }))}
+      timezone={restaurant.timezone}
+      whatsappNumber={restaurant.whatsappNumber}
+      initialCustomer={customer}
+    />
+  );
+}

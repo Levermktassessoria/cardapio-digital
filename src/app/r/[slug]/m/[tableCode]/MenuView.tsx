@@ -47,8 +47,8 @@ type MenuThemeView = {
   filterTextColor: string | null;
 };
 
-type ModifierOptionView = { id: string; name: string; priceCents: number };
-type ModifierGroupView = {
+export type ModifierOptionView = { id: string; name: string; priceCents: number };
+export type ModifierGroupView = {
   id: string;
   name: string;
   isRequired: boolean;
@@ -59,7 +59,7 @@ type ModifierGroupView = {
 
 type MenuTagView = { id: string; name: string; description: string | null };
 
-type MenuItemView = {
+export type MenuItemView = {
   id: string;
   name: string;
   description: string | null;
