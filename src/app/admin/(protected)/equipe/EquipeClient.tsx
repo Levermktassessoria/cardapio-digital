@@ -112,7 +112,13 @@ function CargosSection({
       <h2 className="text-lg font-semibold text-neutral-900">Cargos</h2>
 
       {cargos.map((cargo) => (
-        <CargoCard key={cargo.id} cargo={cargo} onChanged={onChanged} onDelete={() => confirmDelete(cargo)} />
+        <CargoCard
+          key={cargo.id}
+          cargo={cargo}
+          onChanged={onChanged}
+          onDelete={() => confirmDelete(cargo)}
+          onConfirm={onConfirm}
+        />
       ))}
 
       {cargos.length === 0 && (
@@ -155,100 +161,169 @@ function CargosSection({
   );
 }
 
+// Card fechado por padrão (só nome + contagem) — abre ao clicar pra mostrar
+// a grade de permissões. Diferente de antes, nada se salva sozinho ao
+// marcar um quadrado: as mudanças (nome e permissões) ficam num rascunho
+// local e só valem de verdade depois de "Salvar", sempre com uma
+// confirmação do próprio sistema (nunca window.confirm do navegador).
 function CargoCard({
   cargo,
   onChanged,
   onDelete,
+  onConfirm,
 }: {
   cargo: CargoView;
   onChanged: () => void;
   onDelete: () => void;
+  onConfirm: (req: ConfirmRequest) => void;
 }) {
-  const [editingName, setEditingName] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  // "saved*" só é lido na primeira montagem (key=cargo.id garante que não
+  // reinicia à toa) — depois disso só muda quando ESTE card salva com
+  // sucesso, nunca por causa de um refresh de outro card/funcionário.
+  const [savedName, setSavedName] = useState(cargo.name);
+  const [savedPermissions, setSavedPermissions] = useState(cargo.permissions);
   const [nameValue, setNameValue] = useState(cargo.name);
+  const [draftPermissions, setDraftPermissions] = useState(cargo.permissions);
+  const [saving, setSaving] = useState(false);
 
-  async function saveName() {
-    const trimmed = nameValue.trim();
-    if (!trimmed || trimmed === cargo.name) {
-      setEditingName(false);
-      return;
-    }
-    await renameCargo(cargo.id, trimmed);
-    setEditingName(false);
-    onChanged();
+  const trimmedName = nameValue.trim();
+  const permissionChanges = draftPermissions.filter((p) => {
+    const original = savedPermissions.find((o) => o.feature === p.feature)!;
+    return original.canView !== p.canView || original.canEdit !== p.canEdit;
+  });
+  const isDirty = (trimmedName && trimmedName !== savedName) || permissionChanges.length > 0;
+
+  function toggleDraftPermission(feature: Feature, field: "canView" | "canEdit") {
+    setDraftPermissions((prev) =>
+      prev.map((p) => {
+        if (p.feature !== feature) return p;
+        const next = { ...p, [field]: !p[field] };
+        // editar implica ver — marcar "editar" liga "ver" junto; desmarcar "ver" desliga "editar" também
+        if (field === "canEdit" && next.canEdit) next.canView = true;
+        if (field === "canView" && !next.canView) next.canEdit = false;
+        return next;
+      })
+    );
   }
 
-  async function togglePermission(feature: Feature, field: "canView" | "canEdit") {
-    const current = cargo.permissions.find((p) => p.feature === feature)!;
-    const next = { canView: current.canView, canEdit: current.canEdit, [field]: !current[field] };
-    // editar implica ver — marcar "editar" liga "ver" junto; desmarcar "ver" desliga "editar" também
-    if (field === "canEdit" && next.canEdit) next.canView = true;
-    if (field === "canView" && !next.canView) next.canEdit = false;
-    await updateCargoPermission(cargo.id, feature, next);
-    onChanged();
+  function cancelEdits() {
+    setNameValue(savedName);
+    setDraftPermissions(savedPermissions);
+  }
+
+  function confirmSave() {
+    const nextName = trimmedName || savedName;
+    const changeParts: string[] = [];
+    if (nextName !== savedName) changeParts.push(`nome pra "${nextName}"`);
+    if (permissionChanges.length > 0) changeParts.push(`${permissionChanges.length} permissão(ões)`);
+
+    onConfirm({
+      title: "Salvar cargo",
+      message: `Salvar alterações no cargo "${savedName}"${changeParts.length ? ` (${changeParts.join(", ")})` : ""}?`,
+      confirmLabel: "Salvar",
+      onConfirm: async () => {
+        setSaving(true);
+        if (nextName !== savedName) await renameCargo(cargo.id, nextName);
+        for (const perm of permissionChanges) {
+          await updateCargoPermission(cargo.id, perm.feature, { canView: perm.canView, canEdit: perm.canEdit });
+        }
+        setSavedName(nextName);
+        setSavedPermissions(draftPermissions);
+        setNameValue(nextName);
+        setSaving(false);
+        onChanged();
+      },
+    });
   }
 
   return (
-    <div className="rounded-xl border bg-white p-4">
-      <div className="flex items-center justify-between gap-2">
-        {editingName ? (
-          <input
-            autoFocus
-            value={nameValue}
-            onChange={(e) => setNameValue(e.target.value)}
-            onBlur={saveName}
-            onKeyDown={(e) => e.key === "Enter" && saveName()}
-            className="rounded-lg border px-2 py-1 text-sm font-semibold"
-          />
-        ) : (
-          <button onClick={() => setEditingName(true)} className="text-sm font-semibold text-neutral-900">
-            {cargo.name} <span className="text-neutral-400">✏️</span>
-          </button>
-        )}
-        <div className="flex items-center gap-3">
+    <div className="rounded-xl border bg-white">
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        className="flex w-full touch-manipulation items-center justify-between gap-2 px-4 py-3 text-left"
+      >
+        <span className="text-sm font-semibold text-neutral-900">{savedName}</span>
+        <span className="flex items-center gap-3">
           <span className="text-xs text-neutral-400">
             {cargo.employeeCount} funcionário{cargo.employeeCount !== 1 ? "s" : ""}
           </span>
-          <button onClick={onDelete} className="text-xs text-red-600 hover:underline">
-            Excluir cargo
-          </button>
-        </div>
-      </div>
+          <span className={`text-neutral-400 transition-transform ${expanded ? "rotate-180" : ""}`}>▾</span>
+        </span>
+      </button>
 
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left text-neutral-500">
-              <th className="py-1.5 font-medium">Funcionalidade</th>
-              <th className="w-20 py-1.5 text-center font-medium">Ver</th>
-              <th className="w-20 py-1.5 text-center font-medium">Editar</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cargo.permissions.map((perm) => (
-              <tr key={perm.feature} className="border-b last:border-0">
-                <td className="py-1.5 text-neutral-700">{FEATURE_LABELS[perm.feature]}</td>
-                <td className="py-1.5 text-center">
-                  <input
-                    type="checkbox"
-                    checked={perm.canView}
-                    onChange={() => togglePermission(perm.feature, "canView")}
-                    className="h-4 w-4"
-                  />
-                </td>
-                <td className="py-1.5 text-center">
-                  <input
-                    type="checkbox"
-                    checked={perm.canEdit}
-                    onChange={() => togglePermission(perm.feature, "canEdit")}
-                    className="h-4 w-4"
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {expanded && (
+        <div className="space-y-3 border-t px-4 py-3">
+          <div>
+            <label className="mb-1 block text-xs text-neutral-500">Nome do cargo</label>
+            <input
+              value={nameValue}
+              onChange={(e) => setNameValue(e.target.value)}
+              className="w-full rounded-lg border px-2.5 py-1.5 text-sm"
+            />
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b text-left text-neutral-500">
+                  <th className="py-1.5 font-medium">Funcionalidade</th>
+                  <th className="w-20 py-1.5 text-center font-medium">Ver</th>
+                  <th className="w-20 py-1.5 text-center font-medium">Editar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {draftPermissions.map((perm) => (
+                  <tr key={perm.feature} className="border-b last:border-0">
+                    <td className="py-1.5 text-neutral-700">{FEATURE_LABELS[perm.feature]}</td>
+                    <td className="py-1.5 text-center">
+                      <input
+                        type="checkbox"
+                        checked={perm.canView}
+                        onChange={() => toggleDraftPermission(perm.feature, "canView")}
+                        className="h-4 w-4"
+                      />
+                    </td>
+                    <td className="py-1.5 text-center">
+                      <input
+                        type="checkbox"
+                        checked={perm.canEdit}
+                        onChange={() => toggleDraftPermission(perm.feature, "canEdit")}
+                        className="h-4 w-4"
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t pt-3">
+            <button onClick={onDelete} className="touch-manipulation text-xs text-red-600 hover:underline">
+              Excluir cargo
+            </button>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={cancelEdits}
+                disabled={!isDirty}
+                className="touch-manipulation rounded-lg border px-3 py-1.5 text-sm text-neutral-500 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmSave}
+                disabled={!isDirty || saving}
+                className="touch-manipulation rounded-lg bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+              >
+                {saving ? "Salvando..." : "Salvar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
