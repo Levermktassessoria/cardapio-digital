@@ -16,6 +16,10 @@ const submitSchema = z.object({
   restaurantSlug: z.string().min(1),
   pickupAt: z.string().datetime(),
   notes: z.string().max(500).optional(),
+  // só "PAY_AT_PICKUP" existe por enquanto — campo já explícito (em vez de
+  // fixo no servidor) pra quando o Stripe entrar, o checkout só passar a
+  // mandar outro valor, sem mudar o formato desta rota.
+  paymentMethod: z.literal("PAY_AT_PICKUP").default("PAY_AT_PICKUP"),
 });
 
 export async function POST(req: NextRequest) {
@@ -24,7 +28,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
-  const { restaurantSlug, pickupAt, notes } = parsed.data;
+  const { restaurantSlug, pickupAt, notes, paymentMethod } = parsed.data;
 
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug: restaurantSlug },
@@ -85,7 +89,7 @@ export async function POST(req: NextRequest) {
       restaurantId: restaurant.id,
       customerId: customer.id,
       orderType: "TAKEAWAY",
-      paymentMethod: "PAY_AT_PICKUP",
+      paymentMethod,
       status: "AWAITING_TAKEAWAY_APPROVAL",
       pickupAt: pickupDate,
       notes: notes?.trim() || null,

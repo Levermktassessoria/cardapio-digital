@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatCents } from "@/lib/money";
 import { computeUnitPriceCents } from "@/lib/modifier-pricing";
 import { nextAvailableSlots, type BusinessHoursRow } from "@/lib/business-hours";
+import { ThemeDecorations } from "@/components/ThemeDecorations";
+import type { ResolvedTheme } from "@/lib/theme-resolve";
 import type { Category, MenuItemView, ModifierGroupView } from "@/app/r/[slug]/m/[tableCode]/MenuView";
 
 type CustomerView = { id: string; name: string; phone: string; email: string };
@@ -27,7 +29,7 @@ type OrderView = {
   items: { id: string; nameSnapshot: string; quantity: number }[];
 };
 
-type Step = "register" | "browse" | "confirmed";
+type Step = "browse" | "confirmed";
 
 async function postJson(url: string, body: unknown) {
   const res = await fetch(url, {
@@ -43,6 +45,7 @@ export function TakeawayView({
   restaurantSlug,
   restaurantName,
   brandColor,
+  theme,
   categories,
   businessHours,
   timezone,
@@ -52,18 +55,20 @@ export function TakeawayView({
   restaurantSlug: string;
   restaurantName: string;
   brandColor: string;
+  theme: ResolvedTheme | null;
   categories: Category[];
   businessHours: BusinessHoursRow[];
   timezone: string;
   whatsappNumber: string | null;
   initialCustomer: CustomerView | null;
 }) {
-  const [customer, setCustomer] = useState(initialCustomer);
-  const [step, setStep] = useState<Step>(initialCustomer ? "browse" : "register");
+  const [step, setStep] = useState<Step>("browse");
   const [tab, setTab] = useState<"cardapio" | "carrinho">("cardapio");
   const [cart, setCart] = useState<CartView | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<OrderView | null>(null);
 
+  // Navegar o cardápio nunca exigiu cadastro (o carrinho já é anônimo, por
+  // cookie opaco) — só o checkout, no fim, precisa dos dados do cliente.
   async function loadCart() {
     const res = await fetch(`/api/takeaway/cart?slug=${restaurantSlug}`, { cache: "no-store" });
     const data = await res.json();
@@ -71,22 +76,17 @@ export function TakeawayView({
   }
 
   useEffect(() => {
-    if (step === "browse") loadCart();
+    loadCart();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+  }, []);
 
-  if (step === "register") {
-    return (
-      <RegisterStep
-        restaurantSlug={restaurantSlug}
-        restaurantName={restaurantName}
-        onRegistered={(c) => {
-          setCustomer(c);
-          setStep("browse");
-        }}
-      />
-    );
-  }
+  const accentColor = theme?.primaryColor ?? brandColor;
+  const useThemeImage = theme?.backgroundType === "IMAGE" && !!theme.backgroundImageUrl;
+  const pageBackgroundStyle: React.CSSProperties = theme
+    ? useThemeImage
+      ? { backgroundImage: `url(${theme.backgroundImageUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
+      : { backgroundColor: theme.backgroundColor || brandColor }
+    : {};
 
   if (step === "confirmed" && confirmedOrder) {
     return (
@@ -100,7 +100,11 @@ export function TakeawayView({
   }
 
   return (
-    <div className="mx-auto min-h-screen max-w-lg bg-neutral-50 pb-24">
+    <div
+      className={`relative mx-auto min-h-screen max-w-lg pb-24 ${!theme ? "bg-neutral-50" : ""}`}
+      style={pageBackgroundStyle}
+    >
+      {theme && <ThemeDecorations decoration={theme.decoration} />}
       <header className="sticky top-0 z-10 border-b bg-white px-4 py-3">
         <p className="text-xs text-neutral-500">Pedido pra levar</p>
         <h1 className="text-lg font-semibold text-neutral-900">{restaurantName}</h1>
@@ -110,7 +114,7 @@ export function TakeawayView({
             className={`touch-manipulation rounded-full px-3 py-1.5 text-sm font-medium ${
               tab === "cardapio" ? "text-white" : "bg-neutral-100 text-neutral-600"
             }`}
-            style={tab === "cardapio" ? { backgroundColor: brandColor } : undefined}
+            style={tab === "cardapio" ? { backgroundColor: accentColor } : undefined}
           >
             Cardápio
           </button>
@@ -119,108 +123,36 @@ export function TakeawayView({
             className={`touch-manipulation rounded-full px-3 py-1.5 text-sm font-medium ${
               tab === "carrinho" ? "text-white" : "bg-neutral-100 text-neutral-600"
             }`}
-            style={tab === "carrinho" ? { backgroundColor: brandColor } : undefined}
+            style={tab === "carrinho" ? { backgroundColor: accentColor } : undefined}
           >
             Carrinho{cart && cart.items.length > 0 ? ` (${cart.items.reduce((s, i) => s + i.quantity, 0)})` : ""}
           </button>
         </div>
       </header>
 
-      {tab === "cardapio" ? (
+      <div hidden={tab !== "cardapio"}>
         <CardapioTab
           categories={categories}
           restaurantSlug={restaurantSlug}
+          accentColor={accentColor}
           onAdded={loadCart}
         />
-      ) : (
+      </div>
+      <div hidden={tab !== "carrinho"}>
         <CarrinhoTab
           cart={cart}
           restaurantSlug={restaurantSlug}
           businessHours={businessHours}
           timezone={timezone}
-          customer={customer!}
+          accentColor={accentColor}
+          initialCustomer={initialCustomer}
           onCartChanged={loadCart}
           onOrderConfirmed={(order) => {
             setConfirmedOrder(order);
             setStep("confirmed");
           }}
         />
-      )}
-    </div>
-  );
-}
-
-function RegisterStep({
-  restaurantSlug,
-  restaurantName,
-  onRegistered,
-}: {
-  restaurantSlug: string;
-  restaurantName: string;
-  onRegistered: (customer: CustomerView) => void;
-}) {
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setPending(true);
-    setError(null);
-    const { ok, data } = await postJson("/api/takeaway/customer", { restaurantSlug, name, phone, email });
-    setPending(false);
-    if (!ok) {
-      setError(data.error ?? "Erro ao cadastrar.");
-      return;
-    }
-    onRegistered(data.customer);
-  }
-
-  return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-6">
-      <h1 className="text-xl font-semibold text-neutral-900">{restaurantName}</h1>
-      <p className="mt-1 text-sm text-neutral-500">Pedido pra levar — preencha seus dados pra começar.</p>
-      <form onSubmit={submit} className="mt-6 space-y-3">
-        <div>
-          <label className="mb-1 block text-sm text-neutral-600">Nome</label>
-          <input
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-lg border px-3 py-2.5 text-sm"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm text-neutral-600">Telefone</label>
-          <input
-            required
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="Ex: +351 912 345 678"
-            className="w-full rounded-lg border px-3 py-2.5 text-sm"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm text-neutral-600">Email</label>
-          <input
-            required
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-lg border px-3 py-2.5 text-sm"
-          />
-        </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <button
-          disabled={pending}
-          className="w-full touch-manipulation rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-60"
-        >
-          {pending ? "A continuar..." : "Continuar"}
-        </button>
-      </form>
+      </div>
     </div>
   );
 }
@@ -228,10 +160,12 @@ function RegisterStep({
 function CardapioTab({
   categories,
   restaurantSlug,
+  accentColor,
   onAdded,
 }: {
   categories: Category[];
   restaurantSlug: string;
+  accentColor: string;
   onAdded: () => void;
 }) {
   const [selectedItem, setSelectedItem] = useState<MenuItemView | null>(null);
@@ -348,8 +282,9 @@ function CardapioTab({
                         type="button"
                         onClick={() => toggleOption(group, option.id)}
                         className={`flex w-full touch-manipulation items-center justify-between rounded-lg border px-3 py-2 text-sm ${
-                          checked ? "border-neutral-900 bg-neutral-50" : ""
+                          checked ? "bg-neutral-50" : ""
                         }`}
+                        style={checked ? { borderColor: accentColor } : undefined}
                       >
                         <span>{option.name}</span>
                         <span className="text-neutral-500">
@@ -376,7 +311,8 @@ function CardapioTab({
               <button
                 onClick={confirmAdd}
                 disabled={addPending}
-                className="flex-1 touch-manipulation rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-60"
+                className="flex-1 touch-manipulation rounded-lg px-4 py-2.5 text-sm font-medium text-white disabled:opacity-60"
+                style={{ backgroundColor: accentColor }}
               >
                 {addPending ? "A adicionar..." : `Adicionar · ${formatCents(modalUnitPriceCents)}`}
               </button>
@@ -388,12 +324,16 @@ function CardapioTab({
   );
 }
 
+// Telefone primeiro de propósito: é a chave que identifica um cliente que
+// já pediu antes (ver /api/takeaway/customer/lookup) — digitando o
+// telefone de quem já é cadastrado, nome/email preenchem sozinhos.
 function CarrinhoTab({
   cart,
   restaurantSlug,
   businessHours,
   timezone,
-  customer,
+  accentColor,
+  initialCustomer,
   onCartChanged,
   onOrderConfirmed,
 }: {
@@ -401,19 +341,59 @@ function CarrinhoTab({
   restaurantSlug: string;
   businessHours: BusinessHoursRow[];
   timezone: string;
-  customer: CustomerView;
+  accentColor: string;
+  initialCustomer: CustomerView | null;
   onCartChanged: () => void;
   onOrderConfirmed: (order: OrderView) => void;
 }) {
+  const [phone, setPhone] = useState(initialCustomer?.phone ?? "");
+  const [name, setName] = useState(initialCustomer?.name ?? "");
+  const [email, setEmail] = useState(initialCustomer?.email ?? "");
+  const [foundExisting, setFoundExisting] = useState(!!initialCustomer);
+  const [lookupPending, setLookupPending] = useState(false);
   const [pickupAt, setPickupAt] = useState("");
   const [notes, setNotes] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const lookupTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const slots = useMemo(
     () => nextAvailableSlots(businessHours, timezone, { leadTimeMinutes: 20, stepMinutes: 15, maxSlots: 40 }),
     [businessHours, timezone]
   );
+
+  async function lookupCustomer(value: string) {
+    setLookupPending(true);
+    try {
+      const res = await fetch(
+        `/api/takeaway/customer/lookup?restaurantSlug=${restaurantSlug}&phone=${encodeURIComponent(value)}`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data.customer) {
+          setName(data.customer.name);
+          setEmail(data.customer.email);
+          setFoundExisting(true);
+        } else {
+          setFoundExisting(false);
+        }
+      }
+    } finally {
+      setLookupPending(false);
+    }
+  }
+
+  function onPhoneChange(value: string) {
+    setPhone(value);
+    setFoundExisting(false);
+    if (lookupTimer.current) clearTimeout(lookupTimer.current);
+    // só busca com dígitos suficientes pra ser um telefone de verdade —
+    // evita bater no servidor a cada tecla digitada
+    const digits = value.replace(/\D/g, "");
+    if (digits.length < 9) return;
+    lookupTimer.current = setTimeout(() => lookupCustomer(value), 400);
+  }
 
   async function updateQuantity(itemId: string, quantity: number) {
     await fetch(`/api/takeaway/cart/items/${itemId}`, {
@@ -425,13 +405,30 @@ function CarrinhoTab({
   }
 
   async function submit() {
+    if (!name.trim() || !phone.trim() || !email.trim()) {
+      setError("Preencha nome, telefone e email.");
+      return;
+    }
     if (!pickupAt) {
       setError("Escolha um horário de levantamento.");
       return;
     }
     setPending(true);
     setError(null);
-    const { ok, data } = await postJson("/api/takeaway/submit", { restaurantSlug, pickupAt, notes });
+
+    const customerRes = await postJson("/api/takeaway/customer", { restaurantSlug, name, phone, email });
+    if (!customerRes.ok) {
+      setPending(false);
+      setError(customerRes.data.error ?? "Erro ao salvar seus dados.");
+      return;
+    }
+
+    const { ok, data } = await postJson("/api/takeaway/submit", {
+      restaurantSlug,
+      pickupAt,
+      notes,
+      paymentMethod: "PAY_AT_PICKUP",
+    });
     setPending(false);
     if (!ok) {
       setError(data.error ?? "Erro ao enviar pedido.");
@@ -486,6 +483,58 @@ function CarrinhoTab({
       </div>
 
       <div className="rounded-xl border bg-white p-3">
+        <label className="mb-1.5 block text-sm font-medium text-neutral-700">Seus dados</label>
+        <div className="space-y-2">
+          <div>
+            <input
+              required
+              type="tel"
+              value={phone}
+              onChange={(e) => onPhoneChange(e.target.value)}
+              placeholder="Telefone — ex: +351 912 345 678"
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            />
+            {lookupPending && <p className="mt-1 text-xs text-neutral-400">A verificar...</p>}
+            {!lookupPending && foundExisting && (
+              <p className="mt-1 text-xs text-green-700">Encontramos seu cadastro — dados preenchidos abaixo.</p>
+            )}
+          </div>
+          <input
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Nome"
+            className="w-full rounded-lg border px-3 py-2 text-sm"
+          />
+          <input
+            required
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Email"
+            className="w-full rounded-lg border px-3 py-2 text-sm"
+          />
+        </div>
+      </div>
+
+      <div className="rounded-xl border bg-white p-3">
+        <label className="mb-1.5 block text-sm font-medium text-neutral-700">Forma de pagamento</label>
+        <div className="space-y-2">
+          <label
+            className="flex items-center gap-2 rounded-lg border p-2.5 text-sm"
+            style={{ borderColor: accentColor }}
+          >
+            <input type="radio" checked readOnly />
+            Pagar no levantamento
+          </label>
+          <label className="flex items-center gap-2 rounded-lg border p-2.5 text-sm text-neutral-400">
+            <input type="radio" disabled />
+            Cartão online (em breve)
+          </label>
+        </div>
+      </div>
+
+      <div className="rounded-xl border bg-white p-3">
         <label className="mb-1.5 block text-sm font-medium text-neutral-700">Horário de levantamento</label>
         {slots.length === 0 ? (
           <p className="text-sm text-neutral-500">Nenhum horário disponível no momento.</p>
@@ -522,10 +571,6 @@ function CarrinhoTab({
         />
       </div>
 
-      <div className="rounded-xl border bg-white p-3 text-sm text-neutral-600">
-        Cadastrado como <span className="font-medium text-neutral-900">{customer.name}</span> · {customer.phone}
-      </div>
-
       <div className="flex items-center justify-between rounded-xl border bg-white p-3">
         <span className="text-sm text-neutral-600">Total</span>
         <span className="text-lg font-semibold text-neutral-900">{formatCents(cart.totalCents)}</span>
@@ -536,7 +581,8 @@ function CarrinhoTab({
       <button
         onClick={submit}
         disabled={pending}
-        className="w-full touch-manipulation rounded-lg bg-neutral-900 px-4 py-3 text-sm font-medium text-white disabled:opacity-60"
+        className="w-full touch-manipulation rounded-lg px-4 py-3 text-sm font-medium text-white disabled:opacity-60"
+        style={{ backgroundColor: accentColor }}
       >
         {pending ? "A enviar..." : "Confirmar pedido — pagar no levantamento"}
       </button>

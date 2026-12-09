@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getRestaurantMenuBySlug, isRestaurantUsable, buildMenuViewCategories } from "@/lib/restaurant-data";
 import { takeawayCustomerCookieName } from "@/lib/takeaway-cookies";
+import { resolveTheme } from "@/lib/theme-resolve";
 import { TakeawayView } from "./TakeawayView";
 
 // Nunca pode vir de cache — preço/disponibilidade/horário de funcionamento
@@ -27,6 +28,7 @@ export default async function LevarPage({ params }: { params: { slug: string } }
 
   const businessHoursRows = await prisma.businessHours.findMany({ where: { restaurantId: restaurant.id } });
   const categories = buildMenuViewCategories(restaurant.categories, restaurant.timezone, discountByMenuItemId);
+  const theme = resolveTheme(restaurant.activeMenuTheme, restaurant.activeSeasonalTheme);
 
   const customerId = cookies().get(takeawayCustomerCookieName(params.slug))?.value;
   const customer = customerId
@@ -41,6 +43,7 @@ export default async function LevarPage({ params }: { params: { slug: string } }
       restaurantSlug={restaurant.slug}
       restaurantName={restaurant.name}
       brandColor={restaurant.brandColor}
+      theme={theme}
       categories={categories}
       businessHours={businessHoursRows.map((h) => ({ dayOfWeek: h.dayOfWeek, startTime: h.startTime, endTime: h.endTime }))}
       timezone={restaurant.timezone}
