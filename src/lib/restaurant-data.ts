@@ -54,7 +54,7 @@ export async function getActivePromotionDiscountMap(
   return discountByMenuItemId;
 }
 
-export async function getRestaurantMenuBySlug(slug: string) {
+export async function getRestaurantMenuBySlug(slug: string, menuKind: "SALAO" | "TAKEAWAY" = "SALAO") {
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug },
     include: {
@@ -66,7 +66,7 @@ export async function getRestaurantMenuBySlug(slug: string) {
         orderBy: { order: "asc" },
         include: {
           items: {
-            where: { isAvailable: true },
+            where: { isAvailable: true, menus: { some: { menu: { kind: menuKind } } } },
             orderBy: { order: "asc" },
             include: {
               modifierGroups: {

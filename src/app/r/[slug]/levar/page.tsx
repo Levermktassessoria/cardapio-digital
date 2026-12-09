@@ -10,7 +10,7 @@ import { TakeawayView } from "./TakeawayView";
 export const dynamic = "force-dynamic";
 
 export default async function LevarPage({ params }: { params: { slug: string } }) {
-  const data = await getRestaurantMenuBySlug(params.slug);
+  const data = await getRestaurantMenuBySlug(params.slug, "TAKEAWAY");
   if (!data) notFound();
   const { restaurant, discountByMenuItemId } = data;
 
