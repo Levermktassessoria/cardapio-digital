@@ -1,4 +1,4 @@
-import { getRestaurantFilter } from "@/lib/session";
+import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { listEnvironments } from "@/lib/actions/environments";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
 import { AmbientesForm } from "./AmbientesForm";
@@ -7,6 +7,7 @@ import { DeleteEnvironmentButton } from "./DeleteEnvironmentButton";
 export default async function AmbientesPage() {
   const ctx = await getRestaurantFilter();
   if (!ctx.restaurantId) return <SearchClientPlaceholder what="os ambientes" />;
+  await requireFeaturePage("ambientes");
   const { restaurantSlug } = ctx;
 
   const environments = await listEnvironments();

@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { requireFeatureAction } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
 
 export async function listFloorAreas() {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("mesas", "edit");
   return prisma.floorArea.findMany({
     where: { restaurantId: session.user.restaurantId },
     orderBy: { order: "asc" },
@@ -18,7 +18,7 @@ export type FloorAreaActionResult = { ok: true } | { ok: false; error: string };
 export type CreateFloorAreaResult = { ok: true; area: { id: string; name: string } } | { ok: false; error: string };
 
 export async function createFloorArea(name: string): Promise<CreateFloorAreaResult> {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("mesas", "edit");
   const trimmed = name.trim();
   if (trimmed.length < 2) return { ok: false, error: "Nome inválido." };
 
@@ -41,7 +41,7 @@ export async function createFloorArea(name: string): Promise<CreateFloorAreaResu
 }
 
 export async function renameFloorArea(areaId: string, name: string): Promise<FloorAreaActionResult> {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("mesas", "edit");
   const trimmed = name.trim();
   if (trimmed.length < 2) return { ok: false, error: "Nome inválido." };
 
@@ -60,7 +60,7 @@ export async function renameFloorArea(areaId: string, name: string): Promise<Flo
 // visual, diferente do Ambiente (Cozinha/Balcão/Bar), que bloqueia remoção
 // porque afeta pra onde o pedido vai de verdade.
 export async function deleteFloorArea(areaId: string): Promise<FloorAreaActionResult> {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("mesas", "edit");
   const area = await prisma.floorArea.findFirst({
     where: { id: areaId, restaurantId: session.user.restaurantId },
   });

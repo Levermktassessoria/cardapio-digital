@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { requireFeatureAction } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
 
 const DEFAULT_REASONS = ["Demorou muito", "Não gostei do atendimento", "Pedido errado", "Não quero mais"];
@@ -15,7 +15,7 @@ function revalidateCancellationPaths() {
 // cancelar — pergunta principal + motivos de múltipla escolha. Na primeira
 // visita à página, semeia motivos padrão (o dono edita/apaga à vontade).
 export async function getCancellationForm() {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("configuracoes", "view");
   const [restaurant, reasons] = await Promise.all([
     prisma.restaurant.findUnique({
       where: { id: session.user.restaurantId },
@@ -42,7 +42,7 @@ export async function getCancellationForm() {
 }
 
 export async function updateCancellationFormTitle(title: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("configuracoes", "edit");
   await prisma.restaurant.update({
     where: { id: session.user.restaurantId },
     data: { cancellationFormTitle: title.trim() || null },
@@ -58,7 +58,7 @@ export async function updateCancellationFormTitle(title: string) {
 }
 
 export async function addCancellationReason(label: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("configuracoes", "edit");
   const trimmed = label.trim();
   if (!trimmed) return;
   const reason = await prisma.cancellationReason.create({
@@ -76,7 +76,7 @@ export async function addCancellationReason(label: string) {
 }
 
 export async function updateCancellationReason(id: string, label: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("configuracoes", "edit");
   const trimmed = label.trim();
   if (!trimmed) return;
   await prisma.cancellationReason.updateMany({
@@ -95,7 +95,7 @@ export async function updateCancellationReason(id: string, label: string) {
 }
 
 export async function deleteCancellationReason(id: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("configuracoes", "edit");
   await prisma.cancellationReason.deleteMany({
     where: { id, restaurantId: session.user.restaurantId },
   });

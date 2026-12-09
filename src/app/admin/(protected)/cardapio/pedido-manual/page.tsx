@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getRestaurantFilter } from "@/lib/session";
+import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { ensureStaffOrderTable } from "@/lib/actions/tables";
 import {
   getRestaurantMenuBySlug,
@@ -22,6 +22,7 @@ export const dynamic = "force-dynamic";
 export default async function PedidoManualPage() {
   const ctx = await getRestaurantFilter();
   if (!ctx.restaurantId) return <SearchClientPlaceholder what="o pedido manual" />;
+  await requireFeaturePage("cardapio");
 
   const [tableCode, data] = await Promise.all([
     ensureStaffOrderTable(),

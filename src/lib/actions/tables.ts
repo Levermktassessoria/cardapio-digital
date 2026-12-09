@@ -3,7 +3,7 @@
 import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { requireFeatureAction } from "@/lib/session";
 
 function slugifyCode(input: string) {
   return input
@@ -27,7 +27,7 @@ export async function createTable(
   label: string,
   opts?: { floorAreaId?: string | null; posX?: number; posY?: number; shape?: "ROUND" | "SQUARE" }
 ) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("mesas", "edit");
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: session.user.restaurantId },
   });
@@ -56,7 +56,7 @@ export async function createTable(
 }
 
 export async function deleteTable(tableId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("mesas", "edit");
   await prisma.table.deleteMany({
     where: { id: tableId, restaurantId: session.user.restaurantId },
   });
@@ -65,7 +65,7 @@ export async function deleteTable(tableId: string) {
 }
 
 export async function renameTable(tableId: string, label: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("mesas", "edit");
   const trimmed = label.trim();
   if (trimmed.length < 1) return { ok: false as const, error: "Nome inválido." };
 
@@ -89,7 +89,7 @@ export async function updateTablePosition(
   posX: number,
   posY: number
 ) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("mesas", "edit");
   const updated = await prisma.table.updateMany({
     where: { id: tableId, restaurantId: session.user.restaurantId },
     data: { floorAreaId, posX, posY },
@@ -101,7 +101,7 @@ export async function updateTablePosition(
 }
 
 export async function updateTableShape(tableId: string, shape: "ROUND" | "SQUARE") {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("mesas", "edit");
   const updated = await prisma.table.updateMany({
     where: { id: tableId, restaurantId: session.user.restaurantId },
     data: { shape },
@@ -115,7 +115,7 @@ export async function updateTableShape(tableId: string, shape: "ROUND" | "SQUARE
 // Funcionário aprova o pedido de acesso (mesa piscando na planta) — um
 // toque só, sem popup de confirmar, igual o resto dos avisos rápidos.
 export async function approveTableSession(tableId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("mesas", "edit");
   const updated = await prisma.table.updateMany({
     where: { id: tableId, restaurantId: session.user.restaurantId, sessionStatus: "PENDENTE" },
     data: { sessionStatus: "ABERTA", sessionOpenedAt: new Date() },
@@ -130,7 +130,7 @@ export async function approveTableSession(tableId: string) {
 // chegou a abrir sessão, então não tem pedido/carrinho pra checar, diferente
 // de releaseTable).
 export async function declineTableSession(tableId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("mesas", "edit");
   const updated = await prisma.table.updateMany({
     where: { id: tableId, restaurantId: session.user.restaurantId, sessionStatus: "PENDENTE" },
     data: { sessionStatus: "LIVRE", sessionRequestedAt: null },
@@ -147,7 +147,7 @@ export async function declineTableSession(tableId: string) {
 // grupo caindo no meio do pedido de quem já foi embora) — checa e escreve
 // na mesma transação, pra não ter brecha de um pedido chegar bem no meio.
 export async function releaseTable(tableId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("mesas", "edit");
 
   return prisma.$transaction(async (tx) => {
     const table = await tx.table.findFirst({
@@ -185,8 +185,11 @@ export async function releaseTable(tableId: string) {
 // uma mesa física (sem QR code, não aparece em Mesas/QR codes), existe só
 // pra dar um tableCode válido pros pedidos feitos pelo balcão. Idempotente:
 // cria na primeira vez, depois sempre reaproveita a mesma linha.
+// Único uso é a página "Fazer pedido manualmente", que fica dentro do
+// menu Cardápio (não Mesas) — por isso checa permissão de "cardapio", não
+// "mesas", mesmo criando uma linha em Table.
 export async function ensureStaffOrderTable() {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const existing = await prisma.table.findFirst({
     where: { restaurantId: session.user.restaurantId, isStaffOrderTable: true },
   });

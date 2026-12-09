@@ -1,6 +1,6 @@
 import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
-import { getRestaurantFilter } from "@/lib/session";
+import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { getTableEntryPath } from "@/lib/restaurant-data";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
 import { AddTableForm } from "./AddTableForm";
@@ -9,6 +9,7 @@ import { DeleteTableButton } from "./DeleteTableButton";
 export default async function MesasQrCodesPage() {
   const ctx = await getRestaurantFilter();
   if (!ctx.restaurantId) return <SearchClientPlaceholder what="as mesas" />;
+  await requireFeaturePage("mesas");
   const { restaurantId } = ctx;
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";

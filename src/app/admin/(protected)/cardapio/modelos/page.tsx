@@ -1,4 +1,4 @@
-import { getRestaurantFilter } from "@/lib/session";
+import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { ensurePresetThemes, listThemesForGallery } from "@/lib/actions/menu-themes";
 import {
   getRestaurantMenuBySlug,
@@ -12,6 +12,7 @@ import { ModelosGalleryClient } from "./ModelosGalleryClient";
 export default async function ModelosPage() {
   const ctx = await getRestaurantFilter();
   if (!ctx.restaurantId) return <SearchClientPlaceholder what="a central de modelos" />;
+  await requireFeaturePage("cardapio");
 
   await ensurePresetThemes();
   const [{ presets, own, activeMenuThemeId }, data] = await Promise.all([

@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { requireFeatureAction } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
 
+// Único consumidor é a página "Boas-vindas", que fica dentro do menu
+// Cardápio (não Configurações) — por isso checa permissão de "cardapio".
 function revalidateWelcomePaths() {
   revalidatePath("/admin/cardapio/boas-vindas");
   revalidatePath("/admin/mesas");
@@ -26,7 +28,7 @@ export async function updateWelcomePage(data: {
   welcomeInstagramButtonText: string;
   googleReviewUrl: string;
 }) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.restaurant.update({
     where: { id: session.user.restaurantId },
     data: {
@@ -54,7 +56,7 @@ export async function updateWelcomePage(data: {
 }
 
 export async function setWelcomeLogo(url: string | null) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.restaurant.update({
     where: { id: session.user.restaurantId },
     data: { logoUrl: url },
@@ -63,7 +65,7 @@ export async function setWelcomeLogo(url: string | null) {
 }
 
 export async function setWelcomeBackgroundImage(url: string | null) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.restaurant.update({
     where: { id: session.user.restaurantId },
     data: { welcomeBackgroundImageUrl: url },

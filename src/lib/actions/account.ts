@@ -19,7 +19,7 @@ export async function getMyAccount() {
 // agindo como um cliente de várias lojas).
 export async function listSwitchableRestaurants() {
   const session = await requireSession();
-  if (!session.user.restaurantId) return [];
+  if (!session.user.restaurantId || session.user.role === "STAFF") return [];
 
   const current = await prisma.restaurant.findUnique({
     where: { id: session.user.restaurantId },

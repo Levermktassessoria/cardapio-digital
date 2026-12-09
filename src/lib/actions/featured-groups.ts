@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { requireFeatureAction } from "@/lib/session";
 
 function revalidateAll() {
   revalidatePath("/admin/cardapio");
@@ -10,7 +10,7 @@ function revalidateAll() {
 }
 
 export async function createFeaturedGroup(name: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const count = await prisma.featuredGroup.count({
     where: { restaurantId: session.user.restaurantId },
   });
@@ -24,7 +24,7 @@ export async function updateFeaturedGroup(
   groupId: string,
   data: { name: string; description: string; startTime: string; endTime: string }
 ) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const hasWindow = data.startTime.trim().length > 0 && data.endTime.trim().length > 0;
   await prisma.featuredGroup.updateMany({
     where: { id: groupId, restaurantId: session.user.restaurantId },
@@ -42,7 +42,7 @@ export async function updateFeaturedGroup(
 // destaque (featuredGroupId volta a nulo via onDelete: SetNull) e
 // continuam normais na categoria de verdade deles.
 export async function deleteFeaturedGroup(groupId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.featuredGroup.deleteMany({
     where: { id: groupId, restaurantId: session.user.restaurantId },
   });
@@ -52,7 +52,7 @@ export async function deleteFeaturedGroup(groupId: string) {
 // Mesmo mecanismo de moveCategory — essa ordem é o desempate quando dois
 // grupos de destaque estão ativos ao mesmo tempo.
 export async function moveFeaturedGroup(groupId: string, direction: "up" | "down") {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const groups = await prisma.featuredGroup.findMany({
     where: { restaurantId: session.user.restaurantId },
     orderBy: { order: "asc" },

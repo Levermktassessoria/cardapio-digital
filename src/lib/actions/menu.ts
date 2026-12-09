@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantSession } from "@/lib/session";
+import { requireFeatureAction } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
 
 export async function createCategory(name: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const count = await prisma.menuCategory.count({
     where: { restaurantId: session.user.restaurantId },
   });
@@ -29,7 +29,7 @@ export async function createMenuItem(data: {
   prepTimeMinutes: string;
   environmentId: string;
 }) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const category = await prisma.menuCategory.findFirst({
     where: { id: data.categoryId, restaurantId: session.user.restaurantId },
   });
@@ -69,7 +69,7 @@ export async function createMenuItem(data: {
 }
 
 export async function toggleItemAvailability(itemId: string, isAvailable: boolean) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
     data: { isAvailable },
@@ -78,7 +78,7 @@ export async function toggleItemAvailability(itemId: string, isAvailable: boolea
 }
 
 export async function deleteMenuItem(itemId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const item = await prisma.menuItem.findFirst({
     where: { id: itemId, restaurantId: session.user.restaurantId },
   });
@@ -99,7 +99,7 @@ export async function deleteMenuItem(itemId: string) {
 }
 
 export async function setItemFeaturedGroup(itemId: string, featuredGroupId: string | null) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   if (featuredGroupId) {
     const group = await prisma.featuredGroup.findFirst({
       where: { id: featuredGroupId, restaurantId: session.user.restaurantId },
@@ -114,7 +114,7 @@ export async function setItemFeaturedGroup(itemId: string, featuredGroupId: stri
 }
 
 export async function setItemImage(itemId: string, imageUrl: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
     data: { imageUrl },
@@ -123,7 +123,7 @@ export async function setItemImage(itemId: string, imageUrl: string) {
 }
 
 export async function setItemModelGlb(itemId: string, modelGlbUrl: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
     data: { modelGlbUrl },
@@ -132,7 +132,7 @@ export async function setItemModelGlb(itemId: string, modelGlbUrl: string) {
 }
 
 export async function setItemModelUsdz(itemId: string, modelUsdzUrl: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
     data: { modelUsdzUrl },
@@ -144,7 +144,7 @@ export async function setItemModelUsdz(itemId: string, modelUsdzUrl: string) {
 // — não dá pra "escolher nada" num <input type=file>, então precisa de um
 // jeito de tirar um scan ruim sem precisar subir outro por cima.
 export async function clearItemModel(itemId: string, which: "glb" | "usdz") {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
     data: which === "glb" ? { modelGlbUrl: null } : { modelUsdzUrl: null },
@@ -153,7 +153,7 @@ export async function clearItemModel(itemId: string, which: "glb" | "usdz") {
 }
 
 export async function setItemTags(itemId: string, tags: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const normalized = tags
     .split(",")
     .map((t) => t.trim().toLowerCase())
@@ -167,7 +167,7 @@ export async function setItemTags(itemId: string, tags: string) {
 }
 
 export async function setItemPrepTime(itemId: string, minutes: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const prepTimeMinutes = parsePrepTime(minutes);
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
@@ -177,7 +177,7 @@ export async function setItemPrepTime(itemId: string, minutes: string) {
 }
 
 export async function setItemEnvironment(itemId: string, environmentId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const environment = await prisma.environment.findFirst({
     where: { id: environmentId, restaurantId: session.user.restaurantId },
   });
@@ -193,7 +193,7 @@ export async function setItemBasics(
   itemId: string,
   data: { name: string; description: string; priceEuros: string }
 ) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const priceCents = Math.round(parseFloat(data.priceEuros.replace(",", ".")) * 100);
   await prisma.menuItem.updateMany({
     where: { id: itemId, restaurantId: session.user.restaurantId },
@@ -210,7 +210,7 @@ export async function setItemDiscount(
   itemId: string,
   discount: { discountType: "PERCENT" | "FIXED"; discountValue: string } | null
 ) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   if (!discount) {
     await prisma.menuItem.updateMany({
       where: { id: itemId, restaurantId: session.user.restaurantId },
@@ -235,7 +235,7 @@ export async function setItemDiscount(
 }
 
 export async function setCategorySchedule(categoryId: string, startTime: string, endTime: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const hasWindow = startTime.trim().length > 0 && endTime.trim().length > 0;
   await prisma.menuCategory.updateMany({
     where: { id: categoryId, restaurantId: session.user.restaurantId },
@@ -251,7 +251,7 @@ export async function setCategorySchedule(categoryId: string, startTime: string,
 // ordem atual) — essa ordem é o critério de desempate quando duas categorias
 // têm o mesmo horário ativo ao mesmo tempo (ver sortCategoriesBySchedule).
 export async function moveCategory(categoryId: string, direction: "up" | "down") {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const categories = await prisma.menuCategory.findMany({
     where: { restaurantId: session.user.restaurantId },
     orderBy: { order: "asc" },
@@ -272,7 +272,7 @@ export async function moveCategory(categoryId: string, direction: "up" | "down")
 }
 
 export async function updateCategory(categoryId: string, name: string, description: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   await prisma.menuCategory.updateMany({
     where: { id: categoryId, restaurantId: session.user.restaurantId },
     data: {
@@ -284,7 +284,7 @@ export async function updateCategory(categoryId: string, name: string, descripti
 }
 
 export async function deleteCategory(categoryId: string) {
-  const session = await requireRestaurantSession();
+  const session = await requireFeatureAction("cardapio", "edit");
   const category = await prisma.menuCategory.findFirst({
     where: { id: categoryId, restaurantId: session.user.restaurantId },
     include: { _count: { select: { items: true } } },

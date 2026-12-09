@@ -9,6 +9,7 @@ declare module "next-auth" {
       restaurantSlug: string | null;
       restaurantName: string | null;
       clientId: string | null;
+      cargoId: string | null;
     };
   }
 
@@ -18,6 +19,7 @@ declare module "next-auth" {
     restaurantSlug: string | null;
     restaurantName: string | null;
     clientId: string | null;
+    cargoId: string | null;
   }
 }
 
@@ -28,5 +30,6 @@ declare module "next-auth/jwt" {
     restaurantSlug: string | null;
     restaurantName: string | null;
     clientId: string | null;
+    cargoId: string | null;
   }
 }

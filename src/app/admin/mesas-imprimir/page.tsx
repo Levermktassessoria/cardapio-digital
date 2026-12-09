@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
-import { getRestaurantFilter } from "@/lib/session";
+import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { getTableEntryPath } from "@/lib/restaurant-data";
 import { PrintButton } from "./PrintButton";
 
@@ -12,6 +12,7 @@ export default async function ImprimirMesasPage({
 }) {
   const { restaurantId } = await getRestaurantFilter();
   if (!restaurantId) redirect("/admin/mesas/qr-codes");
+  await requireFeaturePage("mesas");
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: restaurantId },
   });

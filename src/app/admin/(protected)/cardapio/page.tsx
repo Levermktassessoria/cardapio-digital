@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/prisma";
-import { getRestaurantFilter } from "@/lib/session";
+import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
 import { CardapioClient } from "./CardapioClient";
 
 export default async function CardapioPage() {
   const { restaurantId } = await getRestaurantFilter();
   if (!restaurantId) return <SearchClientPlaceholder what="o cardápio" />;
+  await requireFeaturePage("cardapio");
 
   const [categories, environments, featuredGroups] = await Promise.all([
     prisma.menuCategory.findMany({

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getRestaurantFilter } from "@/lib/session";
+import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { getThemeForPreview } from "@/lib/actions/menu-themes";
 import {
   getRestaurantMenuBySlug,
@@ -15,6 +15,7 @@ import { MenuView } from "@/app/r/[slug]/m/[tableCode]/MenuView";
 export default async function ThemePreviewPage({ params }: { params: { themeId: string } }) {
   const ctx = await getRestaurantFilter();
   if (!ctx.restaurantId) return <SearchClientPlaceholder what="a pré-visualização do modelo" />;
+  await requireFeaturePage("cardapio");
 
   const theme = await getThemeForPreview(params.themeId);
   if (!theme) notFound();
