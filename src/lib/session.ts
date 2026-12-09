@@ -193,3 +193,20 @@ export async function checkStaffOrderAccess(): Promise<boolean> {
   const perms = await getAllStaffPermissions(session.user.cargoId);
   return perms.pedidos.canEdit || perms.mesas.canEdit;
 }
+
+// Versão genérica do mesmo espírito de checkStaffOrderAccess, pra rotas
+// autenticadas (não públicas) que precisam só de "esse login pode VER essa
+// Feature" sem redirecionar/lançar erro — ex.: o sino de notificações, que
+// quer simplesmente omitir um aviso em vez de quebrar a página. Sessão
+// anônima nunca passa aqui (diferente de checkStaffOrderAccess, que é
+// pensado pras rotas públicas de pedido/mesa).
+export async function checkFeatureViewAccess(feature: Feature): Promise<boolean> {
+  const session = await getServerSession(authOptions);
+  if (!session) return false;
+  if (session.user.role === "OWNER" || session.user.role === "SUPER_ADMIN") return true;
+  if (session.user.role !== "STAFF") return false;
+  if (!(await isStaffStillActive(session.user.id))) return false;
+  const perms = await getAllStaffPermissions(session.user.cargoId);
+  const perm = perms[feature];
+  return perm.canView || perm.canEdit;
+}

@@ -4,27 +4,40 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { approveTableSession } from "@/lib/actions/tables";
 
-type ActionType = "ACCESS" | "WAITER" | "BILL";
+type TableActionType = "ACCESS" | "WAITER" | "BILL";
+type ActionType = TableActionType | "TAKEAWAY_APPROVAL";
 
-type PendingAction = {
+type TableAction = {
   key: string;
+  type: TableActionType;
   tableId: string;
   tableCode: string;
   tableLabel: string;
-  type: ActionType;
 };
+type TakeawayAction = {
+  key: string;
+  type: "TAKEAWAY_APPROVAL";
+  orderId: string;
+  customerName: string;
+};
+type PendingAction = TableAction | TakeawayAction;
 
 const ACTION_TITLE: Record<ActionType, string> = {
   ACCESS: "pedindo acesso pra pedir",
   WAITER: "chamando o funcionário",
   BILL: "pedindo a conta",
+  TAKEAWAY_APPROVAL: "pedido de takeaway aguardando aprovação",
 };
 
-const ACTION_FILTER: Record<ActionType, string> = {
+const ACTION_FILTER: Record<TableActionType, string> = {
   ACCESS: "pedindo_acesso",
   WAITER: "chamando",
   BILL: "conta",
 };
+
+function actionLabel(action: PendingAction): string {
+  return action.type === "TAKEAWAY_APPROVAL" ? action.customerName : action.tableLabel;
+}
 
 type TableStatusRow = {
   id: string;
@@ -36,12 +49,14 @@ type TableStatusRow = {
   sessionRequestedAt: string | null;
 };
 
+type TakeawayOrderRow = { id: string; customerName: string; createdAt: string };
+
 // Monta a lista de ações pendentes a partir do mesmo payload que a planta
 // de mesas já usa — cada entrada é identificada por mesa+tipo+timestamp,
 // pra uma mesma mesa chamando de novo DEPOIS de já ter sido resolvida virar
 // uma ocorrência nova (o timestamp muda) em vez de ser ignorada.
-function buildPendingActions(tables: TableStatusRow[]): PendingAction[] {
-  const actions: PendingAction[] = [];
+function buildPendingActions(tables: TableStatusRow[]): TableAction[] {
+  const actions: TableAction[] = [];
   for (const t of tables) {
     if (t.sessionStatus === "PENDENTE" && t.sessionRequestedAt) {
       actions.push({ key: `${t.id}-ACCESS-${t.sessionRequestedAt}`, tableId: t.id, tableCode: t.code, tableLabel: t.label, type: "ACCESS" });
@@ -54,6 +69,18 @@ function buildPendingActions(tables: TableStatusRow[]): PendingAction[] {
     }
   }
   return actions;
+}
+
+// Mesmo critério de identidade da mesa: chave com timestamp, pra um pedido
+// novo do mesmo cliente (telefone) depois de já ter sido tratado virar uma
+// ocorrência nova.
+function buildTakeawayActions(orders: TakeawayOrderRow[]): TakeawayAction[] {
+  return orders.map((o) => ({
+    key: `${o.id}-TAKEAWAY_APPROVAL-${o.createdAt}`,
+    type: "TAKEAWAY_APPROVAL",
+    orderId: o.id,
+    customerName: o.customerName,
+  }));
 }
 
 // Sino global — fica montado em toda página do admin (ver layout.tsx), com
@@ -77,12 +104,15 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
 
   const poll = useCallback(async () => {
     const requestId = ++requestIdRef.current;
-    const res = await fetch(`/api/tables/status?restaurantId=${restaurantId}`, { cache: "no-store" });
-    if (!res.ok) return;
-    const data = await res.json();
+    const [tablesRes, takeawayRes] = await Promise.all([
+      fetch(`/api/tables/status?restaurantId=${restaurantId}`, { cache: "no-store" }),
+      fetch(`/api/orders/pending-takeaway?restaurantId=${restaurantId}`, { cache: "no-store" }),
+    ]);
     if (requestId !== requestIdRef.current) return; // resposta antiga, descarta
 
-    const built = buildPendingActions(data.tables);
+    const tableActions = tablesRes.ok ? buildPendingActions((await tablesRes.json()).tables) : [];
+    const takeawayActions = takeawayRes.ok ? buildTakeawayActions((await takeawayRes.json()).orders) : [];
+    const built: PendingAction[] = [...tableActions, ...takeawayActions];
     setPendingActions(built);
 
     const newOnes = built.filter((a) => !seenKeysRef.current.has(a.key));
@@ -98,7 +128,11 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
     return () => clearInterval(interval);
   }, [poll]);
 
+  // Pedido de takeaway não tem "resolver na hora" aqui — aceitar/recusar
+  // precisa do contexto completo do pedido, que só existe em /admin/encomendas.
+  // Esse botão não aparece pra esse tipo (ver render abaixo).
   async function resolveAction(action: PendingAction) {
+    if (action.type === "TAKEAWAY_APPROVAL") return;
     // invalida qualquer poll já em voo — sem isso, um poll que começou um
     // instante antes do clique pode voltar com o estado antigo (escrita
     // ainda não commitada) e sobrescrever o otimista, fazendo o aviso
@@ -120,11 +154,15 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
     poll(); // confirma a verdade na hora, sem esperar o próximo ciclo
   }
 
-  function goToTable(action: PendingAction) {
+  function handleActionClick(action: PendingAction) {
     setDropdownOpen(false);
     setToasts((prev) => prev.filter((a) => a.key !== action.key));
     setCenterQueue((prev) => prev.filter((a) => a.key !== action.key));
-    router.push(`/admin/mesas?filtro=${ACTION_FILTER[action.type]}`);
+    if (action.type === "TAKEAWAY_APPROVAL") {
+      router.push("/admin/encomendas");
+    } else {
+      router.push(`/admin/mesas?filtro=${ACTION_FILTER[action.type]}`);
+    }
   }
 
   function dismissCenter(action: PendingAction) {
@@ -158,17 +196,19 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
           ) : (
             pendingActions.map((a) => (
               <div key={a.key} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-neutral-50">
-                <button onClick={() => goToTable(a)} className="touch-manipulation flex-1 text-left text-sm">
-                  <span className="font-medium">{a.tableLabel}</span>{" "}
+                <button onClick={() => handleActionClick(a)} className="touch-manipulation flex-1 text-left text-sm">
+                  <span className="font-medium">{actionLabel(a)}</span>{" "}
                   <span className="text-neutral-500">{ACTION_TITLE[a.type]}</span>
                 </button>
-                <button
-                  onClick={() => resolveAction(a)}
-                  className="touch-manipulation font-semibold text-green-600 hover:text-green-700"
-                  aria-label="Resolver"
-                >
-                  ✓
-                </button>
+                {a.type !== "TAKEAWAY_APPROVAL" && (
+                  <button
+                    onClick={() => resolveAction(a)}
+                    className="touch-manipulation font-semibold text-green-600 hover:text-green-700"
+                    aria-label="Resolver"
+                  >
+                    ✓
+                  </button>
+                )}
               </div>
             ))
           )}
@@ -178,17 +218,19 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
       <div className="fixed bottom-4 right-4 z-40 flex w-80 flex-col gap-2">
         {toasts.map((t) => (
           <div key={t.key} className="flex items-start gap-2 rounded-xl border bg-white p-3 shadow-lg">
-            <button onClick={() => goToTable(t)} className="touch-manipulation flex-1 text-left text-sm">
-              <span className="font-medium">{t.tableLabel}</span>{" "}
+            <button onClick={() => handleActionClick(t)} className="touch-manipulation flex-1 text-left text-sm">
+              <span className="font-medium">{actionLabel(t)}</span>{" "}
               <span className="text-neutral-500">{ACTION_TITLE[t.type]}</span>
             </button>
-            <button
-              onClick={() => resolveAction(t)}
-              className="touch-manipulation font-semibold text-green-600 hover:text-green-700"
-              aria-label="Resolver"
-            >
-              ✓
-            </button>
+            {t.type !== "TAKEAWAY_APPROVAL" && (
+              <button
+                onClick={() => resolveAction(t)}
+                className="touch-manipulation font-semibold text-green-600 hover:text-green-700"
+                aria-label="Resolver"
+              >
+                ✓
+              </button>
+            )}
             <button
               onClick={() => setToasts((prev) => prev.filter((x) => x.key !== t.key))}
               className="touch-manipulation text-neutral-400 hover:text-neutral-600"
@@ -205,7 +247,7 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-center shadow-2xl">
             <p className="text-3xl">🔔</p>
             <p className="mt-2 text-base">
-              <span className="font-semibold">{centerQueue[0].tableLabel}</span>{" "}
+              <span className="font-semibold">{actionLabel(centerQueue[0])}</span>{" "}
               <span className="text-neutral-600">{ACTION_TITLE[centerQueue[0].type]}</span>
             </p>
             {centerQueue.length > 1 && (
@@ -213,10 +255,10 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
             )}
             <div className="mt-4 flex gap-2">
               <button
-                onClick={() => goToTable(centerQueue[0])}
+                onClick={() => handleActionClick(centerQueue[0])}
                 className="touch-manipulation flex-1 rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white hover:bg-neutral-800"
               >
-                Resolver agora
+                {centerQueue[0].type === "TAKEAWAY_APPROVAL" ? "Ver pedido" : "Resolver agora"}
               </button>
               <button
                 onClick={() => dismissCenter(centerQueue[0])}
