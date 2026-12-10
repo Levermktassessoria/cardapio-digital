@@ -8,6 +8,18 @@ function revalidateCardapio() {
   revalidatePath("/admin/cardapio");
 }
 
+// Liga/desliga o recurso de Rodízio Japonês pro restaurante inteiro — a
+// confirmação de aviso ("só ative se for restaurante japonês...") fica no
+// ConfirmDialog do lado do cliente, aqui só grava a escolha já confirmada.
+export async function updateRodizioEnabled(enabled: boolean) {
+  const session = await requireFeatureAction("cardapio", "edit");
+  await prisma.restaurant.update({
+    where: { id: session.user.restaurantId },
+    data: { rodizioEnabled: enabled },
+  });
+  revalidateCardapio();
+}
+
 export async function listMenus() {
   const session = await requireFeatureAction("cardapio", "view");
   return prisma.menu.findMany({
@@ -18,15 +30,30 @@ export async function listMenus() {
 
 export async function listMenusForItem(menuItemId: string) {
   const session = await requireFeatureAction("cardapio", "edit");
-  const [menus, links] = await Promise.all([
+  const [menus, links, item] = await Promise.all([
     prisma.menu.findMany({
       where: { restaurantId: session.user.restaurantId },
       orderBy: { order: "asc" },
     }),
-    prisma.menuItemMenu.findMany({ where: { menuItemId }, select: { menuId: true } }),
+    prisma.menuItemMenu.findMany({
+      where: { menuItemId },
+      select: { menuId: true, isIncludedInTier: true, priceOverrideCents: true },
+    }),
+    prisma.menuItem.findFirst({ where: { id: menuItemId }, select: { rodizioTierMenuId: true } }),
   ]);
-  const attachedIds = new Set(links.map((l) => l.menuId));
-  return menus.map((m) => ({ ...m, attached: attachedIds.has(m.id) }));
+  const linkByMenuId = new Map(links.map((l) => [l.menuId, l]));
+  return {
+    menus: menus.map((m) => {
+      const link = linkByMenuId.get(m.id);
+      return {
+        ...m,
+        attached: !!link,
+        isIncludedInTier: link?.isIncludedInTier ?? false,
+        priceOverrideCents: link?.priceOverrideCents ?? null,
+      };
+    }),
+    rodizioTierMenuId: item?.rodizioTierMenuId ?? null,
+  };
 }
 
 export async function setItemMenu(menuItemId: string, menuId: string, attach: boolean) {
@@ -46,6 +73,107 @@ export async function setItemMenu(menuItemId: string, menuId: string, attach: bo
   } else {
     await prisma.menuItemMenu.deleteMany({ where: { menuId, menuItemId } });
   }
+  revalidateCardapio();
+}
+
+// Vínculo produto↔cardápio de um nível de Rodízio — diferente de
+// setItemMenu (só presença), aqui também grava se o prato é de graça
+// (incluído no rodízio) e/ou tem preço próprio pra esse cardápio (ex.:
+// bebida paga à parte, com preço igual ou diferente do normal).
+export async function setRodizioItemLink(
+  menuItemId: string,
+  menuId: string,
+  pricing: { attach: boolean; isIncludedInTier: boolean; priceOverrideEuros: string }
+) {
+  const session = await requireFeatureAction("cardapio", "edit");
+  const [item, menu] = await Promise.all([
+    prisma.menuItem.findFirst({ where: { id: menuItemId, restaurantId: session.user.restaurantId } }),
+    prisma.menu.findFirst({ where: { id: menuId, restaurantId: session.user.restaurantId, kind: "RODIZIO" } }),
+  ]);
+  if (!item || !menu) throw new Error("Inválido");
+
+  if (!pricing.attach) {
+    await prisma.menuItemMenu.deleteMany({ where: { menuId, menuItemId } });
+    revalidateCardapio();
+    return;
+  }
+
+  const trimmedPrice = pricing.priceOverrideEuros.trim().replace(",", ".");
+  const priceOverrideCents =
+    trimmedPrice.length === 0 || Number.isNaN(parseFloat(trimmedPrice))
+      ? null
+      : Math.round(parseFloat(trimmedPrice) * 100);
+
+  await prisma.menuItemMenu.upsert({
+    where: { menuId_menuItemId: { menuId, menuItemId } },
+    create: { menuId, menuItemId, isIncludedInTier: pricing.isIncludedInTier, priceOverrideCents },
+    update: { isIncludedInTier: pricing.isIncludedInTier, priceOverrideCents },
+  });
+  revalidateCardapio();
+}
+
+// Marca/desmarca um produto já existente do Salão como a entrada de um
+// nível de Rodízio — ao ser pedido, libera o cardápio de peças desse Menu
+// pra mesa (depois do balcão aceitar). Um produto só pode ser entrada de
+// UM nível (MenuItem.rodizioTierMenuId é @unique), e um nível só tem UMA
+// entrada — por isso confere aqui antes, pra dar um erro legível em vez de
+// estourar a constraint única do banco.
+export async function setItemRodizioTier(menuItemId: string, menuId: string | null) {
+  const session = await requireFeatureAction("cardapio", "edit");
+  const item = await prisma.menuItem.findFirst({
+    where: { id: menuItemId, restaurantId: session.user.restaurantId },
+  });
+  if (!item) throw new Error("Produto inválido");
+
+  if (menuId === null) {
+    await prisma.menuItem.update({ where: { id: menuItemId }, data: { rodizioTierMenuId: null } });
+    revalidateCardapio();
+    return;
+  }
+
+  const menu = await prisma.menu.findFirst({ where: { id: menuId, restaurantId: session.user.restaurantId, kind: "RODIZIO" } });
+  if (!menu) throw new Error("Nível de rodízio inválido");
+
+  const alreadyTaken = await prisma.menuItem.findFirst({ where: { rodizioTierMenuId: menuId, id: { not: menuItemId } } });
+  if (alreadyTaken) throw new Error(`"${menu.name}" já tem outro produto de entrada (${alreadyTaken.name}).`);
+
+  await prisma.menuItem.update({ where: { id: menuItemId }, data: { rodizioTierMenuId: menuId } });
+  revalidateCardapio();
+}
+
+// Cardápio de peças de um nível de Rodízio Japonês — só existe se o
+// restaurante tiver ativado o recurso (ver updateRodizioEnabled em
+// welcome-page.ts). O produto de entrada (preço, foto, categoria, ambiente)
+// é criado separadamente pelo fluxo normal de "Adicionar produto" no
+// Salão, depois ligado aqui via setItemRodizioTier — assim reaproveita o
+// ProductEditDrawer de sempre em vez de adivinhar categoria/ambiente.
+export async function createRodizioTier(name: string) {
+  const session = await requireFeatureAction("cardapio", "edit");
+  if (name.trim().length < 2) throw new Error("Nome inválido");
+  const restaurant = await prisma.restaurant.findUnique({
+    where: { id: session.user.restaurantId },
+    select: { rodizioEnabled: true },
+  });
+  if (!restaurant?.rodizioEnabled) throw new Error("Ative o Rodízio Japonês antes de criar um nível.");
+
+  const count = await prisma.menu.count({ where: { restaurantId: session.user.restaurantId } });
+  const menu = await prisma.menu.create({
+    data: { restaurantId: session.user.restaurantId, name: name.trim(), kind: "RODIZIO", order: count },
+  });
+  revalidateCardapio();
+  return menu.id;
+}
+
+// Apaga o nível (e os vínculos de peças junto — nunca apaga os produtos em
+// si, só desvincula, mesmo critério de deleteMenu) e desvincula (não
+// apaga) o produto de entrada, se algum apontava pra ele.
+export async function deleteRodizioTier(menuId: string) {
+  const session = await requireFeatureAction("cardapio", "edit");
+  const menu = await prisma.menu.findFirst({ where: { id: menuId, restaurantId: session.user.restaurantId } });
+  if (!menu) throw new Error("Nível não encontrado.");
+  if (menu.kind !== "RODIZIO") throw new Error("Esse cardápio não é um nível de rodízio.");
+
+  await prisma.menu.delete({ where: { id: menuId } });
   revalidateCardapio();
 }
 

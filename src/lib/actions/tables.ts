@@ -171,6 +171,9 @@ export async function releaseTable(tableId: string) {
         sessionOpenedAt: null,
         callWaiterAt: null,
         requestBillAt: null,
+        // Encerra o rodízio junto (não tem ação separada nesta primeira
+        // versão — ver plano) — a próxima mesa aberta nunca herda acesso.
+        activeRodizioMenuId: null,
       },
     });
 

@@ -118,7 +118,9 @@ export default async function PedidosPage({
                 </div>
               </div>
               <ul className="mt-2 space-y-1 text-sm text-neutral-600">
-                {order.items.map((item) => {
+                {/* peças inclusas no Rodízio não entram na lista — já estão
+                    cobertas pelo valor do próprio produto "Rodízio" */}
+                {order.items.filter((item) => !item.isRodizioInclusion).map((item) => {
                   const late = isItemLate(item);
                   const prepMinutes =
                     item.startedAt && item.readyAt

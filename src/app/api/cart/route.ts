@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { discountedPriceCents, effectiveDiscount, getActivePromotionDiscountMap } from "@/lib/restaurant-data";
 import { computeUnitPriceCents } from "@/lib/modifier-pricing";
+import { loadRodizioLinks, findRodizioLink } from "@/lib/rodizio-pricing";
 
 // Pollado pelo cliente a cada poucos segundos — nunca pode vir de cache.
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
     where: { tableId: table.id },
     include: {
       items: {
-        include: { menuItem: true, modifiers: true },
+        include: { menuItem: true, modifiers: true, menu: true },
         orderBy: { createdAt: "asc" },
       },
     },
@@ -33,14 +34,21 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ cart: null }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   }
 
-  const discountMap = await getActivePromotionDiscountMap(table.restaurantId);
+  const [discountMap, rodizioLinks] = await Promise.all([
+    getActivePromotionDiscountMap(table.restaurantId),
+    loadRodizioLinks(cart.items),
+  ]);
   const items = cart.items.map((item) => {
-    const discount = effectiveDiscount(item.menuItem, discountMap.get(item.menuItemId));
-    const baseCents = discountedPriceCents(item.menuItem.priceCents, discount);
-    return {
-      ...item,
-      unitPriceCents: computeUnitPriceCents(baseCents, item.modifiers),
-    };
+    const rodizioLink = findRodizioLink(rodizioLinks, item);
+    const unitPriceCents = rodizioLink?.isIncludedInTier
+      ? 0
+      : rodizioLink?.priceOverrideCents != null
+        ? rodizioLink.priceOverrideCents
+        : computeUnitPriceCents(
+            discountedPriceCents(item.menuItem.priceCents, effectiveDiscount(item.menuItem, discountMap.get(item.menuItemId))),
+            item.modifiers
+          );
+    return { ...item, unitPriceCents };
   });
   const totalCents = items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
 

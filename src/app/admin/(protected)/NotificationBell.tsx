@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { approveTableSession } from "@/lib/actions/tables";
+import { acceptRodizioOrder } from "@/lib/actions/rodizio-orders";
 
 type TableActionType = "ACCESS" | "WAITER" | "BILL";
-type ActionType = TableActionType | "TAKEAWAY_APPROVAL";
+type ActionType = TableActionType | "TAKEAWAY_APPROVAL" | "RODIZIO_APPROVAL";
 
 type TableAction = {
   key: string;
@@ -20,19 +21,28 @@ type TakeawayAction = {
   orderId: string;
   customerName: string;
 };
-type PendingAction = TableAction | TakeawayAction;
+type RodizioAction = {
+  key: string;
+  type: "RODIZIO_APPROVAL";
+  orderId: string;
+  tableId: string;
+  tableLabel: string;
+};
+type PendingAction = TableAction | TakeawayAction | RodizioAction;
 
 const ACTION_TITLE: Record<ActionType, string> = {
   ACCESS: "pedindo acesso pra pedir",
   WAITER: "chamando o funcionário",
   BILL: "pedindo a conta",
   TAKEAWAY_APPROVAL: "pedido de takeaway aguardando aprovação",
+  RODIZIO_APPROVAL: "pediu rodízio, aguardando aprovação",
 };
 
-const ACTION_FILTER: Record<TableActionType, string> = {
+const ACTION_FILTER: Record<TableActionType | "RODIZIO_APPROVAL", string> = {
   ACCESS: "pedindo_acesso",
   WAITER: "chamando",
   BILL: "conta",
+  RODIZIO_APPROVAL: "pedindo_rodizio",
 };
 
 function actionLabel(action: PendingAction): string {
@@ -47,6 +57,7 @@ type TableStatusRow = {
   requestBillAt: string | null;
   sessionStatus: "LIVRE" | "PENDENTE" | "ABERTA";
   sessionRequestedAt: string | null;
+  pendingRodizioOrderId: string | null;
 };
 
 type TakeawayOrderRow = { id: string; customerName: string; createdAt: string };
@@ -69,6 +80,21 @@ function buildPendingActions(tables: TableStatusRow[]): TableAction[] {
     }
   }
   return actions;
+}
+
+// Rodízio tem mesa de verdade (diferente do takeaway) — resolve inline
+// igual ACCESS (ver resolveAction), sem precisar redirecionar pra lugar
+// nenhum pra ter o contexto necessário.
+function buildRodizioActions(tables: TableStatusRow[]): RodizioAction[] {
+  return tables
+    .filter((t) => t.pendingRodizioOrderId)
+    .map((t) => ({
+      key: `${t.id}-RODIZIO_APPROVAL-${t.pendingRodizioOrderId}`,
+      type: "RODIZIO_APPROVAL" as const,
+      orderId: t.pendingRodizioOrderId!,
+      tableId: t.id,
+      tableLabel: t.label,
+    }));
 }
 
 // Mesmo critério de identidade da mesa: chave com timestamp, pra um pedido
@@ -110,9 +136,11 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
     ]);
     if (requestId !== requestIdRef.current) return; // resposta antiga, descarta
 
-    const tableActions = tablesRes.ok ? buildPendingActions((await tablesRes.json()).tables) : [];
+    const tablesData = tablesRes.ok ? (await tablesRes.json()).tables : [];
+    const tableActions = buildPendingActions(tablesData);
+    const rodizioActions = buildRodizioActions(tablesData);
     const takeawayActions = takeawayRes.ok ? buildTakeawayActions((await takeawayRes.json()).orders) : [];
-    const built: PendingAction[] = [...tableActions, ...takeawayActions];
+    const built: PendingAction[] = [...tableActions, ...rodizioActions, ...takeawayActions];
     setPendingActions(built);
 
     const newOnes = built.filter((a) => !seenKeysRef.current.has(a.key));
@@ -130,7 +158,8 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
 
   // Pedido de takeaway não tem "resolver na hora" aqui — aceitar/recusar
   // precisa do contexto completo do pedido, que só existe em /admin/encomendas.
-  // Esse botão não aparece pra esse tipo (ver render abaixo).
+  // Esse botão não aparece pra esse tipo (ver render abaixo). Rodízio TEM
+  // mesa de verdade — resolve inline igual ACCESS (chama o accept direto).
   async function resolveAction(action: PendingAction) {
     if (action.type === "TAKEAWAY_APPROVAL") return;
     // invalida qualquer poll já em voo — sem isso, um poll que começou um
@@ -144,6 +173,8 @@ export function NotificationBell({ restaurantId }: { restaurantId: string }) {
     setCenterQueue((prev) => prev.filter((a) => a.key !== action.key));
     if (action.type === "ACCESS") {
       await approveTableSession(action.tableId);
+    } else if (action.type === "RODIZIO_APPROVAL") {
+      await acceptRodizioOrder(action.orderId);
     } else {
       await fetch(`/api/tables/${action.tableCode}/call/resolve`, {
         method: "POST",

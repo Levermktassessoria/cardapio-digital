@@ -8,6 +8,7 @@ import {
 } from "@/lib/restaurant-data";
 import { computeUnitPriceCents } from "@/lib/modifier-pricing";
 import { isAnomalousCart } from "@/lib/order-analytics";
+import { loadRodizioLinks, findRodizioLink } from "@/lib/rodizio-pricing";
 import { prisma } from "@/lib/prisma";
 
 const submitSchema = z.object({
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
   const cart = await prisma.tableCart.findUnique({
     where: { tableId: table.id },
     include: {
-      items: { include: { menuItem: { include: { environment: true } }, modifiers: true } },
+      items: { include: { menuItem: { include: { environment: true } }, menu: true, modifiers: true } },
     },
   });
 
@@ -58,8 +59,18 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const discountMap = await getActivePromotionDiscountMap(table.restaurantId);
+  // Item adicionado de dentro do cardápio de peças de um Rodízio tem preço
+  // próprio pra esse cardápio (ver MenuItemMenu.isIncludedInTier/
+  // priceOverrideCents) — mesmo helper usado por GET /api/cart, pra nunca
+  // divergir entre o total mostrado antes de enviar e o total gravado aqui.
+  const [discountMap, rodizioLinks] = await Promise.all([
+    getActivePromotionDiscountMap(table.restaurantId),
+    loadRodizioLinks(cart.items),
+  ]);
   const unitPrice = (item: (typeof cart.items)[number]) => {
+    const rodizioLink = findRodizioLink(rodizioLinks, item);
+    if (rodizioLink?.isIncludedInTier) return 0;
+    if (rodizioLink?.priceOverrideCents != null) return rodizioLink.priceOverrideCents;
     const discount = effectiveDiscount(item.menuItem, discountMap.get(item.menuItemId));
     const baseCents = discountedPriceCents(item.menuItem.priceCents, discount);
     return computeUnitPriceCents(baseCents, item.modifiers);
@@ -67,9 +78,16 @@ export async function POST(req: NextRequest) {
 
   const totalCents = cart.items.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0);
 
+  // Produto de entrada de um nível de Rodízio no carrinho — precisa da
+  // aprovação do balcão antes de qualquer coisa (nem vai pra cozinha ainda),
+  // mesmo mecanismo de AWAITING_TAKEAWAY_APPROVAL. Tem prioridade sobre a
+  // checagem de quantidade anômala (não é um pedido suspeito, é um produto
+  // conhecido que sempre passa por aprovação).
+  const hasRodizioEntry = cart.items.some((item) => item.menuItem.rodizioTierMenuId);
+
   // Pedido do próprio balcão (ex.: catering de 10 coxinhas no caixa) nunca
   // passa por essa checagem — só pedido vindo de verdade do QR do cliente.
-  const needsConfirmation = !table.isStaffOrderTable && isAnomalousCart(cart.items);
+  const needsConfirmation = !table.isStaffOrderTable && !hasRodizioEntry && isAnomalousCart(cart.items);
 
   const order = await prisma.order.create({
     data: {
@@ -78,7 +96,11 @@ export async function POST(req: NextRequest) {
       destination,
       notes,
       totalCents,
-      ...(needsConfirmation ? { status: "PENDING_CONFIRMATION" } : {}),
+      ...(hasRodizioEntry
+        ? { status: "AWAITING_RODIZIO_APPROVAL" }
+        : needsConfirmation
+          ? { status: "PENDING_CONFIRMATION" }
+          : {}),
       items: {
         create: cart.items.map((item) => ({
           menuItemId: item.menuItemId,
@@ -86,6 +108,7 @@ export async function POST(req: NextRequest) {
           notes: item.notes,
           nameSnapshot: item.menuItem.name,
           priceCentsSnapshot: unitPrice(item),
+          isRodizioInclusion: !!findRodizioLink(rodizioLinks, item)?.isIncludedInTier,
           prepTimeMinutesSnapshot: item.menuItem.prepTimeMinutes,
           environmentIdSnapshot: item.menuItem.environment.id,
           environmentNameSnapshot: item.menuItem.environment.name,

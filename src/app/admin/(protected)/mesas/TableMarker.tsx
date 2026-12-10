@@ -15,6 +15,7 @@ export type TableMarkerView = {
   requestBillAt: string | null;
   sessionStatus: "LIVRE" | "PENDENTE" | "ABERTA";
   orderStatus: "LIVRE" | "A_PEDIR" | "OCUPADA";
+  pendingRodizioOrderId: string | null;
 };
 
 export const ORDER_STATUS_LABEL: Record<TableMarkerView["orderStatus"], string> = {
@@ -47,10 +48,16 @@ export type TableVisualState = {
 // lugares. Mesma prioridade de sempre: pedindo acesso (pisca, azul) > tem
 // chamada pendente (âmbar) > status do pedido (verde/laranja/vermelho).
 export function tableVisualState(
-  table: Pick<TableMarkerView, "sessionStatus" | "callWaiterAt" | "requestBillAt" | "orderStatus">
+  table: Pick<
+    TableMarkerView,
+    "sessionStatus" | "callWaiterAt" | "requestBillAt" | "orderStatus" | "pendingRodizioOrderId"
+  >
 ): TableVisualState {
   if (table.sessionStatus === "PENDENTE") {
     return { label: "Pedindo acesso", cardClass: "border-sky-400 bg-sky-50 text-sky-800", textClass: "text-sky-700", pulse: true };
+  }
+  if (table.pendingRodizioOrderId) {
+    return { label: "Rodízio aguardando", cardClass: "border-purple-400 bg-purple-50 text-purple-800", textClass: "text-purple-700", pulse: true };
   }
   if (table.callWaiterAt || table.requestBillAt) {
     const label =

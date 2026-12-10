@@ -5,7 +5,7 @@ import type { FloorAreaView } from "./FloorAreaTabs";
 import type { TableRow } from "./FloorPlanCanvas";
 import { tableVisualState } from "./TableMarker";
 
-type FilterKey = "TODAS" | "OCUPADAS" | "LIVRES" | "A_PEDIR" | "CHAMANDO" | "CONTA" | "PENDENTE";
+type FilterKey = "TODAS" | "OCUPADAS" | "LIVRES" | "A_PEDIR" | "CHAMANDO" | "CONTA" | "PENDENTE" | "RODIZIO";
 
 const FILTERS: { key: FilterKey; label: string; test: (t: TableRow) => boolean }[] = [
   { key: "TODAS", label: "Todas", test: () => true },
@@ -15,6 +15,7 @@ const FILTERS: { key: FilterKey; label: string; test: (t: TableRow) => boolean }
   { key: "CHAMANDO", label: "Chamando", test: (t) => !!t.callWaiterAt },
   { key: "CONTA", label: "Pedindo conta", test: (t) => !!t.requestBillAt },
   { key: "PENDENTE", label: "Pedindo acesso", test: (t) => t.sessionStatus === "PENDENTE" },
+  { key: "RODIZIO", label: "Rodízio aguardando", test: (t) => !!t.pendingRodizioOrderId },
 ];
 
 // Mapeia o slug usado no link do sino de notificação (?filtro=...) pra
@@ -24,6 +25,7 @@ const FILTER_FROM_QUERY: Record<string, FilterKey> = {
   pedindo_acesso: "PENDENTE",
   chamando: "CHAMANDO",
   conta: "CONTA",
+  pedindo_rodizio: "RODIZIO",
 };
 
 export function TableListPanel({

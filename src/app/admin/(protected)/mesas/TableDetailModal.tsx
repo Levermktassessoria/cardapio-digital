@@ -21,6 +21,8 @@ export function TableDetailModal({
   onDeclineSession,
   onResolveCall,
   onReleaseTable,
+  onAcceptRodizio,
+  onDeclineRodizio,
 }: {
   table: TableRow | null;
   onClose: () => void;
@@ -31,11 +33,35 @@ export function TableDetailModal({
   onDeclineSession: (tableId: string) => void;
   onResolveCall: (tableCode: string, type: "WAITER" | "BILL") => void;
   onReleaseTable: (tableId: string) => Promise<{ ok: boolean; error?: string }>;
+  onAcceptRodizio: (orderId: string, tableId: string) => Promise<{ ok: boolean; error?: string }>;
+  onDeclineRodizio: (orderId: string, tableId: string) => Promise<{ ok: boolean; error?: string }>;
 }) {
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const [releaseError, setReleaseError] = useState<string | null>(null);
+  const [rodizioError, setRodizioError] = useState<string | null>(null);
+  const [rodizioPending, setRodizioPending] = useState(false);
 
   if (!table) return null;
+
+  async function handleAcceptRodizio() {
+    if (!table!.pendingRodizioOrderId) return;
+    setRodizioPending(true);
+    setRodizioError(null);
+    const result = await onAcceptRodizio(table!.pendingRodizioOrderId, table!.id);
+    setRodizioPending(false);
+    if (!result.ok) setRodizioError(result.error ?? "Não foi possível aceitar.");
+    else onClose();
+  }
+
+  async function handleDeclineRodizio() {
+    if (!table!.pendingRodizioOrderId) return;
+    setRodizioPending(true);
+    setRodizioError(null);
+    const result = await onDeclineRodizio(table!.pendingRodizioOrderId, table!.id);
+    setRodizioPending(false);
+    if (!result.ok) setRodizioError(result.error ?? "Não foi possível recusar.");
+    else onClose();
+  }
 
   async function handleSetShape(shape: "ROUND" | "SQUARE") {
     if (shape === table!.shape) return;
@@ -120,6 +146,29 @@ export function TableDetailModal({
               >
                 Recusar
               </button>
+            </div>
+          )}
+
+          {table.pendingRodizioOrderId && (
+            <div className="mt-4 rounded-lg bg-purple-50 p-3">
+              <p className="mb-2 text-sm text-purple-800">🍣 Mesa pediu Rodízio — aceitar e liberar?</p>
+              {rodizioError && <p className="mb-2 text-xs text-red-600">{rodizioError}</p>}
+              <div className="flex gap-2">
+                <button
+                  onClick={handleAcceptRodizio}
+                  disabled={rodizioPending}
+                  className="touch-manipulation flex-1 rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-60"
+                >
+                  ✓ Aceitar
+                </button>
+                <button
+                  onClick={handleDeclineRodizio}
+                  disabled={rodizioPending}
+                  className="touch-manipulation flex-1 rounded-lg border px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50 disabled:opacity-60"
+                >
+                  Recusar
+                </button>
+              </div>
             </div>
           )}
 

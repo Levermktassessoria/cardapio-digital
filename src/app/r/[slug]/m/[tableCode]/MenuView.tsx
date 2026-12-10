@@ -74,6 +74,9 @@ export type MenuItemView = {
   dietaryTags: string[];
   tags: MenuTagView[];
   modifierGroups: ModifierGroupView[];
+  // Preenchido quando este produto é a entrada de um nível de Rodízio
+  // Japonês — ver openItem() (intercepta antes do modal normal).
+  rodizioTierMenuId: string | null;
 };
 
 export type Category = {
@@ -102,7 +105,7 @@ type OrderStatusView = {
   status: string;
   createdAt: string;
   totalCents: number;
-  items: { id: string; nameSnapshot: string; quantity: number; status: string }[];
+  items: { id: string; nameSnapshot: string; quantity: number; status: string; isRodizioInclusion: boolean }[];
 };
 
 type CancellationReasonView = { id: string; label: string };
@@ -266,6 +269,21 @@ export function MenuView({
   const sessionRequestIdRef = useRef(0);
   const sessionGateActive = !previewMode && !isStaffOrderTable && sessionStatus !== "ABERTA";
 
+  // Qual nível de Rodízio Japonês está liberado agora pra essa mesa (nulo =
+  // nenhum) — vem do mesmo polling de sessão, atualiza sozinho assim que o
+  // balcão aceita (ver acceptRodizioOrder), sem precisar recarregar a
+  // página. "rodizioView" é o cardápio de peças ABERTO agora (nulo =
+  // mostrando o cardápio normal) — ver openItem()/interceptação abaixo.
+  const [activeRodizioMenuId, setActiveRodizioMenuId] = useState<string | null>(null);
+  const [rodizioView, setRodizioView] = useState<{ menuId: string; menuName: string; categories: Category[] } | null>(
+    null
+  );
+  const [rodizioLoading, setRodizioLoading] = useState(false);
+  // De qual cardápio o item do modal (selectedItem) foi aberto — nulo =
+  // cardápio normal; preenchido = de dentro do cardápio de peças de um
+  // rodízio, pra confirmAddFromModal saber qual preço usar (ver submit).
+  const [selectedItemMenuId, setSelectedItemMenuId] = useState<string | null>(null);
+
   async function loadSessionStatus() {
     const requestId = ++sessionRequestIdRef.current;
     const res = await fetch(`/api/tables/${tableCode}/session`, { cache: "no-store" });
@@ -273,6 +291,19 @@ export function MenuView({
     const data = await res.json();
     if (requestId !== sessionRequestIdRef.current) return; // resposta antiga, descarta
     setSessionStatus(data.sessionStatus);
+    setActiveRodizioMenuId(data.activeRodizioMenuId ?? null);
+  }
+
+  async function openRodizioBrowse(menuId: string) {
+    setRodizioLoading(true);
+    try {
+      const res = await fetch(`/api/rodizio/menu?tableCode=${tableCode}&menuId=${menuId}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      setRodizioView({ menuId, menuName: data.menuName, categories: data.categories });
+    } finally {
+      setRodizioLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -284,8 +315,12 @@ export function MenuView({
   // Enquanto está PENDENTE (esperando o funcionário aprovar pela planta),
   // continua perguntando pro servidor — assim que aprovar, a tela de
   // espera libera sozinha pro cardápio, sem precisar recarregar a página.
+  // Depois de ABERTA, continua pollando (mesma cadência do carrinho/
+  // pedidos logo abaixo) só pra pegar o desbloqueio de Rodízio — a mesa
+  // pode ficar ABERTA por horas sem isso mudar, mas quando o balcão aceita
+  // o pedido de rodízio, precisa aparecer sem o cliente recarregar a página.
   useEffect(() => {
-    if (previewMode || isStaffOrderTable || sessionStatus !== "PENDENTE") return;
+    if (previewMode || isStaffOrderTable || sessionStatus === null) return;
     const interval = setInterval(loadSessionStatus, 3000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -384,8 +419,17 @@ export function MenuView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previewMode, sessionGateActive]);
 
-  function openItem(item: MenuItemView) {
+  function openItem(item: MenuItemView, fromMenuId: string | null = null) {
+    // Produto de entrada de um Rodízio, já liberado pra essa mesa — em vez
+    // do modal normal, abre o cardápio de peças desse nível (nunca quando
+    // selecionado de DENTRO de um cardápio de rodízio, fromMenuId !== null —
+    // uma peça nunca é ela mesma a entrada de outro nível).
+    if (!fromMenuId && item.rodizioTierMenuId && item.rodizioTierMenuId === activeRodizioMenuId) {
+      openRodizioBrowse(item.rodizioTierMenuId);
+      return;
+    }
     setSelectedItem(item);
+    setSelectedItemMenuId(fromMenuId);
     setModalQty(1);
     setModalNotes("");
     setModalSelections({});
@@ -502,6 +546,7 @@ export function MenuView({
           quantity: modalQty,
           notes: modalNotes.trim() || undefined,
           modifierOptionIds,
+          menuId: selectedItemMenuId ?? undefined,
         }),
       });
       if (!res.ok) {
@@ -515,6 +560,7 @@ export function MenuView({
         value: modalUnitPriceCents / 100,
       });
       setSelectedItem(null);
+      setSelectedItemMenuId(null);
       await loadCart(true);
     } finally {
       setAddingToCart(false);
@@ -796,77 +842,122 @@ export function MenuView({
         </div>
       )}
 
-      <LanguageSwitcher lang={lang} available={availableLanguages} onChange={changeLang} />
-
-      <MenuThemedBanner
-        theme={theme}
-        restaurantName={restaurantName}
-        logoUrl={logoUrl ?? null}
-        brandColor={brandColor}
-        address={address}
-        openingHoursText={openingHoursText}
-        fallbackSubtitle={`Mesa: ${tableCode}`}
-        categories={categories}
-        lang={lang}
-        tr={tr}
-        onSeeMenu={() => document.getElementById("menu-start")?.scrollIntoView({ behavior: "smooth" })}
-      />
-
-      <nav
-        id="menu-start"
-        className={`sticky top-0 z-20 flex gap-2 p-2 ${theme ? "" : "border-b"}`}
-        style={stickyChromeStyle}
-      >
-        {/* Pílula preenchida (fundo = cor principal, texto calculado pra
-            sempre contrastar com ELA MESMA) em vez de texto colorido sobre
-            o fundo da página — não importa a combinação de cores do tema,
-            nunca fica ilegível, porque o contraste nunca depende do fundo
-            de fora, só do próprio preenchimento. */}
-        <button
-          className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
-          style={
-            tab === "menu"
-              ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
-              : { color: filterTextColor }
-          }
-          onClick={() => setTab("menu")}
-        >
-          {t(lang, "tab_menu")}
-        </button>
-        <button
-          className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
-          style={
-            tab === "pedidos"
-              ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
-              : { color: filterTextColor }
-          }
-          onClick={() => setTab("pedidos")}
-        >
-          {t(lang, "tab_orders")}
-        </button>
-      </nav>
-
-      {tab === "menu" && (
-        <MenuBrowseGrid
-          theme={theme}
-          brandColor={brandColor}
-          categories={categories}
-          featuredGroups={featuredGroups}
-          lang={lang}
-          tr={tr}
-          onItemSelect={openItem}
-          embedded={embedded}
-        >
-          {googleReviewUrl && (
-            <a
-              href={`/r/${restaurantSlug}/avaliar`}
-              className="block rounded-xl border border-dashed p-4 text-center text-sm text-neutral-600"
-            >
-              {t(lang, "review_cta")}
-            </a>
-          )}
-        </MenuBrowseGrid>
+      {rodizioLoading && !rodizioView && (
+        <div className="flex min-h-[40vh] items-center justify-center">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900" />
+        </div>
       )}
+
+      {rodizioView ? (
+        <>
+          <MenuThemedBanner
+            theme={theme}
+            restaurantName={rodizioView.menuName}
+            logoUrl={logoUrl ?? null}
+            brandColor={brandColor}
+            fallbackSubtitle="Rodízio"
+            categories={rodizioView.categories}
+            lang={lang}
+            tr={tr}
+            onSeeMenu={() => document.getElementById("menu-start")?.scrollIntoView({ behavior: "smooth" })}
+          />
+          <nav
+            id="menu-start"
+            className={`sticky top-0 z-20 flex gap-2 p-2 ${theme ? "" : "border-b"}`}
+            style={stickyChromeStyle}
+          >
+            <button
+              className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
+              style={{ color: filterTextColor }}
+              onClick={() => setRodizioView(null)}
+            >
+              ← Voltar pro cardápio
+            </button>
+          </nav>
+          <MenuBrowseGrid
+            theme={theme}
+            brandColor={brandColor}
+            categories={rodizioView.categories}
+            featuredGroups={[]}
+            lang={lang}
+            tr={tr}
+            onItemSelect={(item) => openItem(item, rodizioView.menuId)}
+            embedded={embedded}
+          />
+        </>
+      ) : (
+        <>
+          <LanguageSwitcher lang={lang} available={availableLanguages} onChange={changeLang} />
+
+          <MenuThemedBanner
+            theme={theme}
+            restaurantName={restaurantName}
+            logoUrl={logoUrl ?? null}
+            brandColor={brandColor}
+            address={address}
+            openingHoursText={openingHoursText}
+            fallbackSubtitle={`Mesa: ${tableCode}`}
+            categories={categories}
+            lang={lang}
+            tr={tr}
+            onSeeMenu={() => document.getElementById("menu-start")?.scrollIntoView({ behavior: "smooth" })}
+          />
+
+          <nav
+            id="menu-start"
+            className={`sticky top-0 z-20 flex gap-2 p-2 ${theme ? "" : "border-b"}`}
+            style={stickyChromeStyle}
+          >
+            {/* Pílula preenchida (fundo = cor principal, texto calculado pra
+                sempre contrastar com ELA MESMA) em vez de texto colorido sobre
+                o fundo da página — não importa a combinação de cores do tema,
+                nunca fica ilegível, porque o contraste nunca depende do fundo
+                de fora, só do próprio preenchimento. */}
+            <button
+              className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
+              style={
+                tab === "menu"
+                  ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
+                  : { color: filterTextColor }
+              }
+              onClick={() => setTab("menu")}
+            >
+              {t(lang, "tab_menu")}
+            </button>
+            <button
+              className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
+              style={
+                tab === "pedidos"
+                  ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
+                  : { color: filterTextColor }
+              }
+              onClick={() => setTab("pedidos")}
+            >
+              {t(lang, "tab_orders")}
+            </button>
+          </nav>
+
+          {tab === "menu" && (
+            <MenuBrowseGrid
+              theme={theme}
+              brandColor={brandColor}
+              categories={categories}
+              featuredGroups={featuredGroups}
+              lang={lang}
+              tr={tr}
+              onItemSelect={openItem}
+              embedded={embedded}
+            >
+              {googleReviewUrl && (
+                <a
+                  href={`/r/${restaurantSlug}/avaliar`}
+                  className="block rounded-xl border border-dashed p-4 text-center text-sm text-neutral-600"
+                >
+                  {t(lang, "review_cta")}
+                </a>
+              )}
+            </MenuBrowseGrid>
+          )}
 
       {tab === "pedidos" && (
         <main className="space-y-3 p-4">
@@ -907,12 +998,16 @@ export function MenuView({
                 </span>
               </div>
               <ul className="mt-2 text-sm text-neutral-600">
-                {order.items.map((item) => (
-                  <li key={item.id} className={item.status === "CANCELLED" ? "text-neutral-400 line-through" : undefined}>
-                    {item.quantity}x {item.nameSnapshot}
-                    {item.status === "CANCELLED" && " (cancelado)"}
-                  </li>
-                ))}
+                {/* peças inclusas no Rodízio não aparecem aqui — já estão
+                    cobertas pelo valor do próprio produto "Rodízio" */}
+                {order.items
+                  .filter((item) => !item.isRodizioInclusion)
+                  .map((item) => (
+                    <li key={item.id} className={item.status === "CANCELLED" ? "text-neutral-400 line-through" : undefined}>
+                      {item.quantity}x {item.nameSnapshot}
+                      {item.status === "CANCELLED" && " (cancelado)"}
+                    </li>
+                  ))}
               </ul>
               <div className="mt-2 flex items-center justify-between">
                 {order.status === "RECEIVED" || order.status === "PENDING_CONFIRMATION" ? (
@@ -927,6 +1022,8 @@ export function MenuView({
             </div>
           ))}
         </main>
+      )}
+        </>
       )}
 
       {cancelFlow &&

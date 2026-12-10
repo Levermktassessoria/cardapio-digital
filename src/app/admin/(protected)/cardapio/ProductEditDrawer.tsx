@@ -17,6 +17,7 @@ import {
   setItemTags,
   toggleItemAvailability,
 } from "@/lib/actions/menu";
+import { setItemRodizioTier } from "@/lib/actions/menus";
 import { ModifierGroupsPanel } from "./ModifierGroupsPanel";
 import { MenuTagsPanel } from "./MenuTagsPanel";
 import { ItemMenusPanel } from "./ItemMenusPanel";
@@ -37,6 +38,7 @@ export type ProductItem = {
   discountType: string | null;
   discountValue: number | null;
   modifierGroupCount: number;
+  rodizioTierMenuId?: string | null;
 };
 
 export function ProductEditDrawer({
@@ -45,6 +47,7 @@ export function ProductEditDrawer({
   menuId,
   environments,
   featuredGroups,
+  rodizioTiers = [],
   onClose,
 }: {
   item: ProductItem | null;
@@ -52,6 +55,7 @@ export function ProductEditDrawer({
   menuId: string;
   environments: { id: string; name: string }[];
   featuredGroups: { id: string; name: string }[];
+  rodizioTiers?: { id: string; name: string }[];
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -69,6 +73,8 @@ export function ProductEditDrawer({
   const [discountValue, setDiscountValue] = useState(
     item?.discountType === "PERCENT" ? String(item.discountValue ?? "") : item?.discountValue ? (item.discountValue / 100).toFixed(2) : ""
   );
+  const [rodizioTierMenuId, setRodizioTierMenuId] = useState(item?.rodizioTierMenuId ?? null);
+  const [rodizioTierError, setRodizioTierError] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState(item?.imageUrl ?? null);
   const [modelGlbUrl, setModelGlbUrl] = useState(item?.modelGlbUrl ?? null);
   const [modelUsdzUrl, setModelUsdzUrl] = useState(item?.modelUsdzUrl ?? null);
@@ -182,6 +188,21 @@ export function ProductEditDrawer({
     setCurrent({ ...current, featuredGroupId });
     await setItemFeaturedGroup(current.id, featuredGroupId);
     router.refresh();
+  }
+
+  async function changeRodizioTier(value: string) {
+    if (!current) return;
+    const nextMenuId = value || null;
+    const previous = rodizioTierMenuId;
+    setRodizioTierMenuId(nextMenuId);
+    setRodizioTierError(null);
+    try {
+      await setItemRodizioTier(current.id, nextMenuId);
+      router.refresh();
+    } catch (e) {
+      setRodizioTierMenuId(previous);
+      setRodizioTierError(e instanceof Error ? e.message : "Não foi possível vincular.");
+    }
   }
 
   async function onFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
@@ -478,6 +499,34 @@ export function ProductEditDrawer({
                   ))}
                 </select>
               </div>
+
+              {rodizioTiers.length > 0 && (
+                <div>
+                  <label className="mb-1 block text-sm text-neutral-600">
+                    Produto de entrada de um nível de rodízio
+                  </label>
+                  <select
+                    value={rodizioTierMenuId ?? ""}
+                    onChange={(e) => changeRodizioTier(e.target.value)}
+                    className={`w-full rounded-lg border px-3 py-2 text-sm ${
+                      rodizioTierMenuId ? "border-amber-500 text-amber-700" : "text-neutral-600"
+                    }`}
+                  >
+                    <option value="">Nenhum (produto normal)</option>
+                    {rodizioTiers.map((tier) => (
+                      <option key={tier.id} value={tier.id}>
+                        {tier.name}
+                      </option>
+                    ))}
+                  </select>
+                  {rodizioTierError && <p className="mt-1 text-xs text-red-600">{rodizioTierError}</p>}
+                  {rodizioTierMenuId && (
+                    <p className="mt-1 text-xs text-neutral-500">
+                      Ao ser pedido, libera o cardápio de peças desse nível pra mesa (depois do balcão aceitar).
+                    </p>
+                  )}
+                </div>
+              )}
 
               <button
                 onClick={toggleAvailable}

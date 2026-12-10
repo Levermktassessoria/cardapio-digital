@@ -9,10 +9,10 @@ export const revalidate = 0;
 export async function GET(req: NextRequest, { params }: { params: { tableCode: string } }) {
   const table = await prisma.table.findUnique({
     where: { code: params.tableCode },
-    select: { sessionStatus: true },
+    select: { sessionStatus: true, activeRodizioMenuId: true },
   });
   if (!table) {
     return NextResponse.json({ error: "Mesa não encontrada" }, { status: 404 });
   }
-  return NextResponse.json({ sessionStatus: table.sessionStatus });
+  return NextResponse.json({ sessionStatus: table.sessionStatus, activeRodizioMenuId: table.activeRodizioMenuId });
 }

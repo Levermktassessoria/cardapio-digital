@@ -48,7 +48,7 @@ export function NovoCardapioForm() {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="ex: Rodízio"
+            placeholder="ex: Combos"
             className="w-full rounded-lg border px-3 py-2 text-sm"
           />
         </div>

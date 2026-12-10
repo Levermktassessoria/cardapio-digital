@@ -12,8 +12,8 @@ export default async function NovoCardapioPage() {
       <div>
         <h1 className="text-xl font-semibold">Novo cardápio</h1>
         <p className="mt-1 text-sm text-neutral-500">
-          Cria um agrupamento novo de produtos (pensando, por exemplo, no Rodízio) — por enquanto é só
-          organização dentro do admin, ainda sem tela pública própria.
+          Cria um agrupamento novo de produtos — por enquanto é só organização dentro do admin, ainda
+          sem tela pública própria. Pra Rodízio Japonês, use &quot;Rodízio japonês&quot; no menu Cardápio.
         </p>
       </div>
       <NovoCardapioForm />
