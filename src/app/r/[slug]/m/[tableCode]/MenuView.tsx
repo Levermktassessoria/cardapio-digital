@@ -270,11 +270,14 @@ export function MenuView({
   const sessionGateActive = !previewMode && !isStaffOrderTable && sessionStatus !== "ABERTA";
 
   // Qual nível de Rodízio Japonês está liberado agora pra essa mesa (nulo =
-  // nenhum) — vem do mesmo polling de sessão, atualiza sozinho assim que o
-  // balcão aceita (ver acceptRodizioOrder), sem precisar recarregar a
-  // página. "rodizioView" é o cardápio de peças ABERTO agora (nulo =
-  // mostrando o cardápio normal) — ver openItem()/interceptação abaixo.
+  // nenhum) e qual está esperando aprovação — vêm do mesmo polling de
+  // sessão, atualizam sozinhos assim que o balcão aceita (ver
+  // acceptRodizioOrder), sem precisar recarregar a página. "rodizioView" é
+  // o cardápio de peças ABERTO agora (nulo = mostrando o cardápio normal)
+  // — pode ser navegado independente de liberado/pendente/nenhum dos dois,
+  // só o ENVIO do pedido depende do estado (ver submitOrder).
   const [activeRodizioMenuId, setActiveRodizioMenuId] = useState<string | null>(null);
+  const [pendingRodizioMenuId, setPendingRodizioMenuId] = useState<string | null>(null);
   const [rodizioView, setRodizioView] = useState<{ menuId: string; menuName: string; categories: Category[] } | null>(
     null
   );
@@ -283,6 +286,11 @@ export function MenuView({
   // cardápio normal; preenchido = de dentro do cardápio de peças de um
   // rodízio, pra confirmAddFromModal saber qual preço usar (ver submit).
   const [selectedItemMenuId, setSelectedItemMenuId] = useState<string | null>(null);
+  // "Dar início ao rodízio" — quantas pessoas + estado de envio do pedido
+  // de início (ver requestRodizioStart).
+  const [rodizioPeopleCount, setRodizioPeopleCount] = useState(1);
+  const [rodizioStarting, setRodizioStarting] = useState(false);
+  const [rodizioStartError, setRodizioStartError] = useState<string | null>(null);
 
   async function loadSessionStatus() {
     const requestId = ++sessionRequestIdRef.current;
@@ -292,6 +300,28 @@ export function MenuView({
     if (requestId !== sessionRequestIdRef.current) return; // resposta antiga, descarta
     setSessionStatus(data.sessionStatus);
     setActiveRodizioMenuId(data.activeRodizioMenuId ?? null);
+    setPendingRodizioMenuId(data.pendingRodizioMenuId ?? null);
+  }
+
+  async function requestRodizioStart(menuId: string) {
+    if (rodizioStarting) return;
+    setRodizioStarting(true);
+    setRodizioStartError(null);
+    try {
+      const res = await fetch("/api/rodizio/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tableCode, menuId, peopleCount: rodizioPeopleCount }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setRodizioStartError(data?.error ?? "Não foi possível pedir o início do rodízio.");
+        return;
+      }
+      setPendingRodizioMenuId(menuId);
+    } finally {
+      setRodizioStarting(false);
+    }
   }
 
   async function openRodizioBrowse(menuId: string) {
@@ -420,14 +450,10 @@ export function MenuView({
   }, [previewMode, sessionGateActive]);
 
   function openItem(item: MenuItemView, fromMenuId: string | null = null) {
-    // Produto de entrada de um Rodízio, já liberado pra essa mesa — em vez
-    // do modal normal, abre o cardápio de peças desse nível (nunca quando
-    // selecionado de DENTRO de um cardápio de rodízio, fromMenuId !== null —
-    // uma peça nunca é ela mesma a entrada de outro nível).
-    if (!fromMenuId && item.rodizioTierMenuId && item.rodizioTierMenuId === activeRodizioMenuId) {
-      openRodizioBrowse(item.rodizioTierMenuId);
-      return;
-    }
+    // Produto de entrada de um Rodízio abre o modal normal igual qualquer
+    // prato (nome/descrição/preço) — o rodapé do modal é que troca pra um
+    // botão "Ver cardápio do rodízio" em vez de "Adicionar" quando
+    // item.rodizioTierMenuId estiver preenchido (ver render do modal).
     setSelectedItem(item);
     setSelectedItemMenuId(fromMenuId);
     setModalQty(1);
@@ -603,15 +629,18 @@ export function MenuView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tableCode }),
       });
-      if (!res.ok) throw new Error("Falha ao enviar pedido");
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? "Falha ao enviar pedido");
+      }
       trackOrderPlaced({ value: cartTotalCents / 100, currency: "EUR" });
       setConfirmation("Pedido enviado! Acompanhe em \"Meus pedidos\".");
       setCartItems([]);
       setCartStep("closed");
       setTab("pedidos");
       await loadOrders();
-    } catch {
-      setConfirmation("Não foi possível enviar o pedido. Tente novamente.");
+    } catch (e) {
+      setConfirmation(e instanceof Error ? e.message : "Não foi possível enviar o pedido. Tente novamente.");
       setCartStep("review");
     } finally {
       setSubmitting(false);
@@ -874,6 +903,49 @@ export function MenuView({
               ← Voltar pro cardápio
             </button>
           </nav>
+
+          {activeRodizioMenuId !== rodizioView.menuId && (
+            <div className="m-3 rounded-xl border p-4" style={{ backgroundColor: theme ? undefined : "#fafafa" }}>
+              {pendingRodizioMenuId === rodizioView.menuId ? (
+                <div className="flex items-center gap-3">
+                  <div className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900" />
+                  <p className="text-sm text-neutral-600">Aguardando o restaurante liberar o rodízio...</p>
+                </div>
+              ) : (
+                <>
+                  <p className="mb-2 text-sm font-medium text-neutral-900">
+                    Pode ver as peças à vontade — pra pedir, dê início ao rodízio primeiro.
+                  </p>
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm text-neutral-600">Quantas pessoas?</span>
+                    <button
+                      onClick={() => setRodizioPeopleCount((n) => Math.max(1, n - 1))}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border text-neutral-700"
+                    >
+                      −
+                    </button>
+                    <span className="w-5 text-center font-medium">{rodizioPeopleCount}</span>
+                    <button
+                      onClick={() => setRodizioPeopleCount((n) => n + 1)}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border text-neutral-700"
+                    >
+                      +
+                    </button>
+                  </div>
+                  {rodizioStartError && <p className="mt-2 text-xs text-red-600">{rodizioStartError}</p>}
+                  <button
+                    onClick={() => requestRodizioStart(rodizioView.menuId)}
+                    disabled={rodizioStarting}
+                    className="mt-3 w-full rounded-lg py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                    style={{ backgroundColor: accentColor }}
+                  >
+                    {rodizioStarting ? "Enviando..." : `Dar início ao ${rodizioView.menuName}`}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
           <MenuBrowseGrid
             theme={theme}
             brandColor={brandColor}
@@ -1399,6 +1471,20 @@ export function MenuView({
                 )}
               </div>
 
+              {selectedItem.rodizioTierMenuId ? (
+                <button
+                  onClick={() => {
+                    const menuId = selectedItem.rodizioTierMenuId!;
+                    setSelectedItem(null);
+                    openRodizioBrowse(menuId);
+                  }}
+                  className="mt-4 w-full rounded-xl py-3 font-semibold text-white"
+                  style={{ backgroundColor: accentColor }}
+                >
+                  Ver cardápio do rodízio
+                </button>
+              ) : (
+                <>
               {selectedItem.modifierGroups.length > 0 && (
                 <div className="mt-4 space-y-4 border-t pt-4">
                   {selectedItem.modifierGroups.map((group) => (
@@ -1499,6 +1585,8 @@ export function MenuView({
               >
                 {addingToCart ? t(lang, "sending") : `${t(lang, "add_button")} · ${formatCents(modalUnitPriceCents * modalQty)}`}
               </button>
+              </>
+              )}
             </div>
           </div>
         </div>

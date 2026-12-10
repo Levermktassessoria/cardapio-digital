@@ -78,16 +78,26 @@ export async function POST(req: NextRequest) {
 
   const totalCents = cart.items.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0);
 
-  // Produto de entrada de um nível de Rodízio no carrinho — precisa da
-  // aprovação do balcão antes de qualquer coisa (nem vai pra cozinha ainda),
-  // mesmo mecanismo de AWAITING_TAKEAWAY_APPROVAL. Tem prioridade sobre a
-  // checagem de quantidade anômala (não é um pedido suspeito, é um produto
-  // conhecido que sempre passa por aprovação).
-  const hasRodizioEntry = cart.items.some((item) => item.menuItem.rodizioTierMenuId);
+  // O produto de entrada de um nível de Rodízio nunca entra no carrinho
+  // compartilhado (ver POST /api/rodizio/start — é um fluxo à parte, com
+  // aprovação igual a "pedir acesso à mesa"). O que PODE estar aqui são
+  // peças de um nível já liberado — se alguma vier de um nível que ainda
+  // não foi liberado pra essa mesa (cliente não deu início, ou ainda está
+  // aguardando aprovação), bloqueia aqui: é a única trava de verdade antes
+  // de ir pra cozinha (o cardápio de peças em si sempre pode ser navegado).
+  const lockedRodizioItem = cart.items.find(
+    (item) => item.menuId && item.menu?.kind === "RODIZIO" && item.menuId !== table.activeRodizioMenuId
+  );
+  if (lockedRodizioItem) {
+    return NextResponse.json(
+      { error: `Dê início ao rodízio "${lockedRodizioItem.menu!.name}" antes de enviar essas peças.` },
+      { status: 403 }
+    );
+  }
 
   // Pedido do próprio balcão (ex.: catering de 10 coxinhas no caixa) nunca
   // passa por essa checagem — só pedido vindo de verdade do QR do cliente.
-  const needsConfirmation = !table.isStaffOrderTable && !hasRodizioEntry && isAnomalousCart(cart.items);
+  const needsConfirmation = !table.isStaffOrderTable && isAnomalousCart(cart.items);
 
   const order = await prisma.order.create({
     data: {
@@ -96,11 +106,7 @@ export async function POST(req: NextRequest) {
       destination,
       notes,
       totalCents,
-      ...(hasRodizioEntry
-        ? { status: "AWAITING_RODIZIO_APPROVAL" }
-        : needsConfirmation
-          ? { status: "PENDING_CONFIRMATION" }
-          : {}),
+      ...(needsConfirmation ? { status: "PENDING_CONFIRMATION" } : {}),
       items: {
         create: cart.items.map((item) => ({
           menuItemId: item.menuItemId,

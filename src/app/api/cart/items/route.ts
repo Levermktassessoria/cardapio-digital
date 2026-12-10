@@ -45,6 +45,12 @@ export async function POST(req: NextRequest) {
   if (!menuItem) {
     return NextResponse.json({ error: "Item indisponível" }, { status: 400 });
   }
+  // Produto de entrada de um nível de Rodízio nunca vai pro carrinho — ele
+  // só libera o nível via POST /api/rodizio/start. A UI nunca leva aqui
+  // pra esse item, isso é só a trava de verdade no servidor.
+  if (menuItem.rodizioTierMenuId) {
+    return NextResponse.json({ error: "Esse produto não pode ser adicionado ao carrinho." }, { status: 400 });
+  }
 
   // confere cada grupo ligado a este prato: obrigatório precisa ter escolha,
   // "só uma opção" não pode vir com mais de uma marcada — nunca confia só no

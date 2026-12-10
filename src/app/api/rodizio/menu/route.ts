@@ -4,10 +4,11 @@ import { prisma } from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-// Cardápio de peças de um nível de Rodízio Japonês — só libera se a mesa
-// tiver sido aprovada pelo balcão pra ESSE nível específico
-// (Table.activeRodizioMenuId), mesmo critério de segurança do resto do
-// fluxo público (nunca confia só na tela, sempre reconfere no servidor).
+// Cardápio de peças de um nível de Rodízio Japonês — sempre pode ser
+// navegado (ver descrições, fotos, preços), mesmo sem o rodízio liberado
+// ainda pra essa mesa — a trava de verdade é só no ENVIO do pedido (ver
+// POST /api/cart/submit), não na navegação. Isso é proposital: o cliente
+// pode olhar o cardápio de peças antes de decidir dar início ao rodízio.
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const tableCode = searchParams.get("tableCode");
@@ -19,9 +20,6 @@ export async function GET(req: NextRequest) {
   const table = await prisma.table.findUnique({ where: { code: tableCode } });
   if (!table) {
     return NextResponse.json({ error: "Mesa não encontrada" }, { status: 404 });
-  }
-  if (table.activeRodizioMenuId !== menuId) {
-    return NextResponse.json({ error: "Esse rodízio ainda não foi liberado pra essa mesa" }, { status: 403 });
   }
 
   const menu = await prisma.menu.findFirst({
