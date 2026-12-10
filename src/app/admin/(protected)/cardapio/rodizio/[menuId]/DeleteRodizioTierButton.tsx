@@ -14,15 +14,14 @@ export function DeleteRodizioTierButton({ menuId, menuName }: { menuId: string; 
   async function remove() {
     setPending(true);
     setError(null);
-    try {
-      await deleteRodizioTier(menuId);
-      router.push("/admin/cardapio/rodizio");
-      router.refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível apagar o nível.");
-    } finally {
-      setPending(false);
+    const result = await deleteRodizioTier(menuId);
+    setPending(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
     }
+    router.push("/admin/cardapio/rodizio");
+    router.refresh();
   }
 
   return (

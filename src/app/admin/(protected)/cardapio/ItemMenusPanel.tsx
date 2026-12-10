@@ -24,6 +24,7 @@ function centsToEuros(cents: number | null) {
 export function ItemMenusPanel({ menuItemId, onClose }: { menuItemId: string; onClose: () => void }) {
   const [menus, setMenus] = useState<MenuRow[] | null>(null);
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const [rodizioError, setRodizioError] = useState<string | null>(null);
 
   async function load() {
     const data = await listMenusForItem(menuItemId);
@@ -48,7 +49,9 @@ export function ItemMenusPanel({ menuItemId, onClose }: { menuItemId: string; on
     const priceOverrideEuros = patch.priceOverrideEuros ?? priceDrafts[menu.id] ?? "";
     setMenus((prev) => prev?.map((m) => (m.id === menu.id ? { ...m, isIncludedInTier, attached: true } : m)) ?? null);
     setPriceDrafts((prev) => ({ ...prev, [menu.id]: priceOverrideEuros }));
-    await setRodizioItemLink(menuItemId, menu.id, { attach: true, isIncludedInTier, priceOverrideEuros });
+    setRodizioError(null);
+    const result = await setRodizioItemLink(menuItemId, menu.id, { attach: true, isIncludedInTier, priceOverrideEuros });
+    if (!result.ok) setRodizioError(result.error);
   }
 
   return (
@@ -64,6 +67,7 @@ export function ItemMenusPanel({ menuItemId, onClose }: { menuItemId: string; on
           <p className="mb-3 text-xs text-neutral-500">
             Em quais cardápios esse prato aparece — pode estar em um, vários ou todos.
           </p>
+          {rodizioError && <p className="mb-3 text-sm text-red-600">{rodizioError}</p>}
           {menus === null && <p className="text-sm text-neutral-400">Carregando...</p>}
           <div className="space-y-2">
             {menus?.map((menu) =>

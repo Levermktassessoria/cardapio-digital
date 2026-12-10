@@ -63,27 +63,25 @@ export function RodizioSettingsClient({
 
     async function createTier() {
       setPending(true);
-      try {
-        const menuId = await createRodizioTier(trimmed);
-        router.push(`/admin/cardapio/rodizio/${menuId}`);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Não foi possível criar o nível.");
-      } finally {
-        setPending(false);
+      const result = await createRodizioTier(trimmed);
+      setPending(false);
+      if (!result.ok) {
+        setError(result.error);
+        return;
       }
+      router.push(`/admin/cardapio/rodizio/${result.menuId}`);
     }
   }
 
   async function removeTier(tierId: string) {
     setDeletingId(tierId);
-    try {
-      await deleteRodizioTier(tierId);
-      router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não foi possível apagar o nível.");
-    } finally {
-      setDeletingId(null);
+    const result = await deleteRodizioTier(tierId);
+    setDeletingId(null);
+    if (!result.ok) {
+      setError(result.error);
+      return;
     }
+    router.refresh();
   }
 
   return (

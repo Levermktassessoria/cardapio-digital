@@ -196,13 +196,13 @@ export function ProductEditDrawer({
     const previous = rodizioTierMenuId;
     setRodizioTierMenuId(nextMenuId);
     setRodizioTierError(null);
-    try {
-      await setItemRodizioTier(current.id, nextMenuId);
-      router.refresh();
-    } catch (e) {
+    const result = await setItemRodizioTier(current.id, nextMenuId);
+    if (!result.ok) {
       setRodizioTierMenuId(previous);
-      setRodizioTierError(e instanceof Error ? e.message : "Não foi possível vincular.");
+      setRodizioTierError(result.error);
+      return;
     }
+    router.refresh();
   }
 
   async function onFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
