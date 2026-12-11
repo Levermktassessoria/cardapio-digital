@@ -703,6 +703,10 @@ model MenuItemViewEvent {
   menuItemId String
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
   viewedAt   DateTime @default(now())
+  // Nulo = cardápio de mesa (como sempre foi). "TAKEAWAY" = visualização no
+  // cardápio de takeaway — precisa pra separar "mais vistos" por canal no
+  // dashboard (antes só o de mesa gravava evento aqui).
+  channel    String?
 
   @@index([menuItemId, viewedAt])
 }

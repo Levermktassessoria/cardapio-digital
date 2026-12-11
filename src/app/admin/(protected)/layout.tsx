@@ -1,4 +1,19 @@
 import Link from "next/link";
+import {
+  LayoutDashboard,
+  ClipboardList,
+  UtensilsCrossed,
+  Package,
+  Tag,
+  Grid3x3,
+  ShoppingBag,
+  Star,
+  Settings,
+  UserCircle,
+  Users,
+  History,
+  type LucideIcon,
+} from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireSession, requireRestaurantSession, getAllStaffPermissions, type Feature } from "@/lib/session";
 import { listSwitchableRestaurants } from "@/lib/actions/account";
@@ -7,7 +22,25 @@ import { NotificationBell } from "./NotificationBell";
 import { RestaurantSwitcher } from "@/components/RestaurantSwitcher";
 import { ClientRestaurantPicker } from "@/components/ClientRestaurantPicker";
 import { PermissionErrorToast } from "@/components/PermissionErrorToast";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { AdminSidebarNavItem } from "./AdminSidebarNavItem";
+
+// Um ícone por item de topo (lucide-react — nunca os ícones da referência
+// do Behance, ver replica/design/recon-visual-sarie.md). Chave = href.
+const NAV_ICON: Record<string, LucideIcon> = {
+  "/admin": LayoutDashboard,
+  "/admin/pedidos": ClipboardList,
+  "/admin/cardapio": UtensilsCrossed,
+  "/admin/ambientes": Package,
+  "/admin/promocoes": Tag,
+  "/admin/mesas": Grid3x3,
+  "/admin/encomendas": ShoppingBag,
+  "/admin/avaliacoes": Star,
+  "/admin/configuracoes": Settings,
+  "/admin/conta": UserCircle,
+  "/admin/equipe": Users,
+  "/admin/historico": History,
+};
 
 // `feature` ausente = sempre visível pra qualquer sessão autenticada
 // (hoje só "Minha conta", autoatendimento, fora da matriz de cargos).
@@ -191,26 +224,27 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   ];
 
   return (
-    <div className="min-h-screen bg-neutral-50">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-white px-4 py-3">
+    <div className="min-h-screen bg-bg">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-4 py-3">
         <div>
           {headerTitle}
           <div className="mt-1 flex items-center gap-2">{restaurantSwitcherOrPicker}</div>
         </div>
         <div className="flex items-center gap-3">
+          <ThemeToggle />
           {bellRestaurantId && <NotificationBell restaurantId={bellRestaurantId} />}
-          <span className="text-xs text-neutral-500">{email}</span>
+          <span className="text-xs text-text-muted">{email}</span>
           <SignOutButton />
         </div>
       </header>
-      <nav className="flex overflow-x-auto border-b bg-white md:hidden">
+      <nav className="flex overflow-x-auto border-b border-border bg-surface md:hidden">
         {NAV.map((item) => (
-          <Link key={item.href} href={item.href} className="shrink-0 px-3 py-2 text-sm text-neutral-700">
+          <Link key={item.href} href={item.href} className="shrink-0 px-3 py-2 text-sm text-text">
             {item.label}
           </Link>
         ))}
         {NAV.flatMap((item) => (item.children ?? []).filter((c) => c.href !== item.href)).map((child) => (
-          <Link key={child.href} href={child.href} className="shrink-0 px-3 py-2 text-sm text-neutral-500">
+          <Link key={child.href} href={child.href} className="shrink-0 px-3 py-2 text-sm text-text-muted">
             ↳ {child.label}
           </Link>
         ))}
@@ -220,20 +254,22 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             href={item.href}
             target="_blank"
             rel="noreferrer"
-            className="shrink-0 px-3 py-2 text-sm text-neutral-700"
+            className="shrink-0 px-3 py-2 text-sm text-text"
           >
             {item.label}
           </a>
         ))}
       </nav>
       <div className="flex">
-        <nav className="hidden w-48 shrink-0 border-r bg-white p-3 md:block">
+        {/* Sidebar sempre escura nos dois modos (pedido explícito) — ver
+            replica/design/components.md "Sidebar". */}
+        <nav className="hidden w-56 shrink-0 bg-sidebar p-3 md:block">
           {NAV.map((item) => (
-            <AdminSidebarNavItem key={item.href} item={item} />
+            <AdminSidebarNavItem key={item.href} item={item} icon={NAV_ICON[item.href]} />
           ))}
           {kitchenScreens.length > 0 && (
             <>
-              <p className="mb-1 mt-4 px-3 text-xs font-medium uppercase text-neutral-400">
+              <p className="mb-1 mt-4 px-3 text-xs font-medium uppercase text-sidebar-text-muted">
                 Telas pra deixar abertas
               </p>
               {kitchenScreens.map((item) => (
@@ -242,7 +278,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                   href={item.href}
                   target="_blank"
                   rel="noreferrer"
-                  className="block rounded-lg px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-100"
+                  className="block rounded-lg px-3 py-2 text-sm text-sidebar-text-muted hover:bg-white/10 hover:text-sidebar-text"
                 >
                   {item.label}
                 </a>

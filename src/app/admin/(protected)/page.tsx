@@ -1,3 +1,4 @@
+import { ClipboardList, Wallet, Clock, XCircle, Timer, Eye, TrendingDown, Ban } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { formatCents } from "@/lib/money";
@@ -10,7 +11,11 @@ import {
 } from "@/lib/order-analytics";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { SalesCalendarChart } from "@/components/SalesCalendarChart";
+import { HourHistogramChart } from "@/components/HourHistogramChart";
 import { getCancellationReasonStats } from "@/lib/actions/cancellation-reasons";
+import { Card } from "@/components/ui/Card";
+import { StatCard } from "@/components/ui/StatCard";
+import { Table, TableHeaderRow, TableHeaderCell, TableRow, TableCell } from "@/components/ui/Table";
 
 export default async function DashboardPage({
   searchParams,
@@ -20,7 +25,6 @@ export default async function DashboardPage({
   const { restaurantId } = await getRestaurantFilter();
   if (restaurantId) await requireFeaturePage("dashboard", "/admin/conta");
   const restaurant = restaurantId ? await prisma.restaurant.findUnique({ where: { id: restaurantId } }) : null;
-  const brandColor = restaurant?.brandColor ?? "#171717";
   const timezone = restaurant?.timezone ?? "Europe/Lisbon";
   const scope = restaurantId ? { restaurantId } : {};
   const { fromStr, toStr, fromDate, toDate } = parseDateRangeParams(searchParams.from, searchParams.to);
@@ -210,73 +214,119 @@ export default async function DashboardPage({
     .sort((a, b) => a.rate - b.rate)
     .slice(0, 6);
 
+  // ---------------------------------------------------------------------
+  // Takeaway — mesmas métricas, só que separadas por canal (orderType),
+  // igual o salão já tinha, só que o salão nunca distinguiu takeaway antes.
+  // ---------------------------------------------------------------------
+  const takeawayScope = { ...scope, orderType: "TAKEAWAY" as const };
+  const [twOrders, twSoldByItem, twViewsByItem] = await Promise.all([
+    prisma.order.findMany({
+      where: { ...takeawayScope, createdAt: { gte: fromDate, lte: toDate } },
+      select: { status: true, totalCents: true, createdAt: true },
+    }),
+    prisma.orderItem.groupBy({
+      by: ["menuItemId", "nameSnapshot"],
+      where: { order: { ...takeawayScope, createdAt: { gte: fromDate, lte: toDate } } },
+      _sum: { quantity: true },
+    }),
+    prisma.menuItemViewEvent.groupBy({
+      by: ["menuItemId"],
+      where: { menuItem: { ...scope }, channel: "TAKEAWAY", viewedAt: { gte: fromDate, lte: toDate } },
+      _count: { _all: true },
+    }),
+  ]);
+  const twCancellationReasonStats = restaurantId
+    ? await getCancellationReasonStats(restaurantId, fromDate, toDate, "TAKEAWAY")
+    : [];
+
+  const twSoldById = new Map(twSoldByItem.map((s) => [s.menuItemId, s._sum.quantity ?? 0]));
+  const twValidOrders = twOrders.filter((o) => o.status !== "CANCELLED");
+  const twCancelledCount = twOrders.length - twValidOrders.length;
+  const twCancelRate = twOrders.length > 0 ? (twCancelledCount / twOrders.length) * 100 : 0;
+  const twRevenueCents = twValidOrders.reduce((sum, o) => sum + o.totalCents, 0);
+
+  const twTopSold = [...twSoldByItem].sort((a, b) => (b._sum.quantity ?? 0) - (a._sum.quantity ?? 0)).slice(0, 5);
+  const twLeastSold = menuItems
+    .map((item) => ({ id: item.id, name: item.name, sold: twSoldById.get(item.id) ?? 0 }))
+    .sort((a, b) => a.sold - b.sold)
+    .slice(0, 5);
+
+  const twTopViewed = [...twViewsByItem]
+    .sort((a, b) => b._count._all - a._count._all)
+    .slice(0, 5)
+    .map((v) => {
+      const views = v._count._all;
+      const sold = twSoldById.get(v.menuItemId) ?? 0;
+      return {
+        id: v.menuItemId,
+        name: nameById.get(v.menuItemId) ?? "—",
+        views,
+        sold,
+        conversion: views > 0 ? (sold / views) * 100 : 0,
+      };
+    });
+
+  const twHourTotals = Array(24).fill(0) as number[];
+  for (const order of twValidOrders) {
+    const { hour } = getLocalDateParts(timezone, order.createdAt);
+    twHourTotals[hour] += 1;
+  }
+
   return (
     <div className="space-y-6">
       {!restaurantId && (
-        <p className="rounded-xl border border-dashed bg-white px-4 py-2 text-sm text-neutral-500">
+        <p className="rounded-xl border border-dashed border-border bg-surface px-4 py-2 text-sm text-text-muted">
           Visão agregada de todos os clientes — busque um cliente no topo pra ver só o dele.
         </p>
       )}
-      <DateRangeFilter brandColor={brandColor} />
+      <DateRangeFilter />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="rounded-xl border bg-white p-4">
-          <p className="text-sm text-neutral-500">Pedidos no período</p>
-          <p className="text-2xl font-semibold">{totalOrders}</p>
-        </div>
-        <div className="rounded-xl border bg-white p-4">
-          <p className="text-sm text-neutral-500">Faturação no período</p>
-          <p className="text-2xl font-semibold">{formatCents(revenueCents)}</p>
-        </div>
-        <div className="rounded-xl border bg-white p-4">
-          <p className="text-sm text-neutral-500">Taxa de atraso</p>
-          <p className="text-2xl font-semibold">{lateRate.toFixed(0)}%</p>
-        </div>
-        <div className="rounded-xl border bg-white p-4">
-          <p className="text-sm text-neutral-500">Taxa de cancelamento</p>
-          <p className="text-2xl font-semibold">{cancelRate.toFixed(0)}%</p>
-        </div>
-        <div className="rounded-xl border bg-white p-4">
-          <p className="text-sm text-neutral-500">Tempo médio de preparo</p>
-          <p className="text-2xl font-semibold">
-            {avgPrepMinutes !== null ? `${avgPrepMinutes.toFixed(0)} min` : "—"}
-          </p>
-        </div>
+        <StatCard label="Pedidos no período" value={totalOrders} icon={ClipboardList} iconColor="blue" />
+        <StatCard label="Faturação no período" value={formatCents(revenueCents)} icon={Wallet} iconColor="green" />
+        <StatCard label="Taxa de atraso" value={`${lateRate.toFixed(0)}%`} icon={Clock} iconColor="orange" />
+        <StatCard label="Taxa de cancelamento" value={`${cancelRate.toFixed(0)}%`} icon={XCircle} iconColor="purple" />
+        <StatCard
+          label="Tempo médio de preparo"
+          value={avgPrepMinutes !== null ? `${avgPrepMinutes.toFixed(0)} min` : "—"}
+          icon={Timer}
+          iconColor="blue"
+        />
       </div>
 
-      <div className="rounded-xl border bg-white p-4">
-        <h2 className="font-medium">Vendas por dia e hora</h2>
-        <p className="mb-3 text-xs text-neutral-400">
+      <Card>
+        <h2 className="font-medium text-text">Vendas por dia e hora</h2>
+        <p className="mb-3 text-xs text-text-muted">
           Um grupo de barras por dia do período, 24h cada — clique numa barra pra ver os pratos daquele horário
         </p>
         {bestDay && bestDay.total > 0 && (
-          <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <p className="mb-3 rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">
             🏆 {bestDay.weekdayShort}, {bestDay.dayLabel}: dia com mais vendas no período ({bestDay.total}{" "}
             {bestDay.total === 1 ? "item vendido" : "itens vendidos"})
           </p>
         )}
-        <SalesCalendarChart days={salesDays} brandColor={brandColor} />
-      </div>
+        <SalesCalendarChart days={salesDays} />
+      </Card>
 
-      <div className="rounded-xl border bg-white p-4">
-        <h2 className="font-medium">Mais vendidos por dia da semana</h2>
-        <p className="mb-3 text-xs text-neutral-400">
+      <Card>
+        <h2 className="font-medium text-text">Mais vendidos por dia da semana</h2>
+        <p className="mb-3 text-xs text-text-muted">
           Top 3 de cada dia, somando todas as ocorrências desse dia no período
         </p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {topDishesByWeekday.map(({ weekdayEn, top3 }) => (
-            <div key={weekdayEn} className="rounded-lg border p-3">
-              <p className="mb-2 text-sm font-medium text-neutral-900">{WEEKDAY_LABEL[weekdayEn]}</p>
+            <div key={weekdayEn} className="rounded-lg border border-border p-3">
+              <p className="mb-2 text-sm font-medium text-text">{WEEKDAY_LABEL[weekdayEn]}</p>
               {top3.length === 0 ? (
-                <p className="text-xs text-neutral-400">Sem pedidos</p>
+                <p className="text-xs text-text-muted">Sem pedidos</p>
               ) : (
                 <ol className="space-y-1">
                   {top3.map((dish, i) => (
                     <li key={`${weekdayEn}-${dish.name}-${i}`} className="flex items-center justify-between text-xs">
-                      <span className="truncate pr-2">
+                      <span className="truncate pr-2 text-text">
                         {i + 1}. {dish.name}
                       </span>
-                      <span className="shrink-0 font-medium text-neutral-600">{dish.qty}</span>
+                      <span className="shrink-0 font-medium text-text-muted">{dish.qty}</span>
                     </li>
                   ))}
                 </ol>
@@ -284,14 +334,14 @@ export default async function DashboardPage({
             </div>
           ))}
         </div>
-      </div>
+      </Card>
 
-      <div className="rounded-xl border bg-white p-4">
-        <h2 className="mb-3 font-medium">Pratos mais vendidos</h2>
-        {topSold.length === 0 && <p className="text-sm text-neutral-500">Sem pedidos nesse período.</p>}
+      <Card>
+        <h2 className="mb-3 font-medium text-text">Pratos mais vendidos</h2>
+        {topSold.length === 0 && <p className="text-sm text-text-muted">Sem pedidos nesse período.</p>}
         <ol className="space-y-2">
           {topSold.map((item, i) => (
-            <li key={`${item.menuItemId}-${item.nameSnapshot}`} className="flex items-center justify-between text-sm">
+            <li key={`${item.menuItemId}-${item.nameSnapshot}`} className="flex items-center justify-between text-sm text-text">
               <span>
                 {i + 1}. {item.nameSnapshot}
               </span>
@@ -299,21 +349,21 @@ export default async function DashboardPage({
             </li>
           ))}
         </ol>
-      </div>
+      </Card>
 
       {cancelledCount > 0 && (
-        <div className="rounded-xl border bg-white p-4">
-          <h2 className="mb-1 font-medium">Motivos de cancelamento</h2>
-          <p className="mb-3 text-xs text-neutral-400">
+        <Card>
+          <h2 className="mb-1 font-medium text-text">Motivos de cancelamento</h2>
+          <p className="mb-3 text-xs text-text-muted">
             {cancelledCount} pedido{cancelledCount === 1 ? "" : "s"} cancelado{cancelledCount === 1 ? "" : "s"} nesse
             período — veja e edite os motivos em Configurações → Formulário de cancelamento.
           </p>
           {cancellationReasonStats.length === 0 ? (
-            <p className="text-sm text-neutral-500">Nenhum motivo registado nesse período.</p>
+            <p className="text-sm text-text-muted">Nenhum motivo registado nesse período.</p>
           ) : (
             <ol className="space-y-2">
               {cancellationReasonStats.map((r, i) => (
-                <li key={r.label} className="flex items-center justify-between text-sm">
+                <li key={r.label} className="flex items-center justify-between text-sm text-text">
                   <span>
                     {i + 1}. {r.label}
                   </span>
@@ -322,47 +372,47 @@ export default async function DashboardPage({
               ))}
             </ol>
           )}
-        </div>
+        </Card>
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl border bg-white p-4">
-          <h2 className="mb-3 font-medium">Mais vistos no cardápio</h2>
+        <Card>
+          <h2 className="mb-3 font-medium text-text">Mais vistos no cardápio</h2>
           {topViewed.length === 0 && (
-            <p className="text-sm text-neutral-500">
+            <p className="text-sm text-text-muted">
               Sem visualizações nesse período — aparece conforme os clientes abrem o cardápio.
             </p>
           )}
           {topViewed.length > 0 && (
-            <table className="w-full text-sm">
+            <Table>
               <thead>
-                <tr className="text-left text-xs text-neutral-400">
-                  <th className="pb-2 font-normal">Prato</th>
-                  <th className="pb-2 font-normal">Vistos</th>
-                  <th className="pb-2 font-normal">Pedidos</th>
-                  <th className="pb-2 font-normal">Conversão</th>
-                </tr>
+                <TableHeaderRow>
+                  <TableHeaderCell>Prato</TableHeaderCell>
+                  <TableHeaderCell>Vistos</TableHeaderCell>
+                  <TableHeaderCell>Pedidos</TableHeaderCell>
+                  <TableHeaderCell>Conversão</TableHeaderCell>
+                </TableHeaderRow>
               </thead>
               <tbody>
                 {topViewed.map((item) => (
-                  <tr key={item.id} className="border-t">
-                    <td className="py-2">{item.name}</td>
-                    <td className="py-2">{item.views}</td>
-                    <td className="py-2">{item.sold}</td>
-                    <td className="py-2">{item.views > 0 ? ((item.sold / item.views) * 100).toFixed(0) : 0}%</td>
-                  </tr>
+                  <TableRow key={item.id}>
+                    <TableCell>{item.name}</TableCell>
+                    <TableCell>{item.views}</TableCell>
+                    <TableCell>{item.sold}</TableCell>
+                    <TableCell>{item.views > 0 ? ((item.sold / item.views) * 100).toFixed(0) : 0}%</TableCell>
+                  </TableRow>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )}
-        </div>
+        </Card>
 
-        <div className="rounded-xl border bg-white p-4">
-          <h2 className="mb-3 font-medium">Menos pedidos</h2>
-          <p className="mb-2 text-xs text-neutral-400">Candidatos a destacar, trocar foto ou tirar do cardápio</p>
+        <Card>
+          <h2 className="mb-3 font-medium text-text">Menos pedidos</h2>
+          <p className="mb-2 text-xs text-text-muted">Candidatos a destacar, trocar foto ou tirar do cardápio</p>
           <ol className="space-y-2">
             {leastSold.map((item, i) => (
-              <li key={item.id} className="flex items-center justify-between text-sm">
+              <li key={item.id} className="flex items-center justify-between text-sm text-text">
                 <span>
                   {i + 1}. {item.name}
                 </span>
@@ -370,43 +420,156 @@ export default async function DashboardPage({
               </li>
             ))}
           </ol>
-        </div>
+        </Card>
       </div>
 
-      <div className="rounded-xl border bg-white p-4">
-        <h2 className="font-medium">Pontualidade por prato</h2>
-        <p className="mb-3 text-xs text-neutral-400">
+      <Card>
+        <h2 className="font-medium text-text">Pontualidade por prato</h2>
+        <p className="mb-3 text-xs text-text-muted">
           Dos pedidos já concluídos com esse prato, quantos saíram dentro do tempo de preparo
           configurado — contado a partir de quando a cozinha/balcão iniciou o preparo dele
         </p>
         {punctualityRows.length === 0 && (
-          <p className="text-sm text-neutral-500">Ainda sem pratos concluídos nesse período.</p>
+          <p className="text-sm text-text-muted">Ainda sem pratos concluídos nesse período.</p>
         )}
         {punctualityRows.length > 0 && (
-          <table className="w-full text-sm">
+          <Table>
             <thead>
-              <tr className="text-left text-xs text-neutral-400">
-                <th className="pb-2 font-normal">Prato</th>
-                <th className="pb-2 font-normal">Pratos concluídos</th>
-                <th className="pb-2 font-normal">No prazo</th>
-              </tr>
+              <TableHeaderRow>
+                <TableHeaderCell>Prato</TableHeaderCell>
+                <TableHeaderCell>Pratos concluídos</TableHeaderCell>
+                <TableHeaderCell>No prazo</TableHeaderCell>
+              </TableHeaderRow>
             </thead>
             <tbody>
               {punctualityRows.map((row) => (
-                <tr key={row.id} className="border-t">
-                  <td className="py-2">{row.name}</td>
-                  <td className="py-2">{row.total}</td>
-                  <td className="py-2">
-                    <span className={row.rate < 70 ? "font-medium text-red-600" : ""}>
-                      {row.rate.toFixed(0)}%
-                    </span>
-                  </td>
-                </tr>
+                <TableRow key={row.id}>
+                  <TableCell>{row.name}</TableCell>
+                  <TableCell>{row.total}</TableCell>
+                  <TableCell>
+                    <span className={row.rate < 70 ? "font-semibold text-danger" : ""}>{row.rate.toFixed(0)}%</span>
+                  </TableCell>
+                </TableRow>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
+      </Card>
+
+      {/* ----------------------------------------------------------------
+          Takeaway — tudo que já existia acima, só que separado por canal.
+          ---------------------------------------------------------------- */}
+      <div className="pt-2">
+        <h2 className="text-lg font-bold text-text">Takeaway</h2>
+        <p className="text-xs text-text-muted">Mesmo período acima, olhando só pros pedidos pra levar.</p>
       </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Pedidos takeaway" value={twValidOrders.length} icon={ClipboardList} iconColor="blue" />
+        <StatCard label="Faturação takeaway" value={formatCents(twRevenueCents)} icon={Wallet} iconColor="green" />
+        <StatCard label="Taxa de cancelamento" value={`${twCancelRate.toFixed(0)}%`} icon={Ban} iconColor="purple" />
+        <StatCard
+          label="Mais visto (conversão)"
+          value={twTopViewed[0] ? `${twTopViewed[0].conversion.toFixed(0)}%` : "—"}
+          icon={Eye}
+          iconColor="orange"
+        />
+      </div>
+
+      <Card>
+        <h2 className="font-medium text-text">Pedidos de takeaway por horário</h2>
+        <p className="mb-3 text-xs text-text-muted">Soma de todo o período — em que horas o takeaway mais recebe pedido</p>
+        <HourHistogramChart hours={twHourTotals} />
+      </Card>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <h2 className="mb-3 font-medium text-text">Mais pedidos no takeaway</h2>
+          {twTopSold.length === 0 && <p className="text-sm text-text-muted">Sem pedidos de takeaway nesse período.</p>}
+          <ol className="space-y-2">
+            {twTopSold.map((item, i) => (
+              <li key={`${item.menuItemId}-${item.nameSnapshot}`} className="flex items-center justify-between text-sm text-text">
+                <span>
+                  {i + 1}. {item.nameSnapshot}
+                </span>
+                <span className="font-medium">{item._sum.quantity} vendidos</span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+
+        <Card>
+          <div className="mb-2 flex items-center gap-1.5">
+            <TrendingDown size={14} className="text-text-muted" />
+            <h2 className="font-medium text-text">Menos pedidos no takeaway</h2>
+          </div>
+          <ol className="space-y-2">
+            {twLeastSold.map((item, i) => (
+              <li key={item.id} className="flex items-center justify-between text-sm text-text">
+                <span>
+                  {i + 1}. {item.name}
+                </span>
+                <span className="font-medium">{item.sold} vendidos</span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      </div>
+
+      <Card>
+        <h2 className="mb-3 font-medium text-text">Mais vistos no takeaway</h2>
+        {twTopViewed.length === 0 && (
+          <p className="text-sm text-text-muted">
+            Sem visualizações de takeaway nesse período — aparece conforme os clientes abrem o cardápio de levar.
+          </p>
+        )}
+        {twTopViewed.length > 0 && (
+          <Table>
+            <thead>
+              <TableHeaderRow>
+                <TableHeaderCell>Prato</TableHeaderCell>
+                <TableHeaderCell>Vistos</TableHeaderCell>
+                <TableHeaderCell>Pedidos</TableHeaderCell>
+                <TableHeaderCell>Conversão</TableHeaderCell>
+              </TableHeaderRow>
+            </thead>
+            <tbody>
+              {twTopViewed.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>{item.name}</TableCell>
+                  <TableCell>{item.views}</TableCell>
+                  <TableCell>{item.sold}</TableCell>
+                  <TableCell>{item.conversion.toFixed(0)}%</TableCell>
+                </TableRow>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </Card>
+
+      {twCancelledCount > 0 && (
+        <Card>
+          <h2 className="mb-1 font-medium text-text">Motivos de cancelamento (takeaway)</h2>
+          <p className="mb-3 text-xs text-text-muted">
+            {twCancelledCount} pedido{twCancelledCount === 1 ? "" : "s"} de takeaway cancelado
+            {twCancelledCount === 1 ? "" : "s"} nesse período.
+          </p>
+          {twCancellationReasonStats.length === 0 ? (
+            <p className="text-sm text-text-muted">Nenhum motivo registado nesse período.</p>
+          ) : (
+            <ol className="space-y-2">
+              {twCancellationReasonStats.map((r, i) => (
+                <li key={r.label} className="flex items-center justify-between text-sm text-text">
+                  <span>
+                    {i + 1}. {r.label}
+                  </span>
+                  <span className="font-medium">{r.count}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+      )}
     </div>
   );
 }

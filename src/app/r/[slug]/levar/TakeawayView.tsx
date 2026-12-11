@@ -361,6 +361,16 @@ function CardapioTab({
 
   function openItem(item: MenuItemView) {
     trackViewContent({ restaurant: restaurantSlug, item_id: item.id, item_name: item.name });
+    // Grava no nosso banco também (não só Pixel/GA) — alimenta "mais vistos
+    // no takeaway" e a taxa de conversão no Dashboard. Fogo-e-esquece: não
+    // precisa bloquear a abertura do modal por isso.
+    fetch("/api/menu-items/view", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ itemIds: [item.id], channel: "TAKEAWAY" }),
+    }).catch(() => {
+      /* contagem de visualização não é crítica — nunca atrapalha o cliente */
+    });
     if (item.isCakeBuilder) {
       setCakeBuilderItem(item);
     } else {

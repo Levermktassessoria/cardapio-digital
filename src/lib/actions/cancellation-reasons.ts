@@ -111,9 +111,18 @@ export async function deleteCancellationReason(id: string) {
 
 // Motivos de cancelamento mais comuns no período — alimenta o dashboard,
 // pro dono entender por que os clientes/a cozinha estão cancelando.
-export async function getCancellationReasonStats(restaurantId: string, from: Date, to: Date) {
+export async function getCancellationReasonStats(
+  restaurantId: string,
+  from: Date,
+  to: Date,
+  orderType?: "DINE_IN" | "TAKEAWAY"
+) {
   const records = await prisma.cancellationRecord.findMany({
-    where: { restaurantId, createdAt: { gte: from, lte: to } },
+    where: {
+      restaurantId,
+      createdAt: { gte: from, lte: to },
+      ...(orderType ? { order: { orderType } } : {}),
+    },
     select: { reasonLabels: true },
   });
   const counts = new Map<string, number>();
