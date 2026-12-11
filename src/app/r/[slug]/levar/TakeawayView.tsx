@@ -9,6 +9,7 @@ import { resolveMenuDisplayStyle } from "@/lib/menu-display-style";
 import { ThemeDecorations } from "@/components/ThemeDecorations";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { MenuBrowseGrid, MenuThemedBanner } from "@/components/MenuBrowseGrid";
+import { trackAddToCart, trackOrderPlaced, trackViewContent } from "@/lib/track";
 import type { Lang } from "@/lib/i18n";
 import type { ResolvedTheme } from "@/lib/theme-resolve";
 import type { Category, MenuItemView, ModifierGroupView, FeaturedGroupView, TrFn } from "@/app/r/[slug]/m/[tableCode]/MenuView";
@@ -264,6 +265,7 @@ function CardapioTab({
     setSelectedItem(item);
     setModalSelections({});
     setAddError(null);
+    trackViewContent({ restaurant: restaurantSlug, item_id: item.id, item_name: item.name });
   }
 
   function toggleOption(group: ModifierGroupView, optionId: string) {
@@ -315,6 +317,7 @@ function CardapioTab({
       setAddError(data.error ?? "Erro ao adicionar.");
       return;
     }
+    trackAddToCart({ item_id: selectedItem.id, item_name: selectedItem.name, value: modalUnitPriceCents / 100 });
     onAdded();
     setSelectedItem(null);
   }
@@ -483,6 +486,7 @@ function CarrinhoTab({
   }
 
   async function submit() {
+    if (!cart) return;
     if (!name.trim() || !phone.trim() || !email.trim()) {
       setError("Preencha nome, telefone e email.");
       return;
@@ -512,6 +516,7 @@ function CarrinhoTab({
       setError(data.error ?? "Erro ao enviar pedido.");
       return;
     }
+    trackOrderPlaced({ value: cart.totalCents / 100, currency: "EUR" });
     onOrderConfirmed(data.order);
   }
 
