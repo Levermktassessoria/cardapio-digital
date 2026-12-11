@@ -10,6 +10,7 @@ import { ThemeDecorations } from "@/components/ThemeDecorations";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { MenuBrowseGrid, MenuThemedBanner } from "@/components/MenuBrowseGrid";
 import { CakeBuilderPreview } from "@/components/CakeBuilderPreview";
+import { resolveWaitingScreenStyle } from "@/lib/waiting-screen-style";
 import { trackAddToCart, trackOrderPlaced, trackViewContent } from "@/lib/track";
 import type { Lang } from "@/lib/i18n";
 import type { ResolvedTheme } from "@/lib/theme-resolve";
@@ -81,6 +82,8 @@ export function TakeawayView({
   timezone,
   whatsappNumber,
   initialCustomer,
+  waitingBackgroundColor = null,
+  waitingButtonColor = "#ffffff",
 }: {
   restaurantSlug: string;
   restaurantName: string;
@@ -90,6 +93,8 @@ export function TakeawayView({
   categories: Category[];
   featuredGroups?: FeaturedGroupView[];
   enabledLanguages?: string[];
+  waitingBackgroundColor?: string | null;
+  waitingButtonColor?: string;
   translations?: Record<string, Record<string, string>>;
   address?: string | null;
   openingHoursText?: string | null;
@@ -165,6 +170,9 @@ export function TakeawayView({
         restaurantSlug={restaurantSlug}
         restaurantName={restaurantName}
         whatsappNumber={whatsappNumber}
+        waitingBackgroundColor={waitingBackgroundColor}
+        waitingButtonColor={waitingButtonColor}
+        brandColor={brandColor}
       />
     );
   }
@@ -911,12 +919,19 @@ function ConfirmationStep({
   restaurantSlug,
   restaurantName,
   whatsappNumber,
+  waitingBackgroundColor,
+  waitingButtonColor,
+  brandColor,
 }: {
   order: OrderView;
   restaurantSlug: string;
   restaurantName: string;
   whatsappNumber: string | null;
+  waitingBackgroundColor: string | null;
+  waitingButtonColor: string;
+  brandColor: string;
 }) {
+  const waitingStyle = resolveWaitingScreenStyle({ waitingBackgroundColor, waitingButtonColor, brandColor });
   const whatsappHref = useMemo(() => {
     if (!whatsappNumber) return null;
     const digits = whatsappNumber.replace(/\D/g, "");
@@ -931,10 +946,13 @@ function ConfirmationStep({
   }, [whatsappNumber, order, restaurantName]);
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center p-6 text-center">
+    <div
+      className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center p-6 text-center"
+      style={{ backgroundColor: waitingStyle.backgroundColor, color: waitingStyle.textColor }}
+    >
       <p className="text-3xl">✅</p>
-      <h1 className="mt-2 text-lg font-semibold text-neutral-900">Pedido enviado!</h1>
-      <p className="mt-1 text-sm text-neutral-600">
+      <h1 className="mt-2 text-lg font-semibold">Pedido enviado!</h1>
+      <p className="mt-1 text-sm opacity-80">
         Aguardando o restaurante aceitar — assim que aceitar, seu pedido vai direto pra cozinha.
       </p>
 
@@ -965,7 +983,8 @@ function ConfirmationStep({
 
       <a
         href={`/r/${restaurantSlug}/levar/pedido/${order.id}`}
-        className="mt-2 w-full touch-manipulation rounded-lg border px-4 py-2.5 text-sm font-medium text-neutral-700"
+        className="mt-2 w-full touch-manipulation rounded-lg px-4 py-2.5 text-sm font-medium"
+        style={{ backgroundColor: waitingStyle.buttonColor, color: waitingStyle.buttonTextColor }}
       >
         Acompanhar pedido
       </a>

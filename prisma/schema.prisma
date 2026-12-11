@@ -85,6 +85,15 @@ model Restaurant {
   // (/r/[slug]/boas-vindas), a de mesa nunca mostra esse botão.
   welcomeOrderEnabled        Boolean @default(false)
   welcomeOrderButtonText     String  @default("Pedir aqui")
+
+  // Telas de "aguardando"/"pedir acesso" do cliente (pedir acesso à mesa,
+  // confirmação de pedido de takeaway, acompanhar pedido) — editadas na
+  // mesma página de Boas-vindas. Nulo = usa brandColor (igual
+  // welcomeBackgroundColor); sem isso, essas telas tinham fundo branco e
+  // botão escuro fixos, que somem quando o restaurante tem logo branca.
+  waitingBackgroundColor String?
+  waitingButtonColor     String  @default("#ffffff")
+
   // Ativa o recurso de Rodízio Japonês (produto de entrada por nível que
   // libera um cardápio de peças à parte pra mesa) — atrás de um
   // ConfirmDialog de aviso na hora de ativar, porque muda o comportamento

@@ -67,6 +67,8 @@ export default async function MenuPage({
         address={restaurant.address}
         openingHoursText={restaurant.openingHoursText}
         isStaffOrderTable={table.isStaffOrderTable}
+        waitingBackgroundColor={restaurant.waitingBackgroundColor}
+        waitingButtonColor={restaurant.waitingButtonColor}
       />
     </>
   );

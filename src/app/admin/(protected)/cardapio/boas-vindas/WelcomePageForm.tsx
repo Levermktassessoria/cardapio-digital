@@ -82,6 +82,10 @@ export function WelcomePageForm({
   const [wifiPassword, setWifiPassword] = useState(restaurant.welcomeWifiPassword ?? "");
   const [orderEnabled, setOrderEnabled] = useState(restaurant.welcomeOrderEnabled);
   const [orderButtonText, setOrderButtonText] = useState(restaurant.welcomeOrderButtonText);
+  const [waitingBackgroundColor, setWaitingBackgroundColor] = useState(
+    restaurant.waitingBackgroundColor ?? restaurant.brandColor
+  );
+  const [waitingButtonColor, setWaitingButtonColor] = useState(restaurant.waitingButtonColor);
 
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -156,6 +160,8 @@ export function WelcomePageForm({
       welcomeWifiPassword: wifiPassword,
       welcomeOrderEnabled: orderEnabled,
       welcomeOrderButtonText: orderButtonText,
+      waitingBackgroundColor,
+      waitingButtonColor,
     });
     setPending(false);
     setSaved(true);
@@ -363,6 +369,18 @@ export function WelcomePageForm({
             <code className="rounded bg-neutral-100 px-1">/boas-vindas</code>) — a boas-vindas da mesa nunca
             mostra esse botão.
           </p>
+        </div>
+
+        <div className="rounded-lg border p-3">
+          <p className="mb-2 text-sm font-medium text-neutral-700">Telas de espera (aguardando liberação)</p>
+          <p className="mb-3 text-xs text-neutral-500">
+            Aparecem quando o cliente pede acesso à mesa, ou envia um pedido de takeaway e espera o
+            restaurante aceitar. Vale pra mesa e pra takeaway juntos.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <ColorField label="Cor de fundo" value={waitingBackgroundColor} onChange={setWaitingBackgroundColor} />
+            <ColorField label="Cor do botão" value={waitingButtonColor} onChange={setWaitingButtonColor} />
+          </div>
         </div>
 
         <div>

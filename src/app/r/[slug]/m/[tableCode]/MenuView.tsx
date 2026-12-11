@@ -6,6 +6,7 @@ import { trackAddToCart, trackOrderPlaced, trackViewContent } from "@/lib/track"
 import { computeUnitPriceCents } from "@/lib/modifier-pricing";
 import { readableTextColor } from "@/lib/color";
 import { resolveMenuDisplayStyle } from "@/lib/menu-display-style";
+import { resolveWaitingScreenStyle } from "@/lib/waiting-screen-style";
 import { ThemeDecorations } from "@/components/ThemeDecorations";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { MenuBrowseGrid, MenuThemedBanner, TagBadges } from "@/components/MenuBrowseGrid";
@@ -169,6 +170,8 @@ export function MenuView({
   address = null,
   openingHoursText = null,
   isStaffOrderTable = false,
+  waitingBackgroundColor = null,
+  waitingButtonColor = "#ffffff",
 }: {
   restaurantSlug: string;
   restaurantId: string;
@@ -187,6 +190,10 @@ export function MenuView({
   // se vierem vazios
   address?: string | null;
   openingHoursText?: string | null;
+  // Tela de "pedir acesso à mesa"/"aguardando liberação" — ver
+  // resolveWaitingScreenStyle. Nulo = cai pra brandColor.
+  waitingBackgroundColor?: string | null;
+  waitingButtonColor?: string;
   // true quando renderizado dentro do mockup de celular (Central de
   // modelos, pré-visualização ao vivo) — troca unidades/posicionamento que
   // assumem o viewport real da tela (min-h-screen, position:fixed, 90vh)
@@ -233,6 +240,7 @@ export function MenuView({
   // Cardápio/Meus pedidos, modal de produto).
   const { accentColor, productFont, descriptionFont, productTitleColorOnCard, descriptionColorOnCard, tagTextColor, filterTextColor } =
     resolveMenuDisplayStyle(theme, brandColor);
+  const waitingStyle = resolveWaitingScreenStyle({ waitingBackgroundColor, waitingButtonColor, brandColor });
   const pageBackground: React.CSSProperties = theme
     ? theme.backgroundType === "IMAGE" && theme.backgroundImageUrl
       ? { backgroundImage: `url(${theme.backgroundImageUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
@@ -874,33 +882,42 @@ export function MenuView({
   // cardápio direto. "null" = ainda nem checou com o servidor.
   if (sessionGateActive) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+      <div
+        className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center"
+        style={{ backgroundColor: waitingStyle.backgroundColor, color: waitingStyle.textColor }}
+      >
         {logoUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={logoUrl} alt={restaurantName} className="h-16 w-16 rounded-full object-cover" />
         )}
-        <h1 className="text-lg font-semibold text-neutral-900">{restaurantName}</h1>
+        <h1 className="text-lg font-semibold">{restaurantName}</h1>
         {sessionStatus === "PENDENTE" ? (
           <>
-            <p className="max-w-xs text-sm text-neutral-500">
+            <p className="max-w-xs text-sm opacity-80">
               Aguardando o restaurante liberar sua mesa... Normalmente demora só alguns segundos.
             </p>
-            <div className="h-6 w-6 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900" />
+            <div
+              className="h-6 w-6 animate-spin rounded-full border-2 border-t-transparent"
+              style={{ borderColor: waitingStyle.textColor, borderTopColor: "transparent" }}
+            />
           </>
         ) : sessionStatus === "LIVRE" ? (
           <>
-            <p className="max-w-xs text-sm text-neutral-500">Toque pra começar a pedir nessa mesa.</p>
+            <p className="max-w-xs text-sm opacity-80">Toque pra começar a pedir nessa mesa.</p>
             <button
               onClick={requestTableAccess}
               disabled={requestingAccess}
-              className="rounded-xl px-6 py-3 font-semibold text-white disabled:opacity-60"
-              style={{ backgroundColor: accentColor }}
+              className="rounded-xl px-6 py-3 font-semibold disabled:opacity-60"
+              style={{ backgroundColor: waitingStyle.buttonColor, color: waitingStyle.buttonTextColor }}
             >
               {requestingAccess ? "Só um instante..." : "Toque pra começar"}
             </button>
           </>
         ) : (
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900" />
+          <div
+            className="h-6 w-6 animate-spin rounded-full border-2 border-t-transparent"
+            style={{ borderColor: waitingStyle.textColor, borderTopColor: "transparent" }}
+          />
         )}
       </div>
     );
