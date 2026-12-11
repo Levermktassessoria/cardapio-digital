@@ -5,6 +5,7 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { extractMenuFromPdf } from "@/lib/menu-import";
 import { MAX_PDF_BYTES_FOR_EXTRACTION, MAX_PDF_MB_FOR_EXTRACTION } from "@/lib/menu-import-constants";
+import { checkAiUsageLimit, recordAiUsage } from "@/lib/ai-usage";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -22,6 +23,11 @@ export async function POST(req: NextRequest) {
   }
   if (!session.user.restaurantId) {
     return NextResponse.json({ error: "Sem restaurante associado" }, { status: 403 });
+  }
+
+  const usage = await checkAiUsageLimit(session.user.restaurantId, "PDF_IMPORT");
+  if (!usage.ok) {
+    return NextResponse.json({ error: usage.error }, { status: 403 });
   }
 
   const parsed = bodySchema.safeParse(await req.json());
@@ -46,6 +52,7 @@ export async function POST(req: NextRequest) {
       );
     }
     const categories = await extractMenuFromPdf(buffer.toString("base64"));
+    await recordAiUsage(session.user.restaurantId, "PDF_IMPORT");
     return NextResponse.json({ categories });
   } catch (error) {
     return NextResponse.json(

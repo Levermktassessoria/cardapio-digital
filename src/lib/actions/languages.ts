@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireFeatureAction } from "@/lib/session";
 import { translateBatch } from "@/lib/translate";
+import { checkAiUsageLimit, recordAiUsage, countAiUsageThisMonth } from "@/lib/ai-usage";
 import type { Lang } from "@/lib/i18n";
 
 const LANGUAGE_LABEL: Record<Lang, string> = {
@@ -128,21 +129,30 @@ async function translateAndStore(restaurantId: string, language: Lang) {
 
 export async function listLanguageStatus() {
   const session = await requireFeatureAction("configuracoes", "view");
-  const restaurant = await prisma.restaurant.findUnique({
-    where: { id: session.user.restaurantId },
-    select: { enabledLanguages: true },
-  });
+  const restaurantId = session.user.restaurantId;
+  const [restaurant, used] = await Promise.all([
+    prisma.restaurant.findUnique({
+      where: { id: restaurantId },
+      select: { enabledLanguages: true, translationGenerateLimitPerMonth: true },
+    }),
+    countAiUsageThisMonth(restaurantId, "TRANSLATION_GENERATE"),
+  ]);
   return {
     enabledLanguages: (restaurant?.enabledLanguages ?? []) as Lang[],
     apiConfigured: !!process.env.ANTHROPIC_API_KEY,
+    usage: { used, limit: restaurant?.translationGenerateLimitPerMonth ?? 0 },
   };
 }
 
-export async function acquireLanguage(language: Lang) {
+export async function acquireLanguage(language: Lang): Promise<{ ok: true } | { ok: false; error: string }> {
   const session = await requireFeatureAction("configuracoes", "edit");
   const restaurantId = session.user.restaurantId;
 
+  const usage = await checkAiUsageLimit(restaurantId, "TRANSLATION_GENERATE");
+  if (!usage.ok) return { ok: false, error: usage.error };
+
   await translateAndStore(restaurantId, language);
+  await recordAiUsage(restaurantId, "TRANSLATION_GENERATE");
 
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: restaurantId },
@@ -151,12 +161,20 @@ export async function acquireLanguage(language: Lang) {
   const next = Array.from(new Set([...(restaurant?.enabledLanguages ?? []), language]));
   await prisma.restaurant.update({ where: { id: restaurantId }, data: { enabledLanguages: next } });
   revalidateAll();
+  return { ok: true };
 }
 
-export async function refreshTranslations(language: Lang) {
+export async function refreshTranslations(language: Lang): Promise<{ ok: true } | { ok: false; error: string }> {
   const session = await requireFeatureAction("configuracoes", "edit");
-  await translateAndStore(session.user.restaurantId, language);
+  const restaurantId = session.user.restaurantId;
+
+  const usage = await checkAiUsageLimit(restaurantId, "TRANSLATION_GENERATE");
+  if (!usage.ok) return { ok: false, error: usage.error };
+
+  await translateAndStore(restaurantId, language);
+  await recordAiUsage(restaurantId, "TRANSLATION_GENERATE");
   revalidateAll();
+  return { ok: true };
 }
 
 export async function removeLanguage(language: Lang) {

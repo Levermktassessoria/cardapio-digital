@@ -128,6 +128,15 @@ model Restaurant {
   // ser cancelado (cliente ou restaurante) enquanto ainda está "RECEIVED".
   cancellationFormTitle String?
 
+  // Limites de uso de IA (protege o custo da chave Anthropic compartilhada
+  // da agência) — todo restaurante nasce com o padrão, super admin pode
+  // sobrescrever por cliente em Configurações. Contado via AiUsageEvent
+  // (quantidade no mês corrente), nunca um contador que precisa resetar.
+  pdfImportLimitPerMonth           Int @default(3)
+  translationGenerateLimitPerMonth Int @default(10)
+
+  aiUsageEvents AiUsageEvent[]
+
   users               User[]
   cargos              Cargo[]
   tables              Table[]
@@ -687,6 +696,21 @@ model MenuItemViewEvent {
   viewedAt   DateTime @default(now())
 
   @@index([menuItemId, viewedAt])
+}
+
+// Um registo por uso de recurso que chama IA (PDF, geração/atualização de
+// tradução) — mesmo critério do MenuItemViewEvent: contar "quantos neste
+// mês" é só um count() por intervalo de data, sem precisar de contador que
+// alguém tem que lembrar de resetar todo mês.
+model AiUsageEvent {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  // "PDF_IMPORT" | "TRANSLATION_GENERATE" — validado na aplicação
+  kind         String
+  createdAt    DateTime   @default(now())
+
+  @@index([restaurantId, kind, createdAt])
 }
 
 // ---------------------------------------------------------------------------

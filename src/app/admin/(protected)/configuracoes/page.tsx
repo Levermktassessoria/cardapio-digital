@@ -7,6 +7,7 @@ import { ClientesForm } from "./ClientesForm";
 import { ToggleActiveButton } from "./ToggleActiveButton";
 import { AddRestaurantForm } from "./AddRestaurantForm";
 import { ResetOwnerPasswordButton } from "./ResetOwnerPasswordButton";
+import { RestaurantLimitsForm } from "./RestaurantLimitsForm";
 import { CopyLinkRow } from "@/components/CopyLinkRow";
 
 export default async function ConfiguracoesPage() {
@@ -130,6 +131,12 @@ async function ClientsList() {
                           restaurantId={r.id}
                           restaurantName={r.name}
                           ownerEmail={r.ownerEmail}
+                        />
+                        <RestaurantLimitsForm
+                          restaurantId={r.id}
+                          restaurantName={r.name}
+                          pdfImportLimitPerMonth={r.pdfImportLimitPerMonth}
+                          translationGenerateLimitPerMonth={r.translationGenerateLimitPerMonth}
                         />
                         <ToggleActiveButton kind="restaurant" id={r.id} name={r.name} isActive={r.isActive} />
                       </div>

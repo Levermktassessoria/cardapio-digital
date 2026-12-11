@@ -8,7 +8,7 @@ export default async function IdiomasPage() {
   if (!ctx.restaurantId) return <SearchClientPlaceholder what="os idiomas" />;
   await requireFeaturePage("configuracoes");
 
-  const { enabledLanguages, apiConfigured } = await listLanguageStatus();
+  const { enabledLanguages, apiConfigured, usage } = await listLanguageStatus();
 
-  return <IdiomasClient enabledLanguages={enabledLanguages} apiConfigured={apiConfigured} />;
+  return <IdiomasClient enabledLanguages={enabledLanguages} apiConfigured={apiConfigured} usage={usage} />;
 }
