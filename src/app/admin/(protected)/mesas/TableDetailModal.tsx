@@ -1,10 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { deleteTable, updateTableShape } from "@/lib/actions/tables";
+import { useEffect, useState } from "react";
+import { deleteTable, updateTableShape, getTableSessionOrders, type TableSessionOrderView } from "@/lib/actions/tables";
+import { formatCents } from "@/lib/money";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { tableVisualState } from "./TableMarker";
 import type { TableRow } from "./FloorPlanCanvas";
+
+const ORDER_STATUS_LABEL: Record<string, string> = {
+  RECEIVED: "Recebido",
+  PREPARING: "Em preparação",
+  READY: "Pronto",
+  DELIVERED: "Entregue",
+  PENDING_CONFIRMATION: "Confirmando",
+  AWAITING_RODIZIO_APPROVAL: "Aguardando aprovação",
+};
 
 // Card único de detalhes, aberto tanto pelo clique numa mesa do quadro
 // quanto numa linha da lista — sempre como modal centralizado (nunca
@@ -40,6 +50,21 @@ export function TableDetailModal({
   const [releaseError, setReleaseError] = useState<string | null>(null);
   const [rodizioError, setRodizioError] = useState<string | null>(null);
   const [rodizioPending, setRodizioPending] = useState(false);
+  const [sessionOrders, setSessionOrders] = useState<TableSessionOrderView[] | null>(null);
+  const [sessionTotalCents, setSessionTotalCents] = useState(0);
+
+  // Busca de novo toda vez que abre uma mesa diferente (ou essa mesma mesa
+  // é reaberta) — resumo da sessão ATUAL, não um histórico que precisa
+  // ficar vivo com polling; o dono abre o modal, dá uma olhada, decide.
+  useEffect(() => {
+    setSessionOrders(null);
+    if (!table) return;
+    getTableSessionOrders(table.id).then(({ orders, totalCents }) => {
+      setSessionOrders(orders);
+      setSessionTotalCents(totalCents);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table?.id, table?.sessionStatus]);
 
   if (!table) return null;
 
@@ -121,6 +146,36 @@ export function TableDetailModal({
               ✕
             </button>
           </div>
+
+          {table.sessionStatus === "ABERTA" && (
+            <div className="mt-3 rounded-lg border bg-neutral-50 p-3">
+              <p className="mb-1.5 text-xs font-medium text-neutral-500">Pedidos desta sessão</p>
+              {sessionOrders === null && <p className="text-xs text-neutral-400">Carregando...</p>}
+              {sessionOrders !== null && sessionOrders.length === 0 && (
+                <p className="text-xs text-neutral-400">Nenhum pedido ainda.</p>
+              )}
+              {sessionOrders !== null && sessionOrders.length > 0 && (
+                <>
+                  <ul className="space-y-1">
+                    {sessionOrders.flatMap((order) =>
+                      order.items.map((item) => (
+                        <li key={item.id} className="flex items-center justify-between text-sm text-neutral-700">
+                          <span>
+                            {item.quantity}x {item.nameSnapshot}
+                          </span>
+                          <span className="text-xs text-neutral-400">{ORDER_STATUS_LABEL[order.status] ?? order.status}</span>
+                        </li>
+                      ))
+                    )}
+                  </ul>
+                  <div className="mt-2 flex items-center justify-between border-t pt-2 text-sm font-semibold text-neutral-900">
+                    <span>Total</span>
+                    <span>{formatCents(sessionTotalCents)}</span>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {releaseError && (
             <p className="mt-3 rounded-lg bg-red-50 p-2 text-xs text-red-700">{releaseError}</p>

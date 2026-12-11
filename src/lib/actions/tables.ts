@@ -184,6 +184,52 @@ export async function releaseTable(tableId: string) {
   });
 }
 
+export type TableSessionOrderView = {
+  id: string;
+  status: string;
+  totalCents: number;
+  items: { id: string; nameSnapshot: string; quantity: number }[];
+};
+
+// Resumo rápido dos pedidos feitos NESTA sessão da mesa (desde que foi
+// aprovada em sessionOpenedAt) — pro dono não precisar trocar pra página de
+// Pedidos só pra ver o que já saiu antes de liberar. Sem sessão aberta
+// (sessionOpenedAt nulo) devolve vazio. Mesmo critério de filtro já usado
+// em Pedidos: pedido 100% de peças inclusas de rodízio nunca aparece aqui
+// (a entrada do nível, que é o pedido de verdade, aparece normal).
+export async function getTableSessionOrders(
+  tableId: string
+): Promise<{ orders: TableSessionOrderView[]; totalCents: number }> {
+  const session = await requireFeatureAction("mesas", "view");
+
+  const table = await prisma.table.findFirst({
+    where: { id: tableId, restaurantId: session.user.restaurantId },
+    select: { sessionOpenedAt: true },
+  });
+  if (!table?.sessionOpenedAt) return { orders: [], totalCents: 0 };
+
+  const orders = await prisma.order.findMany({
+    where: { tableId, status: { not: "CANCELLED" }, createdAt: { gte: table.sessionOpenedAt } },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      status: true,
+      totalCents: true,
+      items: { select: { id: true, nameSnapshot: true, quantity: true, isRodizioInclusion: true } },
+    },
+  });
+
+  const visible = orders.filter((o) => o.items.some((i) => !i.isRodizioInclusion));
+  const views: TableSessionOrderView[] = visible.map((o) => ({
+    id: o.id,
+    status: o.status,
+    totalCents: o.totalCents,
+    items: o.items.filter((i) => !i.isRodizioInclusion).map((i) => ({ id: i.id, nameSnapshot: i.nameSnapshot, quantity: i.quantity })),
+  }));
+
+  return { orders: views, totalCents: visible.reduce((sum, o) => sum + o.totalCents, 0) };
+}
+
 // "Mesa" virtual usada só por Cardápio → Fazer pedido manualmente — não é
 // uma mesa física (sem QR code, não aparece em Mesas/QR codes), existe só
 // pra dar um tableCode válido pros pedidos feitos pelo balcão. Idempotente:
