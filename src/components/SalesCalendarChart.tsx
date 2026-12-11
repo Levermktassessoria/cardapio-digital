@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Modal } from "@/components/ui/Modal";
 
 type Dish = { name: string; qty: number };
 type HourSlot = { hour: number; qty: number; dishes: Dish[] };
@@ -12,7 +13,7 @@ type DayBucket = {
   hours: HourSlot[];
 };
 
-const BAR_AREA_HEIGHT = 110;
+const BAR_AREA_HEIGHT = 200;
 const GROUP_WIDTH = 150;
 
 export function SalesCalendarChart({ days }: { days: DayBucket[] }) {
@@ -64,28 +65,21 @@ export function SalesCalendarChart({ days }: { days: DayBucket[] }) {
         </div>
       </div>
 
-      {selected && (
-        <div
-          className="fixed inset-0 z-30 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setSelected(null)}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl bg-surface p-5 shadow-pop"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-3 flex items-start justify-between">
-              <div>
-                <p className="font-medium text-text">
-                  {selected.day.weekdayShort}, {selected.day.dayLabel} às {String(selected.hour.hour).padStart(2, "0")}h
-                </p>
-                <p className="text-xs text-text-muted">
-                  {selected.hour.qty} item{selected.hour.qty === 1 ? "" : "s"} vendido{selected.hour.qty === 1 ? "" : "s"} nesse horário
-                </p>
-              </div>
-              <button onClick={() => setSelected(null)} className="text-text-muted">
-                ✕
-              </button>
-            </div>
+      <Modal
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title={
+          selected
+            ? `${selected.day.weekdayShort}, ${selected.day.dayLabel} às ${String(selected.hour.hour).padStart(2, "0")}h`
+            : undefined
+        }
+      >
+        {selected && (
+          <>
+            <p className="mb-3 text-xs text-text-muted">
+              {selected.hour.qty} item{selected.hour.qty === 1 ? "" : "s"} vendido{selected.hour.qty === 1 ? "" : "s"}{" "}
+              nesse horário
+            </p>
             <ol className="space-y-1.5">
               {selected.hour.dishes.map((dish, i) => (
                 <li key={`${dish.name}-${i}`} className="flex items-center justify-between text-sm text-text">
@@ -96,9 +90,9 @@ export function SalesCalendarChart({ days }: { days: DayBucket[] }) {
                 </li>
               ))}
             </ol>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </>
   );
 }

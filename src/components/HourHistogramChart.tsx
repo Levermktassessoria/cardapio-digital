@@ -5,7 +5,7 @@
 export function HourHistogramChart({ hours }: { hours: number[] }) {
   const max = Math.max(1, ...hours);
   return (
-    <div className="flex h-32 items-end gap-0.5">
+    <div className="flex h-56 items-end gap-0.5">
       {hours.map((qty, hour) => (
         <div key={hour} className="flex flex-1 flex-col items-center gap-1">
           <div
