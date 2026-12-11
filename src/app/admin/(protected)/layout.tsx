@@ -27,7 +27,10 @@ const BASE_NAV: {
       { href: "/admin/cardapio", label: "Salão" },
       { href: "/admin/cardapio/takeaway", label: "Takeaway" },
       { href: "/admin/cardapio/rodizio", label: "Rodízio japonês" },
-      { href: "/admin/cardapio/bolos", label: "Bolos personalizados" },
+      // "Bolos personalizados" (construtor visual de confeitaria) — pausado
+      // a pedido do usuário em 2026-12-11, não é prioridade agora. Rota e
+      // toda a lógica continuam intactas (só tiradas do menu), pra retomar
+      // depois sem refazer nada: ver plano salvo e memória do projeto.
       { href: "/admin/cardapio/boas-vindas", label: "Boas-vindas" },
       { href: "/admin/cardapio/modelos", label: "Central de modelos" },
       { href: "/admin/cardapio/pedido-manual", label: "Fazer pedido manualmente" },
