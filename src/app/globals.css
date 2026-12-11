@@ -63,6 +63,52 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+/* Camada de segurança do modo escuro — várias telas do admin (Mesas,
+   Cardápio, Pedidos, Configurações, Equipe...) ainda não foram migradas
+   pro design system de tokens (ver replica/design/) e usam classes claras
+   fixas do Tailwind (bg-white, text-neutral-900, a `border` padrão...).
+   Sem isso, qualquer card dessas telas aparece branco com texto escuro
+   quase invisível em cima do fundo escuro assim que o usuário troca de
+   tema — exatamente o bug relatado. Resolve na raiz pra NENHUMA tela
+   quebrar, sem precisar reescrever as ~75 telas agora; conforme cada uma
+   for migrada pros tokens de verdade, essas regras simplesmente deixam de
+   bater nela (nenhuma classe antiga = nenhum override aplicado). */
+.dark .bg-white,
+.dark .hover\:bg-white:hover {
+  background-color: var(--color-surface) !important;
+}
+.dark .bg-neutral-50,
+.dark .hover\:bg-neutral-50:hover,
+.dark .bg-neutral-100,
+.dark .hover\:bg-neutral-100:hover {
+  background-color: var(--color-bg) !important;
+}
+.dark .bg-neutral-200 {
+  background-color: var(--color-border) !important;
+}
+.dark .text-black,
+.dark .text-neutral-900,
+.dark .text-neutral-800,
+.dark .text-neutral-700,
+.dark .text-neutral-600,
+.dark .hover\:text-neutral-900:hover,
+.dark .hover\:text-neutral-600:hover {
+  color: var(--color-text) !important;
+}
+.dark .text-neutral-500 {
+  color: var(--color-text-muted) !important;
+}
+.dark .border,
+.dark .border-neutral-100,
+.dark .border-neutral-200,
+.dark .border-neutral-300,
+.dark .divide-y > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--color-border) !important;
+}
+.dark .border-neutral-900 {
+  border-color: var(--color-border-input) !important;
+}
+
 /* Botão/pill primário sempre usa o gradiente de marca — nunca uma cor
    sólida. A ponta clara (#ff9843) sozinha não dá contraste suficiente pra
    texto branco (medido: 2.14:1, abaixo do mínimo de 3:1); como o hex da
