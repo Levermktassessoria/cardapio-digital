@@ -27,6 +27,7 @@ const BASE_NAV: {
       { href: "/admin/cardapio", label: "Salão" },
       { href: "/admin/cardapio/takeaway", label: "Takeaway" },
       { href: "/admin/cardapio/rodizio", label: "Rodízio japonês" },
+      { href: "/admin/cardapio/bolos", label: "Bolos personalizados" },
       { href: "/admin/cardapio/boas-vindas", label: "Boas-vindas" },
       { href: "/admin/cardapio/modelos", label: "Central de modelos" },
       { href: "/admin/cardapio/pedido-manual", label: "Fazer pedido manualmente" },

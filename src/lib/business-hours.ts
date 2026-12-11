@@ -5,6 +5,11 @@
 
 import { parseHHmm, isWindowActive, getCurrentMinutesInTimezone } from "@/lib/menu-schedule";
 
+// Antecedência padrão do takeaway comum (tempo de preparo normal). Pedidos
+// de uma categoria com MenuCategory.minAdvanceNoticeMinutes usam o maior
+// valor entre este e a antecedência exigida pelas categorias no carrinho.
+export const DEFAULT_TAKEAWAY_LEAD_MINUTES = 20;
+
 export type BusinessHoursRow = {
   dayOfWeek: number; // 0=domingo..6=sábado, igual Date.getDay()
   startTime: string; // "HH:mm"
@@ -84,7 +89,7 @@ export function nextAvailableSlots(
   {
     now = new Date(),
     stepMinutes = 15,
-    leadTimeMinutes = 20,
+    leadTimeMinutes = DEFAULT_TAKEAWAY_LEAD_MINUTES,
     maxSlots = 40,
     maxDaysAhead = 7,
   }: {

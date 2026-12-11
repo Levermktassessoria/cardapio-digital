@@ -34,7 +34,13 @@ export default async function LevarPage({ params }: { params: { slug: string } }
   }
 
   const businessHoursRows = await prisma.businessHours.findMany({ where: { restaurantId: restaurant.id } });
-  const categories = buildMenuViewCategories(restaurant.categories, restaurant.timezone, discountByMenuItemId);
+  const categories = buildMenuViewCategories(
+    restaurant.categories,
+    restaurant.timezone,
+    discountByMenuItemId,
+    "TAKEAWAY",
+    restaurant.cakeBuilderEnabled
+  );
   const featuredGroups = buildFeaturedGroupsView(restaurant.featuredGroups, restaurant.timezone);
   const theme = resolveTheme(restaurant.activeMenuTheme, restaurant.activeSeasonalTheme);
 

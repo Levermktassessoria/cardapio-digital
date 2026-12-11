@@ -103,6 +103,10 @@ export async function updateModifierGroup(
     isRequired: boolean;
     allowMultiple: boolean;
     pricingMode: "ADDITIVE" | "ABSOLUTE";
+    // "MASSA" | "RECHEIO" | "ANDARES" | "TAMANHO" | "SABOR" | null — só
+    // tem sentido num grupo ligado a um produto de Bolos personalizados
+    // (ver CakeBuilderScreen); null em qualquer grupo normal.
+    cakeDimension?: string | null;
   }
 ) {
   const session = await requireFeatureAction("cardapio", "edit");
@@ -113,6 +117,7 @@ export async function updateModifierGroup(
       isRequired: data.isRequired,
       allowMultiple: data.allowMultiple,
       pricingMode: data.pricingMode,
+      cakeDimension: data.cakeDimension ?? null,
     },
   });
   revalidatePath("/admin/cardapio");
@@ -126,7 +131,12 @@ export async function deleteModifierGroup(groupId: string) {
   revalidatePath("/admin/cardapio");
 }
 
-export async function createModifierOption(groupId: string, name: string, priceEuros: string) {
+export async function createModifierOption(
+  groupId: string,
+  name: string,
+  priceEuros: string,
+  cakeVisual?: { colorHex?: string | null; imageUrl?: string | null; tierCount?: number | null }
+) {
   const session = await requireFeatureAction("cardapio", "edit");
   const group = await prisma.modifierGroup.findFirst({
     where: { id: groupId, restaurantId: session.user.restaurantId },
@@ -136,14 +146,29 @@ export async function createModifierOption(groupId: string, name: string, priceE
 
   const count = await prisma.modifierOption.count({ where: { groupId } });
   await prisma.modifierOption.create({
-    data: { groupId, name: name.trim(), priceCents: parsePriceEuros(priceEuros), order: count },
+    data: {
+      groupId,
+      name: name.trim(),
+      priceCents: parsePriceEuros(priceEuros),
+      order: count,
+      colorHex: cakeVisual?.colorHex ?? null,
+      imageUrl: cakeVisual?.imageUrl ?? null,
+      tierCount: cakeVisual?.tierCount ?? null,
+    },
   });
   revalidatePath("/admin/cardapio");
 }
 
 export async function updateModifierOption(
   optionId: string,
-  data: { name: string; priceEuros: string; isAvailable: boolean }
+  data: {
+    name: string;
+    priceEuros: string;
+    isAvailable: boolean;
+    colorHex?: string | null;
+    imageUrl?: string | null;
+    tierCount?: number | null;
+  }
 ) {
   const session = await requireFeatureAction("cardapio", "edit");
   await prisma.modifierOption.updateMany({
@@ -152,6 +177,9 @@ export async function updateModifierOption(
       name: data.name.trim(),
       priceCents: parsePriceEuros(data.priceEuros),
       isAvailable: data.isAvailable,
+      colorHex: data.colorHex ?? null,
+      imageUrl: data.imageUrl ?? null,
+      tierCount: data.tierCount ?? null,
     },
   });
   revalidatePath("/admin/cardapio");

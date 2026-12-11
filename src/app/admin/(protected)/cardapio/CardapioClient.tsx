@@ -6,6 +6,7 @@ import { formatCents } from "@/lib/money";
 import { AddCategoryForm } from "./AddCategoryForm";
 import { CategoryEditForm } from "./CategoryEditForm";
 import { CategoryScheduleForm } from "./CategoryScheduleForm";
+import { CategoryCakeSettingsForm } from "./CategoryCakeSettingsForm";
 import { ProductEditDrawer, type ProductItem } from "./ProductEditDrawer";
 import { ModifierGroupsPanel } from "./ModifierGroupsPanel";
 import { FeaturedGroupsPanel, type FeaturedGroupData } from "./FeaturedGroupsPanel";
@@ -16,6 +17,10 @@ type CategoryView = {
   description: string | null;
   startTime: string | null;
   endTime: string | null;
+  // Opcionais: as páginas de cardápio customizado/rodízio não lidam com
+  // Bolos personalizados e não precisam buscar esses campos.
+  isCakeCategory?: boolean;
+  minAdvanceNoticeMinutes?: number | null;
   items: ProductItem[];
 };
 
@@ -25,6 +30,7 @@ export function CardapioClient({
   featuredGroups,
   menuId,
   rodizioTiers = [],
+  allowCakeCategorySettings = false,
 }: {
   categories: CategoryView[];
   environments: { id: string; name: string }[];
@@ -33,6 +39,10 @@ export function CardapioClient({
   // Só preenchido na página do Salão — é de lá que um produto normal pode
   // ser marcado como entrada de um nível de rodízio (ver ProductEditDrawer).
   rodizioTiers?: { id: string; name: string }[];
+  // Só true na página de Takeaway, e só quando Restaurant.cakeBuilderEnabled
+  // — categorias são compartilhadas entre Salão/Takeaway, então o controle
+  // de marcar "categoria de bolos" só aparece onde o recurso faz sentido.
+  allowCakeCategorySettings?: boolean;
 }) {
   const router = useRouter();
   const [editingItem, setEditingItem] = useState<ProductItem | null>(null);
@@ -40,6 +50,7 @@ export function CardapioClient({
   const [showLibrary, setShowLibrary] = useState(false);
 
   const drawerOpen = !!editingItem || !!creatingCategoryId;
+  const cakeCategoryId = categories.find((c) => c.isCakeCategory)?.id ?? null;
 
   return (
     <div className="space-y-6">
@@ -76,6 +87,13 @@ export function CardapioClient({
             startTime={category.startTime}
             endTime={category.endTime}
           />
+          {allowCakeCategorySettings && (
+            <CategoryCakeSettingsForm
+              categoryId={category.id}
+              isCakeCategory={category.isCakeCategory ?? false}
+              minAdvanceNoticeMinutes={category.minAdvanceNoticeMinutes ?? null}
+            />
+          )}
           <div className="space-y-2">
             {category.items.map((item) => (
               <button
@@ -131,6 +149,8 @@ export function CardapioClient({
           environments={environments}
           featuredGroups={featuredGroups}
           rodizioTiers={rodizioTiers}
+          cakeCategoryId={cakeCategoryId}
+          allowCakeBuilderToggle={allowCakeCategorySettings}
           onClose={() => {
             setEditingItem(null);
             setCreatingCategoryId(null);
@@ -142,6 +162,7 @@ export function CardapioClient({
       {showLibrary && (
         <ModifierGroupsPanel
           menuItemId={null}
+          cakeBuilderEnabled={allowCakeCategorySettings}
           onClose={() => {
             setShowLibrary(false);
             router.refresh();

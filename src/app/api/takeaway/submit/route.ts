@@ -9,7 +9,7 @@ import {
   isRestaurantUsable,
 } from "@/lib/restaurant-data";
 import { computeUnitPriceCents } from "@/lib/modifier-pricing";
-import { isWithinBusinessHours } from "@/lib/business-hours";
+import { isWithinBusinessHours, DEFAULT_TAKEAWAY_LEAD_MINUTES } from "@/lib/business-hours";
 import { takeawayCartCookieName, takeawayCustomerCookieName } from "@/lib/takeaway-cookies";
 
 const submitSchema = z.object({
@@ -63,7 +63,16 @@ export async function POST(req: NextRequest) {
   const cart = cartToken
     ? await prisma.takeawayCart.findUnique({
         where: { token: cartToken },
-        include: { items: { include: { menuItem: { include: { environment: true } }, modifiers: true } } },
+        include: {
+          items: {
+            include: {
+              menuItem: {
+                include: { environment: true, category: { select: { isCakeCategory: true, minAdvanceNoticeMinutes: true } } },
+              },
+              modifiers: true,
+            },
+          },
+        },
       })
     : null;
   if (!cart || cart.items.length === 0) {
@@ -74,6 +83,26 @@ export async function POST(req: NextRequest) {
     if (!item.menuItem.isAvailable) {
       return NextResponse.json({ error: `Item indisponível: ${item.menuItem.name}` }, { status: 400 });
     }
+    // Defesa em profundidade do hard gate de Bolos personalizados — mesmo
+    // critério de POST /api/takeaway/cart.
+    if (item.menuItem.category.isCakeCategory && !restaurant.cakeBuilderEnabled) {
+      return NextResponse.json({ error: `Item indisponível: ${item.menuItem.name}` }, { status: 400 });
+    }
+  }
+
+  // Antecedência mínima real (não confia no que o cliente calculou pra
+  // montar a lista de horários) — maior valor entre as categorias
+  // presentes no carrinho, igual GET /api/takeaway/cart.
+  const requiredLeadTimeMinutes = Math.max(
+    DEFAULT_TAKEAWAY_LEAD_MINUTES,
+    ...cart.items.map((item) => item.menuItem.category.minAdvanceNoticeMinutes ?? 0)
+  );
+  if (pickupDate.getTime() - Date.now() < requiredLeadTimeMinutes * 60000) {
+    const hours = Math.round(requiredLeadTimeMinutes / 60);
+    return NextResponse.json(
+      { error: `Este pedido precisa de pelo menos ${hours}h de antecedência.` },
+      { status: 400 }
+    );
   }
 
   const discountMap = await getActivePromotionDiscountMap(restaurant.id);

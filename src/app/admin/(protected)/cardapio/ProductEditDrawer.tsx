@@ -18,6 +18,7 @@ import {
   toggleItemAvailability,
 } from "@/lib/actions/menu";
 import { setItemRodizioTier } from "@/lib/actions/menus";
+import { setItemCakeBuilder } from "@/lib/actions/cake-builder";
 import { ModifierGroupsPanel } from "./ModifierGroupsPanel";
 import { MenuTagsPanel } from "./MenuTagsPanel";
 import { ItemMenusPanel } from "./ItemMenusPanel";
@@ -39,6 +40,8 @@ export type ProductItem = {
   discountValue: number | null;
   modifierGroupCount: number;
   rodizioTierMenuId?: string | null;
+  categoryId?: string;
+  isCakeBuilder?: boolean;
 };
 
 export function ProductEditDrawer({
@@ -48,6 +51,8 @@ export function ProductEditDrawer({
   environments,
   featuredGroups,
   rodizioTiers = [],
+  cakeCategoryId = null,
+  allowCakeBuilderToggle = false,
   onClose,
 }: {
   item: ProductItem | null;
@@ -56,6 +61,12 @@ export function ProductEditDrawer({
   environments: { id: string; name: string }[];
   featuredGroups: { id: string; name: string }[];
   rodizioTiers?: { id: string; name: string }[];
+  // Id da categoria de Bolos personalizados (ver CategoryCakeSettingsForm) —
+  // nulo se nenhuma categoria estiver marcada ainda.
+  cakeCategoryId?: string | null;
+  // Só true vindo da página de Takeaway com o toggle geral ligado — ver
+  // CardapioClient.allowCakeCategorySettings.
+  allowCakeBuilderToggle?: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -75,6 +86,8 @@ export function ProductEditDrawer({
   );
   const [rodizioTierMenuId, setRodizioTierMenuId] = useState(item?.rodizioTierMenuId ?? null);
   const [rodizioTierError, setRodizioTierError] = useState<string | null>(null);
+  const [isCakeBuilder, setIsCakeBuilder] = useState(item?.isCakeBuilder ?? false);
+  const [cakeBuilderError, setCakeBuilderError] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState(item?.imageUrl ?? null);
   const [modelGlbUrl, setModelGlbUrl] = useState(item?.modelGlbUrl ?? null);
   const [modelUsdzUrl, setModelUsdzUrl] = useState(item?.modelUsdzUrl ?? null);
@@ -200,6 +213,20 @@ export function ProductEditDrawer({
     if (!result.ok) {
       setRodizioTierMenuId(previous);
       setRodizioTierError(result.error);
+      return;
+    }
+    router.refresh();
+  }
+
+  async function changeCakeBuilder(next: boolean) {
+    if (!current) return;
+    const previous = isCakeBuilder;
+    setIsCakeBuilder(next);
+    setCakeBuilderError(null);
+    const result = await setItemCakeBuilder(current.id, next);
+    if (!result.ok) {
+      setIsCakeBuilder(previous);
+      setCakeBuilderError(result.error);
       return;
     }
     router.refresh();
@@ -528,6 +555,27 @@ export function ProductEditDrawer({
                 </div>
               )}
 
+              {allowCakeBuilderToggle && current.categoryId === cakeCategoryId && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+                  <label className="flex items-center gap-2 text-sm text-neutral-800">
+                    <input
+                      type="checkbox"
+                      checked={isCakeBuilder}
+                      onChange={(e) => changeCakeBuilder(e.target.checked)}
+                    />
+                    Bolo personalizável (abre o construtor visual)
+                  </label>
+                  {cakeBuilderError && <p className="mt-1 text-xs text-red-600">{cakeBuilderError}</p>}
+                  {isCakeBuilder && (
+                    <p className="mt-1 text-xs text-neutral-500">
+                      Ao tocar neste produto, o cliente abre a tela de montar o bolo (massa, recheio,
+                      andares, tamanho, sabor) em vez do modal normal — configure os 5 grupos de
+                      modificador em &quot;Gerir modificadores&quot;.
+                    </p>
+                  )}
+                </div>
+              )}
+
               <button
                 onClick={toggleAvailable}
                 className="w-full rounded-lg border py-2 text-sm font-medium text-neutral-600"
@@ -596,6 +644,7 @@ export function ProductEditDrawer({
       {showModifiers && current && (
         <ModifierGroupsPanel
           menuItemId={current.id}
+          cakeBuilderEnabled={allowCakeBuilderToggle}
           onClose={() => {
             setShowModifiers(false);
             router.refresh();

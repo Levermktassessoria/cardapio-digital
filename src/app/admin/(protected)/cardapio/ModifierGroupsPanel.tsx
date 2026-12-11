@@ -15,13 +15,22 @@ import {
   setCategoryModifierGroup,
 } from "@/lib/actions/modifiers";
 
-type OptionRow = { id: string; name: string; priceCents: number; isAvailable: boolean };
+type OptionRow = {
+  id: string;
+  name: string;
+  priceCents: number;
+  isAvailable: boolean;
+  colorHex?: string | null;
+  imageUrl?: string | null;
+  tierCount?: number | null;
+};
 type GroupRow = {
   id: string;
   name: string;
   isRequired: boolean;
   allowMultiple: boolean;
   pricingMode: "ADDITIVE" | "ABSOLUTE";
+  cakeDimension?: string | null;
   options: OptionRow[];
   attached?: boolean;
   attachedItemIds?: string[];
@@ -29,28 +38,68 @@ type GroupRow = {
 };
 type CategoryRow = { id: string; name: string; items: { id: string; name: string }[] };
 
+const CAKE_DIMENSIONS = [
+  { value: "", label: "Nenhuma" },
+  { value: "MASSA", label: "Massa" },
+  { value: "RECHEIO", label: "Recheio" },
+  { value: "ANDARES", label: "Andares" },
+  { value: "TAMANHO", label: "Tamanho" },
+  { value: "SABOR", label: "Sabor" },
+];
+
 function OptionEditor({
   option,
   pricingMode,
+  cakeDimension,
   onChanged,
 }: {
   option: OptionRow;
   pricingMode: "ADDITIVE" | "ABSOLUTE";
+  // Dimensão do GRUPO pai (ver GroupEditor) — define quais campos visuais
+  // extras aparecem nesta opção (cor sempre; andares também pede quantidade).
+  cakeDimension?: string | null;
   onChanged: () => void;
 }) {
   const [name, setName] = useState(option.name);
   const [priceEuros, setPriceEuros] = useState((option.priceCents / 100).toFixed(2));
   const [available, setAvailable] = useState(option.isAvailable);
+  const [colorHex, setColorHex] = useState(option.colorHex ?? "#e5e5e5");
+  const [imageUrl, setImageUrl] = useState(option.imageUrl ?? null);
+  const [tierCount, setTierCount] = useState(String(option.tierCount ?? 1));
+  const [uploadPending, setUploadPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
 
   async function save(nextAvailable = available) {
     setSaving(true);
     try {
-      await updateModifierOption(option.id, { name, priceEuros, isAvailable: nextAvailable });
+      await updateModifierOption(option.id, {
+        name,
+        priceEuros,
+        isAvailable: nextAvailable,
+        colorHex: cakeDimension ? colorHex : null,
+        imageUrl: cakeDimension ? imageUrl : null,
+        tierCount: cakeDimension === "ANDARES" ? parseInt(tierCount, 10) || 1 : null,
+      });
       onChanged();
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function uploadImage(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadPending(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      const data = await res.json();
+      if (res.ok) setImageUrl(data.url);
+    } finally {
+      setUploadPending(false);
+      e.target.value = "";
     }
   }
 
@@ -81,6 +130,32 @@ function OptionEditor({
         title={pricingMode === "ABSOLUTE" ? "Preço final desta opção" : "Quanto soma ao preço do prato"}
         className="w-20 rounded border px-2 py-1 text-sm"
       />
+      {cakeDimension && (
+        <>
+          <input
+            type="color"
+            value={colorHex}
+            onChange={(e) => setColorHex(e.target.value)}
+            title="Cor no desenho do bolo"
+            className="h-8 w-8 rounded border"
+          />
+          <label className="cursor-pointer rounded border px-2 py-1 text-xs text-neutral-600">
+            {uploadPending ? "Enviando..." : imageUrl ? "Textura ✓" : "+ Textura"}
+            <input type="file" accept="image/*" onChange={uploadImage} className="hidden" disabled={uploadPending} />
+          </label>
+          {cakeDimension === "ANDARES" && (
+            <input
+              type="number"
+              min={1}
+              max={5}
+              value={tierCount}
+              onChange={(e) => setTierCount(e.target.value)}
+              title="Quantos andares esta opção representa"
+              className="w-14 rounded border px-2 py-1 text-sm"
+            />
+          )}
+        </>
+      )}
       <button
         onClick={() => save()}
         disabled={saving}
@@ -211,17 +286,23 @@ function GroupEditor({
   group,
   menuItemId,
   categories,
+  cakeBuilderEnabled,
   onChanged,
 }: {
   group: GroupRow;
   menuItemId: string | null;
   categories: CategoryRow[] | null;
+  // Só true vindo de ProductEditDrawer/CardapioClient quando
+  // Restaurant.cakeBuilderEnabled — esconde o seletor de dimensão pra
+  // qualquer restaurante que não usa Bolos personalizados.
+  cakeBuilderEnabled?: boolean;
   onChanged: () => void;
 }) {
   const [name, setName] = useState(group.name);
   const [isRequired, setIsRequired] = useState(group.isRequired);
   const [allowMultiple, setAllowMultiple] = useState(group.allowMultiple);
   const [pricingMode, setPricingMode] = useState<"ADDITIVE" | "ABSOLUTE">(group.pricingMode);
+  const [cakeDimension, setCakeDimension] = useState(group.cakeDimension ?? "");
   const [newOptionName, setNewOptionName] = useState("");
   const [newOptionPrice, setNewOptionPrice] = useState("0.00");
   const [savingName, setSavingName] = useState(false);
@@ -231,12 +312,14 @@ function GroupEditor({
     isRequired?: boolean;
     allowMultiple?: boolean;
     pricingMode?: "ADDITIVE" | "ABSOLUTE";
+    cakeDimension?: string;
   }) {
     const merged = {
       name: next.name ?? name,
       isRequired: next.isRequired ?? isRequired,
       allowMultiple: next.allowMultiple ?? allowMultiple,
       pricingMode: next.pricingMode ?? pricingMode,
+      cakeDimension: (next.cakeDimension ?? cakeDimension) || null,
     };
     await updateModifierGroup(group.id, merged);
     onChanged();
@@ -413,10 +496,48 @@ function GroupEditor({
         </div>
       </div>
 
+      {cakeBuilderEnabled && (
+        <div>
+          <p className="mb-1 text-xs font-medium text-neutral-500">
+            Dimensão do bolo (Bolos personalizados)
+          </p>
+          <select
+            value={cakeDimension}
+            onChange={(e) => {
+              setCakeDimension(e.target.value);
+              save({ cakeDimension: e.target.value });
+            }}
+            className="w-full rounded-lg border px-3 py-2 text-sm"
+          >
+            {CAKE_DIMENSIONS.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+          {cakeDimension === "TAMANHO" && (
+            <p className="mt-1 text-xs text-neutral-400">
+              A ordem das opções abaixo também define a escala do desenho, da menor pra maior.
+            </p>
+          )}
+          {cakeDimension === "ANDARES" && (
+            <p className="mt-1 text-xs text-neutral-400">
+              Preencha &quot;andares&quot; em cada opção abaixo (ex.: 1, 2, 3).
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="space-y-1.5">
         <p className="text-xs font-medium text-neutral-500">Opções ({group.options.length})</p>
         {group.options.map((option) => (
-          <OptionEditor key={option.id} option={option} pricingMode={pricingMode} onChanged={onChanged} />
+          <OptionEditor
+            key={option.id}
+            option={option}
+            pricingMode={pricingMode}
+            cakeDimension={cakeDimension || null}
+            onChanged={onChanged}
+          />
         ))}
         {group.options.length === 0 && (
           <p className="text-xs text-neutral-400">Nenhuma opção ainda — adicione abaixo.</p>
@@ -451,9 +572,11 @@ function GroupEditor({
 
 export function ModifierGroupsPanel({
   menuItemId,
+  cakeBuilderEnabled = false,
   onClose,
 }: {
   menuItemId: string | null;
+  cakeBuilderEnabled?: boolean;
   onClose: () => void;
 }) {
   const [groups, setGroups] = useState<GroupRow[] | null>(null);
@@ -565,6 +688,7 @@ export function ModifierGroupsPanel({
                     group={group}
                     menuItemId={menuItemId}
                     categories={categories}
+                    cakeBuilderEnabled={cakeBuilderEnabled}
                     onChanged={load}
                   />
                 )}
