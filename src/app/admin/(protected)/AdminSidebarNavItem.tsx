@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { LucideIcon } from "lucide-react";
 
 type NavChild = { href: string; label: string };
 type NavItem = { href: string; label: string; children?: NavChild[] };
@@ -11,7 +11,12 @@ type NavItem = { href: string; label: string; children?: NavChild[] };
 // Item ativo ganha o pill de gradiente de marca atrás (não só texto —
 // antes não tinha destaque nenhum). Sidebar é sempre escura, então o texto
 // é sempre sidebar-text/sidebar-text-muted, nunca os tokens genéricos.
-export function AdminSidebarNavItem({ item, icon: Icon }: { item: NavItem; icon?: LucideIcon }) {
+//
+// `icon` chega já renderizado (JSX), nunca o componente em si — um Server
+// Component não pode passar função/componente como prop pra um Client
+// Component (só o resultado de renderizar), senão o Next.js quebra com
+// "Functions cannot be passed directly to Client Components".
+export function AdminSidebarNavItem({ item, icon }: { item: NavItem; icon?: ReactNode }) {
   const pathname = usePathname();
   const isWithinSection = pathname === item.href || pathname.startsWith(`${item.href}/`);
   const [open, setOpen] = useState(isWithinSection);
@@ -34,7 +39,7 @@ export function AdminSidebarNavItem({ item, icon: Icon }: { item: NavItem; icon?
             : "text-sidebar-text-muted hover:bg-white/10 hover:text-sidebar-text"
         }`}
       >
-        {Icon && <Icon size={16} className="shrink-0" />}
+        {icon}
         {item.label}
       </Link>
     );
@@ -52,7 +57,7 @@ export function AdminSidebarNavItem({ item, icon: Icon }: { item: NavItem; icon?
         }`}
       >
         <span className="flex items-center gap-2.5">
-          {Icon && <Icon size={16} className="shrink-0" />}
+          {icon}
           {item.label}
         </span>
         <span>{open ? "▾" : "▸"}</span>

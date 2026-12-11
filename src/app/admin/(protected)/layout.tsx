@@ -264,9 +264,16 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         {/* Sidebar sempre escura nos dois modos (pedido explícito) — ver
             replica/design/components.md "Sidebar". */}
         <nav className="hidden w-56 shrink-0 bg-sidebar p-3 md:block">
-          {NAV.map((item) => (
-            <AdminSidebarNavItem key={item.href} item={item} icon={NAV_ICON[item.href]} />
-          ))}
+          {NAV.map((item) => {
+            const Icon = NAV_ICON[item.href];
+            return (
+              <AdminSidebarNavItem
+                key={item.href}
+                item={item}
+                icon={Icon ? <Icon size={16} className="shrink-0" /> : undefined}
+              />
+            );
+          })}
           {kitchenScreens.length > 0 && (
             <>
               <p className="mb-1 mt-4 px-3 text-xs font-medium uppercase text-sidebar-text-muted">
