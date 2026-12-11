@@ -910,17 +910,6 @@ export function MenuView({
         </div>
       )}
 
-      {rodizioView && (
-        <div className="sticky top-0 z-30 bg-neutral-900/90 px-3 py-1.5 text-center">
-          <button
-            onClick={() => setRodizioView(null)}
-            className="text-xs font-medium text-white"
-          >
-            ← Voltar pro cardápio normal
-          </button>
-        </div>
-      )}
-
       <LanguageSwitcher lang={lang} available={availableLanguages} onChange={changeLang} />
 
       <MenuThemedBanner
@@ -937,41 +926,58 @@ export function MenuView({
         onSeeMenu={() => document.getElementById("menu-start")?.scrollIntoView({ behavior: "smooth" })}
       />
 
-      <nav
+      {/* Um só elemento "sticky top-0" aqui — "Voltar" e as pílulas de aba
+          precisam estar DENTRO do mesmo container sticky, nunca em dois
+          sticky separados grudados na mesma posição: dois sticky
+          disputando o topo faz um cobrir o outro (foi exatamente o bug
+          reportado — "Meus pedidos" sumia atrás do aviso de rodízio assim
+          que a página rolava e os dois grudavam no topo ao mesmo tempo). */}
+      <div
         id="menu-start"
-        className={`sticky top-0 z-20 flex gap-2 p-2 ${theme ? "" : "border-b"}`}
+        className={`sticky top-0 z-20 p-2 ${theme ? "" : "border-b"}`}
         style={stickyChromeStyle}
       >
-        {/* Pílula preenchida (fundo = cor principal, texto calculado pra
-            sempre contrastar com ELA MESMA) em vez de texto colorido sobre
-            o fundo da página — não importa a combinação de cores do tema,
-            nunca fica ilegível, porque o contraste nunca depende do fundo
-            de fora, só do próprio preenchimento. Mesmo nav serve pro
-            cardápio normal e pro de rodízio — "Meus pedidos" (com chamar
-            empregado/pedir conta) nunca deveria exigir sair do rodízio. */}
-        <button
-          className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
-          style={
-            tab === "menu"
-              ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
-              : { color: filterTextColor }
-          }
-          onClick={() => setTab("menu")}
-        >
-          {t(lang, "tab_menu")}
-        </button>
-        <button
-          className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
-          style={
-            tab === "pedidos"
-              ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
-              : { color: filterTextColor }
-          }
-          onClick={() => setTab("pedidos")}
-        >
-          {t(lang, "tab_orders")}
-        </button>
-      </nav>
+        {rodizioView && (
+          <button
+            onClick={() => setRodizioView(null)}
+            className="mb-2 block text-xs font-medium"
+            style={{ color: filterTextColor }}
+          >
+            ← Voltar pro cardápio normal
+          </button>
+        )}
+        <nav className="flex gap-2">
+          {/* Pílula preenchida (fundo = cor principal, texto calculado pra
+              sempre contrastar com ELA MESMA) em vez de texto colorido sobre
+              o fundo da página — não importa a combinação de cores do tema,
+              nunca fica ilegível, porque o contraste nunca depende do fundo
+              de fora, só do próprio preenchimento. Mesmo nav serve pro
+              cardápio normal e pro de rodízio — "Meus pedidos" (com chamar
+              empregado/pedir conta) nunca deveria exigir sair do rodízio. */}
+          <button
+            className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
+            style={
+              tab === "menu"
+                ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
+                : { color: filterTextColor }
+            }
+            onClick={() => setTab("menu")}
+          >
+            {t(lang, "tab_menu")}
+          </button>
+          <button
+            className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
+            style={
+              tab === "pedidos"
+                ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
+                : { color: filterTextColor }
+            }
+            onClick={() => setTab("pedidos")}
+          >
+            {t(lang, "tab_orders")}
+          </button>
+        </nav>
+      </div>
 
       {tab === "menu" &&
         (rodizioView ? (
