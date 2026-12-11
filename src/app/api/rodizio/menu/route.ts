@@ -59,7 +59,8 @@ export async function GET(req: NextRequest) {
       // Sempre existe (o where acima já garante) — incluído = de graça;
       // senão, preço próprio desse cardápio ou, se nenhum, o preço normal.
       const link = item.menus[0];
-      const finalPriceCents = link?.isIncludedInTier ? 0 : (link?.priceOverrideCents ?? item.priceCents);
+      const isRodizioIncluded = !!link?.isIncludedInTier;
+      const finalPriceCents = isRodizioIncluded ? 0 : (link?.priceOverrideCents ?? item.priceCents);
       return {
         id: item.id,
         name: item.name,
@@ -67,8 +68,12 @@ export async function GET(req: NextRequest) {
         imageUrl: item.imageUrl,
         modelGlbUrl: item.modelGlbUrl,
         modelUsdzUrl: item.modelUsdzUrl,
-        priceCents: item.priceCents,
+        // Igual a finalPriceCents de propósito — aqui nunca é "promoção"
+        // (sem comparação de preço "de antes"), só incluso (sem valor
+        // nenhum, ver isRodizioIncluded) ou pago (preço único, sem risco).
+        priceCents: finalPriceCents,
         finalPriceCents,
+        isRodizioIncluded,
         promotionTitle: null,
         promotionId: null,
         promotionBadgeColor: null,

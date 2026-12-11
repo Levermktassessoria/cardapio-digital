@@ -77,6 +77,12 @@ export type MenuItemView = {
   // Preenchido quando este produto é a entrada de um nível de Rodízio
   // Japonês — ver openItem() (intercepta antes do modal normal).
   rodizioTierMenuId: string | null;
+  // true só quando o item vem do cardápio de peças de um Rodízio E está
+  // incluso (de graça) nele — esconde o preço por completo (nem "0,00 €"),
+  // já que não é promoção/oferta, só está incluso no valor do produto de
+  // entrada. Produto pago à parte (ex. bebida) dentro do mesmo cardápio
+  // continua mostrando o preço normalmente (ver /api/rodizio/menu).
+  isRodizioIncluded?: boolean;
 };
 
 export type Category = {
@@ -817,6 +823,12 @@ export function MenuView({
     PENDING_CONFIRMATION: t(lang, "status_pending_confirmation"),
   };
 
+  // Pedido só de peças inclusas no Rodízio (0€, já cobertas pelo produto de
+  // entrada) não soma nada de novo — mostrar um card vazio com "0,00 €"
+  // toda vez que o cliente pede mais peças só gera ruído. Só de ele saber
+  // que já pediu o rodízio (o pedido do produto de entrada em si) já basta.
+  const visibleOrders = orders.filter((order) => order.items.some((item) => !item.isRodizioInclusion));
+
   // Mesa ainda não liberada pro cliente — pede acesso e espera um
   // funcionário aprovar (pela planta de mesas), em vez de mostrar o
   // cardápio direto. "null" = ainda nem checou com o servidor.
@@ -877,159 +889,146 @@ export function MenuView({
         </div>
       )}
 
-      {rodizioView ? (
-        <>
-          <MenuThemedBanner
-            theme={theme}
-            restaurantName={rodizioView.menuName}
-            logoUrl={logoUrl ?? null}
-            brandColor={brandColor}
-            fallbackSubtitle="Rodízio"
-            categories={rodizioView.categories}
-            lang={lang}
-            tr={tr}
-            onSeeMenu={() => document.getElementById("menu-start")?.scrollIntoView({ behavior: "smooth" })}
-          />
-          <nav
-            id="menu-start"
-            className={`sticky top-0 z-20 flex gap-2 p-2 ${theme ? "" : "border-b"}`}
-            style={stickyChromeStyle}
+      {rodizioView && (
+        <div className="sticky top-0 z-30 bg-neutral-900/90 px-3 py-1.5 text-center">
+          <button
+            onClick={() => setRodizioView(null)}
+            className="text-xs font-medium text-white"
           >
-            <button
-              className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
-              style={{ color: filterTextColor }}
-              onClick={() => setRodizioView(null)}
-            >
-              ← Voltar pro cardápio
-            </button>
-          </nav>
+            ← Voltar pro cardápio normal
+          </button>
+        </div>
+      )}
 
-          {activeRodizioMenuId !== rodizioView.menuId && (
-            <div className="m-3 rounded-xl border p-4" style={{ backgroundColor: theme ? undefined : "#fafafa" }}>
-              {pendingRodizioMenuId === rodizioView.menuId ? (
-                <div className="flex items-center gap-3">
-                  <div className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900" />
-                  <p className="text-sm text-neutral-600">Aguardando o restaurante liberar o rodízio...</p>
-                </div>
-              ) : (
-                <>
-                  <p className="mb-2 text-sm font-medium text-neutral-900">
-                    Pode ver as peças à vontade — pra pedir, dê início ao rodízio primeiro.
-                  </p>
+      <LanguageSwitcher lang={lang} available={availableLanguages} onChange={changeLang} />
+
+      <MenuThemedBanner
+        theme={theme}
+        restaurantName={rodizioView ? rodizioView.menuName : restaurantName}
+        logoUrl={logoUrl ?? null}
+        brandColor={brandColor}
+        address={rodizioView ? null : address}
+        openingHoursText={rodizioView ? null : openingHoursText}
+        fallbackSubtitle={rodizioView ? "Rodízio" : `Mesa: ${tableCode}`}
+        categories={rodizioView ? rodizioView.categories : categories}
+        lang={lang}
+        tr={tr}
+        onSeeMenu={() => document.getElementById("menu-start")?.scrollIntoView({ behavior: "smooth" })}
+      />
+
+      <nav
+        id="menu-start"
+        className={`sticky top-0 z-20 flex gap-2 p-2 ${theme ? "" : "border-b"}`}
+        style={stickyChromeStyle}
+      >
+        {/* Pílula preenchida (fundo = cor principal, texto calculado pra
+            sempre contrastar com ELA MESMA) em vez de texto colorido sobre
+            o fundo da página — não importa a combinação de cores do tema,
+            nunca fica ilegível, porque o contraste nunca depende do fundo
+            de fora, só do próprio preenchimento. Mesmo nav serve pro
+            cardápio normal e pro de rodízio — "Meus pedidos" (com chamar
+            empregado/pedir conta) nunca deveria exigir sair do rodízio. */}
+        <button
+          className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
+          style={
+            tab === "menu"
+              ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
+              : { color: filterTextColor }
+          }
+          onClick={() => setTab("menu")}
+        >
+          {t(lang, "tab_menu")}
+        </button>
+        <button
+          className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
+          style={
+            tab === "pedidos"
+              ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
+              : { color: filterTextColor }
+          }
+          onClick={() => setTab("pedidos")}
+        >
+          {t(lang, "tab_orders")}
+        </button>
+      </nav>
+
+      {tab === "menu" &&
+        (rodizioView ? (
+          <>
+            {activeRodizioMenuId !== rodizioView.menuId && (
+              <div className="m-3 rounded-xl border p-4" style={{ backgroundColor: theme ? undefined : "#fafafa" }}>
+                {pendingRodizioMenuId === rodizioView.menuId ? (
                   <div className="flex items-center gap-3">
-                    <span className="text-sm text-neutral-600">Quantas pessoas?</span>
-                    <button
-                      onClick={() => setRodizioPeopleCount((n) => Math.max(1, n - 1))}
-                      className="flex h-8 w-8 items-center justify-center rounded-full border text-neutral-700"
-                    >
-                      −
-                    </button>
-                    <span className="w-5 text-center font-medium">{rodizioPeopleCount}</span>
-                    <button
-                      onClick={() => setRodizioPeopleCount((n) => n + 1)}
-                      className="flex h-8 w-8 items-center justify-center rounded-full border text-neutral-700"
-                    >
-                      +
-                    </button>
+                    <div className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-900" />
+                    <p className="text-sm text-neutral-600">Aguardando o restaurante liberar o rodízio...</p>
                   </div>
-                  {rodizioStartError && <p className="mt-2 text-xs text-red-600">{rodizioStartError}</p>}
-                  <button
-                    onClick={() => requestRodizioStart(rodizioView.menuId)}
-                    disabled={rodizioStarting}
-                    className="mt-3 w-full rounded-lg py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-                    style={{ backgroundColor: accentColor }}
-                  >
-                    {rodizioStarting ? "Enviando..." : `Dar início ao ${rodizioView.menuName}`}
-                  </button>
-                </>
-              )}
-            </div>
-          )}
+                ) : (
+                  <>
+                    <p className="mb-2 text-sm font-medium text-neutral-900">
+                      Pode ver as peças à vontade — pra pedir, dê início ao rodízio primeiro.
+                    </p>
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm text-neutral-600">Quantas pessoas?</span>
+                      <button
+                        onClick={() => setRodizioPeopleCount((n) => Math.max(1, n - 1))}
+                        className="flex h-8 w-8 items-center justify-center rounded-full border text-neutral-700"
+                      >
+                        −
+                      </button>
+                      <span className="w-5 text-center font-medium">{rodizioPeopleCount}</span>
+                      <button
+                        onClick={() => setRodizioPeopleCount((n) => n + 1)}
+                        className="flex h-8 w-8 items-center justify-center rounded-full border text-neutral-700"
+                      >
+                        +
+                      </button>
+                    </div>
+                    {rodizioStartError && <p className="mt-2 text-xs text-red-600">{rodizioStartError}</p>}
+                    <button
+                      onClick={() => requestRodizioStart(rodizioView.menuId)}
+                      disabled={rodizioStarting}
+                      className="mt-3 w-full rounded-lg py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                      style={{ backgroundColor: accentColor }}
+                    >
+                      {rodizioStarting ? "Enviando..." : `Dar início ao ${rodizioView.menuName}`}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
 
-          <MenuBrowseGrid
-            theme={theme}
-            brandColor={brandColor}
-            categories={rodizioView.categories}
-            featuredGroups={[]}
-            lang={lang}
-            tr={tr}
-            onItemSelect={(item) => openItem(item, rodizioView.menuId)}
-            embedded={embedded}
-          />
-        </>
-      ) : (
-        <>
-          <LanguageSwitcher lang={lang} available={availableLanguages} onChange={changeLang} />
-
-          <MenuThemedBanner
-            theme={theme}
-            restaurantName={restaurantName}
-            logoUrl={logoUrl ?? null}
-            brandColor={brandColor}
-            address={address}
-            openingHoursText={openingHoursText}
-            fallbackSubtitle={`Mesa: ${tableCode}`}
-            categories={categories}
-            lang={lang}
-            tr={tr}
-            onSeeMenu={() => document.getElementById("menu-start")?.scrollIntoView({ behavior: "smooth" })}
-          />
-
-          <nav
-            id="menu-start"
-            className={`sticky top-0 z-20 flex gap-2 p-2 ${theme ? "" : "border-b"}`}
-            style={stickyChromeStyle}
-          >
-            {/* Pílula preenchida (fundo = cor principal, texto calculado pra
-                sempre contrastar com ELA MESMA) em vez de texto colorido sobre
-                o fundo da página — não importa a combinação de cores do tema,
-                nunca fica ilegível, porque o contraste nunca depende do fundo
-                de fora, só do próprio preenchimento. */}
-            <button
-              className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
-              style={
-                tab === "menu"
-                  ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
-                  : { color: filterTextColor }
-              }
-              onClick={() => setTab("menu")}
-            >
-              {t(lang, "tab_menu")}
-            </button>
-            <button
-              className="flex-1 rounded-lg py-2.5 text-sm font-medium transition-colors"
-              style={
-                tab === "pedidos"
-                  ? { backgroundColor: accentColor, color: readableTextColor(accentColor) }
-                  : { color: filterTextColor }
-              }
-              onClick={() => setTab("pedidos")}
-            >
-              {t(lang, "tab_orders")}
-            </button>
-          </nav>
-
-          {tab === "menu" && (
             <MenuBrowseGrid
               theme={theme}
               brandColor={brandColor}
-              categories={categories}
-              featuredGroups={featuredGroups}
+              categories={rodizioView.categories}
+              featuredGroups={[]}
               lang={lang}
               tr={tr}
-              onItemSelect={openItem}
+              onItemSelect={(item) => openItem(item, rodizioView.menuId)}
               embedded={embedded}
-            >
-              {googleReviewUrl && (
-                <a
-                  href={`/r/${restaurantSlug}/avaliar`}
-                  className="block rounded-xl border border-dashed p-4 text-center text-sm text-neutral-600"
-                >
-                  {t(lang, "review_cta")}
-                </a>
-              )}
-            </MenuBrowseGrid>
-          )}
+            />
+          </>
+        ) : (
+          <MenuBrowseGrid
+            theme={theme}
+            brandColor={brandColor}
+            categories={categories}
+            featuredGroups={featuredGroups}
+            lang={lang}
+            tr={tr}
+            onItemSelect={openItem}
+            embedded={embedded}
+          >
+            {googleReviewUrl && (
+              <a
+                href={`/r/${restaurantSlug}/avaliar`}
+                className="block rounded-xl border border-dashed p-4 text-center text-sm text-neutral-600"
+              >
+                {t(lang, "review_cta")}
+              </a>
+            )}
+          </MenuBrowseGrid>
+        ))}
 
       {tab === "pedidos" && (
         <main className="space-y-3 p-4">
@@ -1054,8 +1053,8 @@ export function MenuView({
           {callSent && (
             <p className="rounded-lg bg-green-50 p-2.5 text-center text-sm text-green-700">{callSent.message}</p>
           )}
-          {orders.length === 0 && <p className="text-center text-sm text-neutral-500">{t(lang, "no_orders_yet")}</p>}
-          {orders.map((order) => (
+          {visibleOrders.length === 0 && <p className="text-center text-sm text-neutral-500">{t(lang, "no_orders_yet")}</p>}
+          {visibleOrders.map((order) => (
             <div key={order.id} className="rounded-xl border bg-white p-4">
               <div className="flex items-center justify-between">
                 <span className="font-medium">
@@ -1094,8 +1093,6 @@ export function MenuView({
             </div>
           ))}
         </main>
-      )}
-        </>
       )}
 
       {cancelFlow &&
@@ -1460,16 +1457,18 @@ export function MenuView({
                   ))}
                 </div>
               )}
-              <div className="mt-3 flex items-baseline gap-2">
-                <span className="text-xl font-semibold" style={{ color: accentColor }}>
-                  {formatCents(selectedItem.finalPriceCents)}
-                </span>
-                {selectedItem.finalPriceCents !== selectedItem.priceCents && (
-                  <span className="text-sm text-neutral-400 line-through">
-                    {formatCents(selectedItem.priceCents)}
+              {!selectedItem.isRodizioIncluded && (
+                <div className="mt-3 flex items-baseline gap-2">
+                  <span className="text-xl font-semibold" style={{ color: accentColor }}>
+                    {formatCents(selectedItem.finalPriceCents)}
                   </span>
-                )}
-              </div>
+                  {selectedItem.finalPriceCents !== selectedItem.priceCents && (
+                    <span className="text-sm text-neutral-400 line-through">
+                      {formatCents(selectedItem.priceCents)}
+                    </span>
+                  )}
+                </div>
+              )}
 
               {selectedItem.rodizioTierMenuId ? (
                 <button
@@ -1583,7 +1582,11 @@ export function MenuView({
                 className="mt-4 w-full rounded-xl py-3 font-semibold text-white disabled:opacity-60"
                 style={{ backgroundColor: accentColor }}
               >
-                {addingToCart ? t(lang, "sending") : `${t(lang, "add_button")} · ${formatCents(modalUnitPriceCents * modalQty)}`}
+                {addingToCart
+                  ? t(lang, "sending")
+                  : selectedItem.isRodizioIncluded
+                    ? t(lang, "add_button")
+                    : `${t(lang, "add_button")} · ${formatCents(modalUnitPriceCents * modalQty)}`}
               </button>
               </>
               )}

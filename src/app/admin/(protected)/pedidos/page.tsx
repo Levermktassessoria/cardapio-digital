@@ -67,6 +67,11 @@ export default async function PedidosPage({
     orders = orders.filter(isOrderLate).slice(0, 200);
   }
 
+  // Pedido só de peças inclusas no Rodízio (0€, já cobertas pelo produto de
+  // entrada) não soma nada de novo — mostrar um card vazio com "0,00 €"
+  // toda vez que o cliente pede mais peças só gera ruído.
+  orders = orders.filter((order) => order.items.some((item) => !item.isRodizioInclusion));
+
   return (
     <div className="space-y-4">
       {!restaurantId && (
