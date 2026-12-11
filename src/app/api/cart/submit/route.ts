@@ -76,28 +76,32 @@ export async function POST(req: NextRequest) {
     return computeUnitPriceCents(baseCents, item.modifiers);
   };
 
-  const totalCents = cart.items.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0);
-
   // O produto de entrada de um nível de Rodízio nunca entra no carrinho
   // compartilhado (ver POST /api/rodizio/start — é um fluxo à parte, com
   // aprovação igual a "pedir acesso à mesa"). O que PODE estar aqui são
   // peças de um nível já liberado — se alguma vier de um nível que ainda
   // não foi liberado pra essa mesa (cliente não deu início, ou ainda está
-  // aguardando aprovação), bloqueia aqui: é a única trava de verdade antes
-  // de ir pra cozinha (o cardápio de peças em si sempre pode ser navegado).
-  const lockedRodizioItem = cart.items.find(
-    (item) => item.menuId && item.menu?.kind === "RODIZIO" && item.menuId !== table.activeRodizioMenuId
-  );
-  if (lockedRodizioItem) {
+  // aguardando aprovação), ela fica de fora do envio (ver abaixo) — o
+  // resto do carrinho da mesa (de qualquer pessoa que escaneou o mesmo QR)
+  // não pode ficar refém disso: o carrinho é COMPARTILHADO, uma peça de
+  // rodízio ainda travada de uma pessoa não pode bloquear o pedido à la
+  // carte de outra pessoa na mesma mesa.
+  const isLocked = (item: (typeof cart.items)[number]) =>
+    !!item.menuId && item.menu?.kind === "RODIZIO" && item.menuId !== table.activeRodizioMenuId;
+  const sendableItems = cart.items.filter((item) => !isLocked(item));
+  const lockedItems = cart.items.filter(isLocked);
+
+  if (sendableItems.length === 0) {
+    const lockedMenuName = lockedItems[0]?.menu?.name ?? "";
     return NextResponse.json(
-      { error: `Dê início ao rodízio "${lockedRodizioItem.menu!.name}" antes de enviar essas peças.` },
+      { error: `Dê início ao rodízio "${lockedMenuName}" antes de enviar essas peças.` },
       { status: 403 }
     );
   }
 
   // Pedido do próprio balcão (ex.: catering de 10 coxinhas no caixa) nunca
   // passa por essa checagem — só pedido vindo de verdade do QR do cliente.
-  const needsConfirmation = !table.isStaffOrderTable && isAnomalousCart(cart.items);
+  const needsConfirmation = !table.isStaffOrderTable && isAnomalousCart(sendableItems);
 
   const order = await prisma.order.create({
     data: {
@@ -105,10 +109,10 @@ export async function POST(req: NextRequest) {
       restaurantId: table.restaurantId,
       destination,
       notes,
-      totalCents,
+      totalCents: sendableItems.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0),
       ...(needsConfirmation ? { status: "PENDING_CONFIRMATION" } : {}),
       items: {
-        create: cart.items.map((item) => ({
+        create: sendableItems.map((item) => ({
           menuItemId: item.menuItemId,
           quantity: item.quantity,
           notes: item.notes,
@@ -132,7 +136,14 @@ export async function POST(req: NextRequest) {
     include: { items: { include: { modifiers: true } }, table: true },
   });
 
-  await prisma.tableCart.delete({ where: { id: cart.id } });
+  // Só tira do carrinho o que foi enviado de verdade — peça de rodízio
+  // ainda travada (ver acima) continua esperando ali até alguém dar início
+  // (ou a removerem manualmente na revisão do carrinho).
+  if (lockedItems.length > 0) {
+    await prisma.tableCartItem.deleteMany({ where: { id: { in: sendableItems.map((item) => item.id) } } });
+  } else {
+    await prisma.tableCart.delete({ where: { id: cart.id } });
+  }
 
-  return NextResponse.json({ order });
+  return NextResponse.json({ order, heldBackCount: lockedItems.length });
 }

@@ -330,6 +330,13 @@ export function MenuView({
     }
   }
 
+  // Assim que o rodízio libera (polling pega activeRodizioMenuId), limpa
+  // qualquer aviso antigo de "dê início ao rodízio" que ainda estivesse na
+  // tela — ele deixou de fazer sentido, não devia confundir o cliente.
+  useEffect(() => {
+    if (activeRodizioMenuId) setConfirmation(null);
+  }, [activeRodizioMenuId]);
+
   async function openRodizioBrowse(menuId: string) {
     setRodizioLoading(true);
     try {
@@ -462,6 +469,10 @@ export function MenuView({
     // item.rodizioTierMenuId estiver preenchido (ver render do modal).
     setSelectedItem(item);
     setSelectedItemMenuId(fromMenuId);
+    // Limpa um aviso antigo de "dê início ao rodízio" que podia ter ficado
+    // na tela de um envio anterior — abrir outro prato é um recomeço,
+    // nunca devia arrastar um aviso de uma tentativa já resolvida.
+    setConfirmation(null);
     setModalQty(1);
     setModalNotes("");
     setModalSelections({});
@@ -639,12 +650,22 @@ export function MenuView({
         const data = await res.json().catch(() => null);
         throw new Error(data?.error ?? "Falha ao enviar pedido");
       }
+      const data = await res.json();
       trackOrderPlaced({ value: cartTotalCents / 100, currency: "EUR" });
-      setConfirmation("Pedido enviado! Acompanhe em \"Meus pedidos\".");
-      setCartItems([]);
-      setCartStep("closed");
-      setTab("pedidos");
+      await loadCart(true);
       await loadOrders();
+      // Peça de rodízio ainda travada (rodízio ainda não liberado pra essa
+      // mesa) fica pra trás no carrinho — o resto do pedido já foi, isso
+      // não trava o pedido de mais ninguém na mesa (ver cart/submit). Deixa
+      // o carrinho aberto nesse caso, pra mostrar o aviso e o que sobrou.
+      if (data.heldBackCount > 0) {
+        setConfirmation(`Pedido enviado! ${data.heldBackCount} peça(s) do rodízio ficaram no carrinho aguardando o início.`);
+        setCartStep("review");
+      } else {
+        setConfirmation("Pedido enviado! Acompanhe em \"Meus pedidos\".");
+        setCartStep("closed");
+        setTab("pedidos");
+      }
     } catch (e) {
       setConfirmation(e instanceof Error ? e.message : "Não foi possível enviar o pedido. Tente novamente.");
       setCartStep("review");
@@ -1250,7 +1271,10 @@ export function MenuView({
       {cartStep !== "closed" && !previewMode && (
         <div
           className={`${embedded ? "absolute" : "fixed"} inset-0 z-40 flex flex-col justify-end overscroll-contain bg-black/50`}
-          onClick={() => setCartStep("closed")}
+          onClick={() => {
+            setCartStep("closed");
+            setConfirmation(null);
+          }}
         >
           <div
             className={`menu-modal-pop flex max-h-[85%] flex-col overflow-hidden rounded-t-2xl bg-white ${
@@ -1259,7 +1283,13 @@ export function MenuView({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b p-4">
-              <button onClick={() => setCartStep("closed")} className="text-sm text-neutral-500">
+              <button
+                onClick={() => {
+                  setCartStep("closed");
+                  setConfirmation(null);
+                }}
+                className="text-sm text-neutral-500"
+              >
                 ← {t(lang, "cart_back")}
               </button>
               <p className="font-semibold text-neutral-900">{t(lang, "cart_review_title")}</p>
