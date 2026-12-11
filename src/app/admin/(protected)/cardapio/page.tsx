@@ -11,7 +11,7 @@ export default async function CardapioPage() {
 
   const salao = await getOrCreateSystemMenu(restaurantId, "SALAO");
 
-  const [categories, environments, featuredGroups] = await Promise.all([
+  const [categories, environments, featuredGroups, rodizioTiers] = await Promise.all([
     prisma.menuCategory.findMany({
       where: { restaurantId },
       orderBy: { order: "asc" },
@@ -32,6 +32,11 @@ export default async function CardapioPage() {
       where: { restaurantId },
       orderBy: { order: "asc" },
       select: { id: true, name: true, description: true, startTime: true, endTime: true },
+    }),
+    prisma.menu.findMany({
+      where: { restaurantId, kind: "RODIZIO" },
+      orderBy: { order: "asc" },
+      select: { id: true, name: true },
     }),
   ]);
 
@@ -57,6 +62,7 @@ export default async function CardapioPage() {
       discountType: item.discountType,
       discountValue: item.discountValue,
       modifierGroupCount: item._count.modifierGroups,
+      rodizioTierMenuId: item.rodizioTierMenuId,
     })),
   }));
 
@@ -66,6 +72,7 @@ export default async function CardapioPage() {
       environments={environments}
       featuredGroups={featuredGroups}
       menuId={salao.id}
+      rodizioTiers={rodizioTiers}
     />
   );
 }

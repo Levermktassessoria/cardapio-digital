@@ -9,6 +9,7 @@ import {
   declineTableSession,
   releaseTable,
 } from "@/lib/actions/tables";
+import { acceptRodizioOrder, declineRodizioOrder } from "@/lib/actions/rodizio-orders";
 import { FloorAreaTabs, type FloorAreaView } from "./FloorAreaTabs";
 import { TableMarker } from "./TableMarker";
 import { TableListPanel } from "./TableListPanel";
@@ -29,6 +30,7 @@ export type TableRow = {
   requestBillAt: string | null;
   sessionStatus: "LIVRE" | "PENDENTE" | "ABERTA";
   orderStatus: "LIVRE" | "A_PEDIR" | "OCUPADA";
+  pendingRodizioOrderId: string | null;
 };
 
 // Posição padrão em cascata dentro de uma área — mesma lógica usada tanto
@@ -137,6 +139,7 @@ export function FloorPlanCanvas({
         requestBillAt: null,
         sessionStatus: (table.sessionStatus as "LIVRE" | "PENDENTE" | "ABERTA") ?? "LIVRE",
         orderStatus: "LIVRE",
+        pendingRodizioOrderId: null,
       },
     ]);
     setEditingTableId(table.id);
@@ -162,6 +165,7 @@ export function FloorPlanCanvas({
         requestBillAt: null,
         sessionStatus: (table.sessionStatus as "LIVRE" | "PENDENTE" | "ABERTA") ?? "LIVRE",
         orderStatus: "LIVRE",
+        pendingRodizioOrderId: null,
       },
     ]);
     if (floorAreaId) setActiveAreaId(floorAreaId);
@@ -202,6 +206,26 @@ export function FloorPlanCanvas({
     );
     await declineTableSession(tableId);
     loadStatus();
+  }
+
+  async function handleAcceptRodizio(orderId: string, tableId: string) {
+    invalidateInFlightPoll();
+    const result = await acceptRodizioOrder(orderId);
+    if (result.ok) {
+      setTables((prev) => prev.map((t) => (t.id === tableId ? { ...t, pendingRodizioOrderId: null } : t)));
+    }
+    loadStatus();
+    return result;
+  }
+
+  async function handleDeclineRodizio(orderId: string, tableId: string) {
+    invalidateInFlightPoll();
+    const result = await declineRodizioOrder(orderId);
+    if (result.ok) {
+      setTables((prev) => prev.map((t) => (t.id === tableId ? { ...t, pendingRodizioOrderId: null } : t)));
+    }
+    loadStatus();
+    return result;
   }
 
   async function handleResolveCall(tableCode: string, type: "WAITER" | "BILL") {
@@ -367,6 +391,8 @@ export function FloorPlanCanvas({
         onDeclineSession={handleDeclineSession}
         onResolveCall={handleResolveCall}
         onReleaseTable={handleReleaseTable}
+        onAcceptRodizio={handleAcceptRodizio}
+        onDeclineRodizio={handleDeclineRodizio}
       />
     </div>
   );

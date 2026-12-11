@@ -24,11 +24,15 @@ export function CardapioClient({
   environments,
   featuredGroups,
   menuId,
+  rodizioTiers = [],
 }: {
   categories: CategoryView[];
   environments: { id: string; name: string }[];
   featuredGroups: FeaturedGroupData[];
   menuId: string;
+  // Só preenchido na página do Salão — é de lá que um produto normal pode
+  // ser marcado como entrada de um nível de rodízio (ver ProductEditDrawer).
+  rodizioTiers?: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [editingItem, setEditingItem] = useState<ProductItem | null>(null);
@@ -126,6 +130,7 @@ export function CardapioClient({
           menuId={menuId}
           environments={environments}
           featuredGroups={featuredGroups}
+          rodizioTiers={rodizioTiers}
           onClose={() => {
             setEditingItem(null);
             setCreatingCategoryId(null);

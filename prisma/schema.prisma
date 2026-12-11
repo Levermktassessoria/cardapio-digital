@@ -85,6 +85,11 @@ model Restaurant {
   // (/r/[slug]/boas-vindas), a de mesa nunca mostra esse botão.
   welcomeOrderEnabled        Boolean @default(false)
   welcomeOrderButtonText     String  @default("Pedir aqui")
+  // Ativa o recurso de Rodízio Japonês (produto de entrada por nível que
+  // libera um cardápio de peças à parte pra mesa) — atrás de um
+  // ConfirmDialog de aviso na hora de ativar, porque muda o comportamento
+  // de produtos. Desligado não apaga nada, só esconde a entrada no admin.
+  rodizioEnabled             Boolean @default(false)
   // Número de WhatsApp do restaurante (só dígitos, com código do país) —
   // usado pra montar o link wa.me na confirmação de um pedido de takeaway.
   // Não é segredo, mesmo critério das outras integrações acima.
@@ -366,6 +371,14 @@ model Table {
   sessionRequestedAt DateTime?
   sessionOpenedAt    DateTime?
 
+  // Qual nível de Rodízio Japonês está liberado agora pra essa mesa (nulo =
+  // nenhum) — setado quando o balcão aceita o pedido do produto de entrada
+  // (ver MenuItem.rodizioTierMenuId), limpo junto com "Liberar mesa"
+  // (releaseTable). Independente de sessionStatus: uma mesa já aberta pode
+  // ou não ter rodízio liberado também.
+  activeRodizioMenuId String?
+  activeRodizioMenu   Menu?   @relation("TableActiveRodizioMenu", fields: [activeRodizioMenuId], references: [id], onDelete: SetNull)
+
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
@@ -424,6 +437,14 @@ model TableCartItem {
 
   menuItemId String
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  // De qual cardápio este item foi adicionado — nulo = cardápio normal
+  // (comportamento de sempre). Preenchido quando adicionado de dentro do
+  // cardápio de peças de um Rodízio: é o que diferencia o mesmo prato
+  // pedido com preço normal (Salão) de pedido de graça/preço do rodízio
+  // (ver MenuItemMenu.isIncludedInTier/priceOverrideCents).
+  menuId String?
+  menu   Menu?   @relation(fields: [menuId], references: [id], onDelete: SetNull)
 
   modifiers TableCartItemModifier[]
 
@@ -615,6 +636,13 @@ model MenuItem {
   environmentId String
   environment   Environment @relation(fields: [environmentId], references: [id], onDelete: Restrict)
 
+  // Marca este produto como a "entrada" de um nível de Rodízio Japonês —
+  // ao ser pedido (preço normal, igual qualquer prato), libera pra mesa o
+  // cardápio de peças deste Menu (kind "RODIZIO"), depois do balcão aceitar.
+  // @unique: cada nível de rodízio tem exatamente um produto de entrada.
+  rodizioTierMenuId String? @unique
+  rodizioTierMenu   Menu?   @relation("RodizioTierMenu", fields: [rodizioTierMenuId], references: [id], onDelete: SetNull)
+
   modifierGroups    MenuItemModifierGroup[]
   orderItems        OrderItem[]
   promotions        PromotionItem[]
@@ -709,11 +737,13 @@ model MenuItemModifierGroup {
 
 // ---------------------------------------------------------------------------
 // Cardápios — marcação independente de categoria/tema/ambiente: em qual(is)
-// "cardápio" (Salão, Takeaway, ou um criado pelo dono) cada prato aparece.
-// Salão e Takeaway são os dois cardápios "de sistema" (sempre existem, têm
-// fluxo público de verdade, nunca podem ser apagados); CUSTOM é criado
-// livremente pelo dono, hoje só pra organização interna (ex.: preparar o
-// Rodízio) — ainda sem tela pública própria.
+// "cardápio" (Salão, Takeaway, Rodízio, ou um criado pelo dono) cada prato
+// aparece. Salão e Takeaway são os dois cardápios "de sistema" (sempre
+// existem, têm fluxo público de verdade, nunca podem ser apagados); RODIZIO
+// é um cardápio de peças de um nível de rodízio japonês (tem fluxo público
+// próprio, só que acessado de dentro do cardápio de mesa, não por rota
+// própria — ver MenuItem.rodizioTierMenuId); CUSTOM é criado livremente pelo
+// dono, hoje só pra organização interna, ainda sem tela pública própria.
 // ---------------------------------------------------------------------------
 
 model Menu {
@@ -722,12 +752,15 @@ model Menu {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
   name  String
-  // "SALAO" | "TAKEAWAY" | "CUSTOM" — validado na aplicação
+  // "SALAO" | "TAKEAWAY" | "RODIZIO" | "CUSTOM" — validado na aplicação
   kind  String @default("CUSTOM")
   order Int    @default(0)
 
-  items      MenuItemMenu[]
-  promotions Promotion[]
+  items            MenuItemMenu[]
+  promotions       Promotion[]
+  rodizioEntryItem MenuItem[]      @relation("RodizioTierMenu")
+  activeForTables  Table[]         @relation("TableActiveRodizioMenu")
+  tableCartItems   TableCartItem[]
 
   createdAt DateTime @default(now())
 }
@@ -737,6 +770,15 @@ model MenuItemMenu {
   menu       Menu     @relation(fields: [menuId], references: [id], onDelete: Cascade)
   menuItemId String
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  // Só fazem sentido quando `menu.kind === "RODIZIO"` — em qualquer outro
+  // cardápio, o vínculo continua sendo só uma marcação de presença (sem
+  // preço próprio, usa o preço normal do produto). "incluído" = de graça
+  // (o valor já está no produto de entrada do rodízio); preço nulo = usa o
+  // preço normal do produto mesmo dentro do rodízio (ex.: uma bebida paga à
+  // parte); preço preenchido = preço específico pra esse cardápio.
+  isIncludedInTier   Boolean @default(false)
+  priceOverrideCents Int?
 
   @@id([menuId, menuItemId])
 }
@@ -800,7 +842,10 @@ model Order {
   // ainda, esperando o balcão aceitar ou recusar — motivo de espera
   // DIFERENTE do PENDING_CONFIRMATION, por isso é um status à parte mesmo
   // sendo mecanicamente parecido: some da cozinha até ser aprovado, vira
-  // "RECEIVED" ao aceitar, cai na mesma rota de cancelamento ao recusar)
+  // "RECEIVED" ao aceitar, cai na mesma rota de cancelamento ao recusar) |
+  // "AWAITING_RODIZIO_APPROVAL" (pedido com o produto de entrada de um
+  // nível de Rodízio Japonês — mesmo mecanismo do AWAITING_TAKEAWAY_APPROVAL,
+  // só que ao aceitar também libera Table.activeRodizioMenuId)
   status      String  @default("RECEIVED")
   // "KITCHEN" | "COUNTER" — pra onde o pedido deve ir (cozinha ou balcão)
   destination String  @default("KITCHEN")
@@ -859,6 +904,14 @@ model OrderItem {
   environmentIdSnapshot   String?
   environmentSnapshot     Environment? @relation(fields: [environmentIdSnapshot], references: [id], onDelete: SetNull)
   environmentNameSnapshot String       @default("Cozinha")
+
+  // Snapshot explícito (não deriva de priceCentsSnapshot === 0, pra nunca
+  // confundir com outro prato que seja gratuito por algum outro motivo) —
+  // marca que este item foi pedido de dentro do cardápio de peças de um
+  // Rodízio Japonês, incluído no valor do produto de entrada. Usado só pra
+  // tirar da lista exibida na conta (não afeta totalCents, que já soma
+  // certo desde o cálculo no submit).
+  isRodizioInclusion Boolean @default(false)
 
   // cada prato tem seu próprio relógio — entrada, prato principal e
   // sobremesa têm tempos de preparo diferentes, então o atraso é medido

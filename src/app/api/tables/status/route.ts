@@ -40,15 +40,22 @@ export async function GET(req: NextRequest) {
       // orderType: "DINE_IN" — pedido de takeaway não tem mesa, não participa
       // da cor da planta (tableId dele é sempre nulo)
       where: { restaurantId, orderType: "DINE_IN", status: { notIn: ["DELIVERED", "CANCELLED"] } },
-      select: { tableId: true, status: true },
+      select: { id: true, tableId: true, status: true },
     }),
   ]);
 
-  // PENDING_CONFIRMATION não conta pra cor — o pedido ainda nem chegou na
-  // cozinha de verdade, não é "a pedir" nesse sentido.
+  // PENDING_CONFIRMATION e AWAITING_RODIZIO_APPROVAL não contam pra cor — o
+  // pedido ainda nem chegou na cozinha de verdade, não é "a pedir" nesse
+  // sentido (o segundo também precisa aparecer à parte, pro balcão aceitar).
   const statusesByTable = new Map<string, Set<string>>();
+  const pendingRodizioByTable = new Map<string, string>();
   for (const o of activeOrders) {
-    if (o.status === "PENDING_CONFIRMATION" || !o.tableId) continue;
+    if (!o.tableId) continue;
+    if (o.status === "AWAITING_RODIZIO_APPROVAL") {
+      pendingRodizioByTable.set(o.tableId, o.id);
+      continue;
+    }
+    if (o.status === "PENDING_CONFIRMATION") continue;
     const set = statusesByTable.get(o.tableId) ?? new Set<string>();
     set.add(o.status);
     statusesByTable.set(o.tableId, set);
@@ -73,6 +80,7 @@ export async function GET(req: NextRequest) {
       sessionStatus: t.sessionStatus,
       sessionRequestedAt: t.sessionRequestedAt,
       orderStatus: orderStatusFor(t.id, t.sessionStatus),
+      pendingRodizioOrderId: pendingRodizioByTable.get(t.id) ?? null,
     })),
   });
 }

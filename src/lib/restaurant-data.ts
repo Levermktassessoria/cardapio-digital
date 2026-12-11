@@ -176,6 +176,7 @@ type MenuViewSourceCategory = {
     modelUsdzUrl: string | null;
     priceCents: number;
     featuredGroupId: string | null;
+    rodizioTierMenuId: string | null;
     discountType: string | null;
     discountValue: number | null;
     dietaryTags: string | null;
@@ -222,6 +223,7 @@ export function buildMenuViewCategories(
         promotionId: discount?.promotionId ?? null,
         promotionBadgeColor: discount?.badgeColor ?? null,
         featuredGroupId: item.featuredGroupId,
+        rodizioTierMenuId: item.rodizioTierMenuId,
         dietaryTags: item.dietaryTags
           ? item.dietaryTags.split(",").map((t: string) => t.trim()).filter(Boolean)
           : [],

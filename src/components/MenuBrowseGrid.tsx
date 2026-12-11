@@ -282,12 +282,14 @@ export function MenuBrowseGrid({
           <div className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-3 text-white">
             {item.tags.length > 0 && <TagBadges tags={item.tags} tr={tr} color={tagTextColor} />}
             <p className={`line-clamp-1 text-sm font-semibold drop-shadow ${productFont}`}>{name}</p>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-sm font-semibold drop-shadow">{formatCents(item.finalPriceCents)}</span>
-              {item.finalPriceCents !== item.priceCents && (
-                <span className="text-xs text-white/70 line-through">{formatCents(item.priceCents)}</span>
-              )}
-            </div>
+            {!item.isRodizioIncluded && (
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-sm font-semibold drop-shadow">{formatCents(item.finalPriceCents)}</span>
+                {item.finalPriceCents !== item.priceCents && (
+                  <span className="text-xs text-white/70 line-through">{formatCents(item.priceCents)}</span>
+                )}
+              </div>
+            )}
           </div>
         </button>
       );
@@ -306,14 +308,16 @@ export function MenuBrowseGrid({
                 {name}
               </span>
               <span className="h-0 flex-1 border-b border-dotted" style={{ borderColor: `${accentColor}99` }} />
-              <span className="shrink-0 whitespace-nowrap font-semibold" style={{ color: accentColor }}>
-                {item.finalPriceCents !== item.priceCents && (
-                  <span className="mr-1 text-xs font-normal text-neutral-400 line-through">
-                    {formatCents(item.priceCents)}
-                  </span>
-                )}
-                {formatCents(item.finalPriceCents)}
-              </span>
+              {!item.isRodizioIncluded && (
+                <span className="shrink-0 whitespace-nowrap font-semibold" style={{ color: accentColor }}>
+                  {item.finalPriceCents !== item.priceCents && (
+                    <span className="mr-1 text-xs font-normal text-neutral-400 line-through">
+                      {formatCents(item.priceCents)}
+                    </span>
+                  )}
+                  {formatCents(item.finalPriceCents)}
+                </span>
+              )}
             </div>
             {description && (
               <p
@@ -382,16 +386,18 @@ export function MenuBrowseGrid({
               {description}
             </p>
           )}
-          <div className="mt-auto flex items-baseline gap-1.5 pt-1">
-            <span className="font-semibold" style={{ color: accentColor }}>
-              {formatCents(item.finalPriceCents)}
-            </span>
-            {item.finalPriceCents !== item.priceCents && (
-              <span className="text-xs text-neutral-400 line-through">
-                {formatCents(item.priceCents)}
+          {!item.isRodizioIncluded && (
+            <div className="mt-auto flex items-baseline gap-1.5 pt-1">
+              <span className="font-semibold" style={{ color: accentColor }}>
+                {formatCents(item.finalPriceCents)}
               </span>
-            )}
-          </div>
+              {item.finalPriceCents !== item.priceCents && (
+                <span className="text-xs text-neutral-400 line-through">
+                  {formatCents(item.priceCents)}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </button>
     );

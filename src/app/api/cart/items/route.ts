@@ -10,6 +10,10 @@ const addItemSchema = z.object({
   addedBy: z.string().optional(),
   notes: z.string().max(300).optional(),
   modifierOptionIds: z.array(z.string()).max(30).optional().default([]),
+  // Preenchido quando adicionado de dentro do cardápio de peças de um
+  // Rodízio — usado no submit pra achar o preço daquele cardápio (ver
+  // MenuItemMenu.priceOverrideCents), nunca no cardápio normal.
+  menuId: z.string().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -18,7 +22,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
-  const { tableCode, menuItemId, quantity, addedBy, notes, modifierOptionIds } = parsed.data;
+  const { tableCode, menuItemId, quantity, addedBy, notes, modifierOptionIds, menuId } = parsed.data;
 
   const table = await prisma.table.findUnique({ where: { code: tableCode } });
   if (!table) {
@@ -40,6 +44,12 @@ export async function POST(req: NextRequest) {
   });
   if (!menuItem) {
     return NextResponse.json({ error: "Item indisponível" }, { status: 400 });
+  }
+  // Produto de entrada de um nível de Rodízio nunca vai pro carrinho — ele
+  // só libera o nível via POST /api/rodizio/start. A UI nunca leva aqui
+  // pra esse item, isso é só a trava de verdade no servidor.
+  if (menuItem.rodizioTierMenuId) {
+    return NextResponse.json({ error: "Esse produto não pode ser adicionado ao carrinho." }, { status: 400 });
   }
 
   // confere cada grupo ligado a este prato: obrigatório precisa ter escolha,
@@ -100,10 +110,13 @@ export async function POST(req: NextRequest) {
   const trimmedNotes = notes?.trim() || null;
   const hasCustomization = !!trimmedNotes || selectedOptions.length > 0;
 
+  // Precisa bater também o menuId — o mesmo prato pedido de dentro do
+  // cardápio normal e de dentro de um Rodízio tem preços possivelmente
+  // diferentes (ver submit), então nunca pode juntar numa linha só.
   const existing = hasCustomization
     ? null
     : await prisma.tableCartItem.findFirst({
-        where: { cartId: cart.id, menuItemId, notes: null, modifiers: { none: {} } },
+        where: { cartId: cart.id, menuItemId, menuId: menuId ?? null, notes: null, modifiers: { none: {} } },
       });
 
   if (existing) {
@@ -116,6 +129,7 @@ export async function POST(req: NextRequest) {
       data: {
         cartId: cart.id,
         menuItemId,
+        menuId,
         quantity,
         addedBy,
         notes: trimmedNotes,

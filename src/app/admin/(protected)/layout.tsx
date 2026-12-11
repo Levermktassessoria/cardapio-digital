@@ -26,6 +26,7 @@ const BASE_NAV: {
     children: [
       { href: "/admin/cardapio", label: "Salão" },
       { href: "/admin/cardapio/takeaway", label: "Takeaway" },
+      { href: "/admin/cardapio/rodizio", label: "Rodízio japonês" },
       { href: "/admin/cardapio/boas-vindas", label: "Boas-vindas" },
       { href: "/admin/cardapio/modelos", label: "Central de modelos" },
       { href: "/admin/cardapio/pedido-manual", label: "Fazer pedido manualmente" },
@@ -87,6 +88,17 @@ async function customMenuScreens(restaurantId: string) {
   return menus.map((menu) => ({ href: `/admin/cardapio/${menu.id}`, label: menu.name }));
 }
 
+// Mesmo critério de customMenuScreens, só que pros níveis de Rodízio
+// Japonês (kind "RODIZIO") — aparecem como subpágina de "Rodízio japonês".
+async function rodizioTierScreens(restaurantId: string) {
+  const menus = await prisma.menu.findMany({
+    where: { restaurantId, kind: "RODIZIO" },
+    orderBy: { order: "asc" },
+    select: { id: true, name: true },
+  });
+  return menus.map((menu) => ({ href: `/admin/cardapio/rodizio/${menu.id}`, label: `↳ ${menu.name}` }));
+}
+
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const baseSession = await requireSession();
   const isSuperAdmin = baseSession.user.role === "SUPER_ADMIN";
@@ -97,6 +109,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   let restaurantSwitcherOrPicker: React.ReactNode;
   let kitchenScreens: { href: string; label: string }[] = [];
   let customMenus: { href: string; label: string }[] = [];
+  let rodizioTiers: { href: string; label: string }[] = [];
   let bellRestaurantId: string | undefined;
   let staffPerms: Record<Feature, { canView: boolean; canEdit: boolean }> | null = null;
 
@@ -109,6 +122,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     if (baseSession.user.restaurantSlug && baseSession.user.restaurantId) {
       kitchenScreens = await environmentScreens(baseSession.user.restaurantSlug, baseSession.user.restaurantId);
       customMenus = await customMenuScreens(baseSession.user.restaurantId);
+      rodizioTiers = await rodizioTierScreens(baseSession.user.restaurantId);
       bellRestaurantId = baseSession.user.restaurantId;
     }
   } else {
@@ -120,6 +134,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <RestaurantSwitcher currentRestaurantId={session.user.restaurantId} restaurants={restaurants} />
     );
     customMenus = await customMenuScreens(session.user.restaurantId);
+    rodizioTiers = await rodizioTierScreens(session.user.restaurantId);
 
     if (isStaff) {
       staffPerms = await getAllStaffPermissions(session.user.cargoId);
@@ -152,18 +167,19 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     : BASE_NAV;
   // Cardápios criados pelo dono (kind "CUSTOM") entram como mais um child
   // de "Cardápio", depois dos fixos — junto com o link pra criar um novo.
-  const navWithCustomMenus = visibleBaseNav.map((item) =>
-    item.href === "/admin/cardapio"
-      ? {
-          ...item,
-          children: [
-            ...(item.children ?? []),
-            ...customMenus,
-            { href: "/admin/cardapio/novo", label: "+ Novo cardápio" },
-          ],
-        }
-      : item
-  );
+  const navWithCustomMenus = visibleBaseNav.map((item) => {
+    if (item.href !== "/admin/cardapio") return item;
+    // Níveis de rodízio entram logo depois do link fixo "Rodízio japonês",
+    // igual os cardápios custom entram depois dos fixos — cada grupo perto
+    // de onde é gerenciado.
+    const children = (item.children ?? []).flatMap((child) =>
+      child.href === "/admin/cardapio/rodizio" ? [child, ...rodizioTiers] : [child]
+    );
+    return {
+      ...item,
+      children: [...children, ...customMenus, { href: "/admin/cardapio/novo", label: "+ Novo cardápio" }],
+    };
+  });
   const NAV = [
     ...navWithCustomMenus,
     ...(isStaff ? [] : [{ href: "/admin/equipe", label: "Equipe" }]),
