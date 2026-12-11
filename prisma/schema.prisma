@@ -90,6 +90,13 @@ model Restaurant {
   // ConfirmDialog de aviso na hora de ativar, porque muda o comportamento
   // de produtos. Desligado não apaga nada, só esconde a entrada no admin.
   rodizioEnabled             Boolean @default(false)
+  // Ativa o construtor visual de "Bolos personalizados" dentro do cardápio
+  // de Takeaway — atrás de um ConfirmDialog de aviso (só confeitaria/bolos
+  // por encomenda), igual rodizioEnabled. DIFERENTE de rodizioEnabled: este
+  // é hard-gated também no público (ver MenuCategory.isCakeCategory) —
+  // desligado, a categoria inteira desaparece do /levar, não só a criação
+  // no admin.
+  cakeBuilderEnabled         Boolean @default(false)
   // Número de WhatsApp do restaurante (só dígitos, com código do país) —
   // usado pra montar o link wa.me na confirmação de um pedido de takeaway.
   // Não é segredo, mesmo critério das outras integrações acima.
@@ -120,6 +127,15 @@ model Restaurant {
   // de múltipla escolha ficam em CancellationReason) — pedido/prato só pode
   // ser cancelado (cliente ou restaurante) enquanto ainda está "RECEIVED".
   cancellationFormTitle String?
+
+  // Limites de uso de IA (protege o custo da chave Anthropic compartilhada
+  // da agência) — todo restaurante nasce com o padrão, super admin pode
+  // sobrescrever por cliente em Configurações. Contado via AiUsageEvent
+  // (quantidade no mês corrente), nunca um contador que precisa resetar.
+  pdfImportLimitPerMonth           Int @default(3)
+  translationGenerateLimitPerMonth Int @default(10)
+
+  aiUsageEvents AiUsageEvent[]
 
   users               User[]
   cargos              Cargo[]
@@ -566,6 +582,16 @@ model MenuCategory {
   startTime String?
   endTime   String?
 
+  // Marca ESTA categoria como a categoria especial de Bolos personalizados
+  // — só existe uma por restaurante (reforçado na action, não no schema).
+  // Controla o hard gate público: categoria some inteira do /levar quando
+  // Restaurant.cakeBuilderEnabled é false, mesmo que já tenha produtos.
+  isCakeCategory Boolean @default(false)
+  // Antecedência mínima (minutos) pra retirada de qualquer produto desta
+  // categoria — nulo = sem exigência extra (usa o lead time padrão do
+  // takeaway). Ex.: 2880 = 48h. Ver nextAvailableSlots() em business-hours.ts.
+  minAdvanceNoticeMinutes Int?
+
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
@@ -643,6 +669,11 @@ model MenuItem {
   rodizioTierMenuId String? @unique
   rodizioTierMenu   Menu?   @relation("RodizioTierMenu", fields: [rodizioTierMenuId], references: [id], onDelete: SetNull)
 
+  // true = ao tocar no produto, abre o construtor visual (CakeBuilderPreview)
+  // em vez do modal normal de modificadores. Só tem efeito dentro de uma
+  // categoria com isCakeCategory=true e com Restaurant.cakeBuilderEnabled.
+  isCakeBuilder Boolean @default(false)
+
   modifierGroups    MenuItemModifierGroup[]
   orderItems        OrderItem[]
   promotions        PromotionItem[]
@@ -665,6 +696,21 @@ model MenuItemViewEvent {
   viewedAt   DateTime @default(now())
 
   @@index([menuItemId, viewedAt])
+}
+
+// Um registo por uso de recurso que chama IA (PDF, geração/atualização de
+// tradução) — mesmo critério do MenuItemViewEvent: contar "quantos neste
+// mês" é só um count() por intervalo de data, sem precisar de contador que
+// alguém tem que lembrar de resetar todo mês.
+model AiUsageEvent {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  // "PDF_IMPORT" | "TRANSLATION_GENERATE" — validado na aplicação
+  kind         String
+  createdAt    DateTime   @default(now())
+
+  @@index([restaurantId, kind, createdAt])
 }
 
 // ---------------------------------------------------------------------------
@@ -695,6 +741,14 @@ model ModifierGroup {
   // (evita confusão tipo "tamanho pequeno a 0€" aparecer como "grátis").
   pricingMode   ModifierPricingMode @default(ADDITIVE)
 
+  // "MASSA" | "RECHEIO" | "ANDARES" | "TAMANHO" | "SABOR" — nulo pra todo
+  // grupo normal (não-bolo). String simples validada na aplicação (mesmo
+  // critério de Menu.kind/Order.status), não enum do Prisma, pra poder
+  // adicionar uma 6ª dimensão no futuro sem migração. Diz ao construtor
+  // visual (CakeBuilderPreview) qual camada/propriedade do desenho este
+  // grupo controla.
+  cakeDimension String?
+
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
 
@@ -710,6 +764,19 @@ model ModifierOption {
   priceCents  Int     @default(0)
   isAvailable Boolean @default(true)
   order       Int     @default(0)
+
+  // Cor que preenche a camada do desenho correspondente à dimensão do
+  // grupo (massa/recheio/sabor) — nulo usa a cor de destaque do restaurante
+  // como fallback.
+  colorHex  String?
+  // Textura/padrão opcional sobreposto à cor (ex.: foto de confete, textura
+  // de chocolate) — reaproveita POST /api/upload com kind "photo". Troca
+  // sem animação (cor sempre anima, imagem não faz cross-fade via CSS).
+  imageUrl  String?
+  // Só usado quando o grupo é cakeDimension="ANDARES" — número explícito de
+  // andares desta opção (ex.: opção "3 andares" → 3), em vez de adivinhar
+  // pelo nome.
+  tierCount Int?
 
   groupId String
   group   ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)

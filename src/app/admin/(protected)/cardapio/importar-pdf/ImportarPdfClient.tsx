@@ -51,10 +51,12 @@ export function ImportarPdfClient({
   categories,
   environments,
   apiConfigured,
+  usage,
 }: {
   categories: CategoryOption[];
   environments: EnvironmentOption[];
   apiConfigured: boolean;
+  usage: { used: number; limit: number };
 }) {
   const [step, setStep] = useState<"upload" | "review" | "result">("upload");
   const [file, setFile] = useState<File | null>(null);
@@ -208,6 +210,10 @@ export function ImportarPdfClient({
           criado até você revisar e confirmar.
         </p>
       </div>
+
+      <p className="text-xs text-neutral-400">
+        {usage.used}/{usage.limit} importações de PDF usadas este mês.
+      </p>
 
       {!apiConfigured && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">

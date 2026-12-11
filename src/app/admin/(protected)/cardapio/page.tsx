@@ -46,6 +46,8 @@ export default async function CardapioPage() {
     description: category.description,
     startTime: category.startTime,
     endTime: category.endTime,
+    isCakeCategory: category.isCakeCategory,
+    minAdvanceNoticeMinutes: category.minAdvanceNoticeMinutes,
     items: category.items.map((item) => ({
       id: item.id,
       name: item.name,
@@ -63,6 +65,8 @@ export default async function CardapioPage() {
       discountValue: item.discountValue,
       modifierGroupCount: item._count.modifierGroups,
       rodizioTierMenuId: item.rodizioTierMenuId,
+      categoryId: item.categoryId,
+      isCakeBuilder: item.isCakeBuilder,
     })),
   }));
 

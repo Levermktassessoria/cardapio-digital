@@ -60,6 +60,8 @@ export async function listClients() {
       createdAt: r.createdAt,
       ownerEmail: r.users[0]?.email ?? null,
       orderCount: r._count.orders,
+      pdfImportLimitPerMonth: r.pdfImportLimitPerMonth,
+      translationGenerateLimitPerMonth: r.translationGenerateLimitPerMonth,
     })),
   }));
 }
@@ -125,6 +127,32 @@ export async function setRestaurantActive(restaurantId: string, isActive: boolea
     targetType: "Restaurant",
     targetId: restaurantId,
     details: restaurant.name,
+  });
+  revalidatePath("/admin/configuracoes");
+}
+
+// Sobrescreve os limites mensais de uso de IA de UM restaurante — o padrão
+// (ver Restaurant.pdfImportLimitPerMonth/translationGenerateLimitPerMonth no
+// schema) já vale sozinho pra todo restaurante novo; isso é só a exceção.
+export async function setRestaurantLimits(
+  restaurantId: string,
+  data: { pdfImportLimitPerMonth: number; translationGenerateLimitPerMonth: number }
+) {
+  const session = await requireSuperAdmin();
+  const restaurant = await prisma.restaurant.update({
+    where: { id: restaurantId },
+    data: {
+      pdfImportLimitPerMonth: Math.max(0, Math.round(data.pdfImportLimitPerMonth)),
+      translationGenerateLimitPerMonth: Math.max(0, Math.round(data.translationGenerateLimitPerMonth)),
+    },
+  });
+  await logAudit({
+    actorEmail: session.user.email!,
+    actorRole: "SUPER_ADMIN",
+    action: "restaurant.set_ai_limits",
+    targetType: "Restaurant",
+    targetId: restaurantId,
+    details: `PDF: ${restaurant.pdfImportLimitPerMonth}/mês, Idiomas: ${restaurant.translationGenerateLimitPerMonth}/mês`,
   });
   revalidatePath("/admin/configuracoes");
 }
@@ -237,17 +265,22 @@ export async function addRestaurantToClient(
 
 // Lista leve (sem contagens pesadas) pra busca/seletor de cliente — usada no
 // topo do painel, não na página de gestão.
+// Cliente ou restaurante pausado nunca aparece aqui — entrar num restaurante
+// pausado é um beco sem saída (requireRestaurantSession manda pra
+// /admin/suspenso, que só tem botão de sair). Filtrar na origem evita esse
+// clique; o switch_restaurant em auth.ts também revalida isso no servidor.
 export async function listClientsForPicker() {
   await requireSuperAdmin();
   const clients = await prisma.client.findMany({
+    where: { isActive: true },
     orderBy: { name: "asc" },
     select: {
       id: true,
       name: true,
-      restaurants: { orderBy: { name: "asc" }, select: { id: true, name: true } },
+      restaurants: { where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } },
     },
   });
-  return clients;
+  return clients.filter((c) => c.restaurants.length > 0);
 }
 
 export async function listAuditLog(cursor?: string) {

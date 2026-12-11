@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { discountedPriceCents, effectiveDiscount, getActivePromotionDiscountMap } from "@/lib/restaurant-data";
 import { computeUnitPriceCents } from "@/lib/modifier-pricing";
 import { takeawayCartCookieName, TAKEAWAY_COOKIE_OPTIONS } from "@/lib/takeaway-cookies";
+import { DEFAULT_TAKEAWAY_LEAD_MINUTES } from "@/lib/business-hours";
 
 // Igual /api/cart (carrinho de mesa), mas sem mesa nenhuma — identificado
 // só pelo cookie opaco (ver TakeawayCart no schema). Nunca aceita o token
@@ -27,7 +28,15 @@ export async function GET(req: NextRequest) {
 
   const cart = await prisma.takeawayCart.findUnique({
     where: { token },
-    include: { items: { include: { menuItem: true, modifiers: true }, orderBy: { createdAt: "asc" } } },
+    include: {
+      items: {
+        include: {
+          menuItem: { include: { category: { select: { minAdvanceNoticeMinutes: true } } } },
+          modifiers: true,
+        },
+        orderBy: { createdAt: "asc" },
+      },
+    },
   });
   if (!cart) {
     return NextResponse.json({ cart: null }, { headers: { "Cache-Control": "no-store, max-age=0" } });
@@ -40,9 +49,16 @@ export async function GET(req: NextRequest) {
     return { ...item, unitPriceCents: computeUnitPriceCents(baseCents, item.modifiers) };
   });
   const totalCents = items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
+  // Maior antecedência exigida entre as categorias presentes no carrinho —
+  // pedido misto (ex. bolo + item normal) usa a antecedência do item mais
+  // exigente, em vez de dividir o pedido (ver plano "Bolos personalizados").
+  const requiredLeadTimeMinutes = Math.max(
+    DEFAULT_TAKEAWAY_LEAD_MINUTES,
+    ...items.map((item) => item.menuItem.category.minAdvanceNoticeMinutes ?? 0)
+  );
 
   return NextResponse.json(
-    { cart: { ...cart, items, totalCents } },
+    { cart: { ...cart, items, totalCents, requiredLeadTimeMinutes } },
     { headers: { "Cache-Control": "no-store, max-age=0" } }
   );
 }
@@ -71,10 +87,17 @@ export async function POST(req: NextRequest) {
   const menuItem = await prisma.menuItem.findFirst({
     where: { id: menuItemId, restaurantId: restaurant.id, isAvailable: true },
     include: {
+      category: { select: { isCakeCategory: true } },
       modifierGroups: { include: { group: { include: { options: { where: { isAvailable: true } } } } } },
     },
   });
   if (!menuItem) {
+    return NextResponse.json({ error: "Item indisponível" }, { status: 400 });
+  }
+  // Defesa em profundidade do hard gate — mesmo com o toggle desligado, o
+  // filtro em buildMenuViewCategories já impede o cliente de ver/clicar
+  // este item, mas uma chamada direta à API não pode depender só disso.
+  if (menuItem.category.isCakeCategory && !restaurant.cakeBuilderEnabled) {
     return NextResponse.json({ error: "Item indisponível" }, { status: 400 });
   }
 

@@ -167,6 +167,8 @@ type MenuViewSourceCategory = {
   description: string | null;
   startTime: string | null;
   endTime: string | null;
+  isCakeCategory: boolean;
+  minAdvanceNoticeMinutes: number | null;
   items: {
     id: string;
     name: string;
@@ -177,6 +179,7 @@ type MenuViewSourceCategory = {
     priceCents: number;
     featuredGroupId: string | null;
     rodizioTierMenuId: string | null;
+    isCakeBuilder: boolean;
     discountType: string | null;
     discountValue: number | null;
     dietaryTags: string | null;
@@ -188,7 +191,15 @@ type MenuViewSourceCategory = {
         isRequired: boolean;
         allowMultiple: boolean;
         pricingMode: "ADDITIVE" | "ABSOLUTE";
-        options: { id: string; name: string; priceCents: number }[];
+        cakeDimension: string | null;
+        options: {
+          id: string;
+          name: string;
+          priceCents: number;
+          colorHex: string | null;
+          imageUrl: string | null;
+          tierCount: number | null;
+        }[];
       };
     }[];
   }[];
@@ -197,17 +208,29 @@ type MenuViewSourceCategory = {
 // Monta o formato de categorias/pratos que o MenuView espera — usado tanto
 // no cardápio público quanto na pré-visualização do painel (mesmos dados,
 // mesma transformação, pra nunca divergir).
+//
+// menuKind/cakeBuilderEnabled são o HARD GATE da categoria de Bolos
+// personalizados: só quando menuKind é "TAKEAWAY" E o restaurante tem
+// cakeBuilderEnabled é que uma categoria isCakeCategory sobrevive ao
+// filtro abaixo — em qualquer outro caso (Salão, ou toggle desligado) ela
+// é removida ANTES de chegar no cliente, produtos simples incluídos.
 export function buildMenuViewCategories(
   categories: MenuViewSourceCategory[],
   timezone: string,
-  discountByMenuItemId: Map<string, DiscountInfo>
+  discountByMenuItemId: Map<string, DiscountInfo>,
+  menuKind: "SALAO" | "TAKEAWAY" = "SALAO",
+  cakeBuilderEnabled = false
 ) {
-  const sorted = sortCategoriesBySchedule(categories, timezone);
+  const visibleCategories = categories.filter(
+    (category) => !category.isCakeCategory || (menuKind === "TAKEAWAY" && cakeBuilderEnabled)
+  );
+  const sorted = sortCategoriesBySchedule(visibleCategories, timezone);
   return sorted.map((category) => ({
     id: category.id,
     name: category.name,
     description: category.description,
     isActiveNow: category.isActiveNow,
+    minAdvanceNoticeMinutes: category.minAdvanceNoticeMinutes,
     items: category.items.map((item) => {
       const discount = effectiveDiscount(item, discountByMenuItemId.get(item.id));
       return {
@@ -224,6 +247,7 @@ export function buildMenuViewCategories(
         promotionBadgeColor: discount?.badgeColor ?? null,
         featuredGroupId: item.featuredGroupId,
         rodizioTierMenuId: item.rodizioTierMenuId,
+        isCakeBuilder: item.isCakeBuilder,
         dietaryTags: item.dietaryTags
           ? item.dietaryTags.split(",").map((t: string) => t.trim()).filter(Boolean)
           : [],
@@ -238,10 +262,14 @@ export function buildMenuViewCategories(
           isRequired: link.group.isRequired,
           allowMultiple: link.group.allowMultiple,
           pricingMode: link.group.pricingMode,
+          cakeDimension: link.group.cakeDimension,
           options: link.group.options.map((o) => ({
             id: o.id,
             name: o.name,
             priceCents: o.priceCents,
+            colorHex: o.colorHex,
+            imageUrl: o.imageUrl,
+            tierCount: o.tierCount,
           })),
         })),
       };

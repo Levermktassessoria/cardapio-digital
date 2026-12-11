@@ -10,9 +10,11 @@ import { TranslationReview } from "./TranslationReview";
 export function IdiomasClient({
   enabledLanguages,
   apiConfigured,
+  usage,
 }: {
   enabledLanguages: Lang[];
   apiConfigured: boolean;
+  usage: { used: number; limit: number };
 }) {
   const router = useRouter();
   const [pendingLang, setPendingLang] = useState<Lang | null>(null);
@@ -23,27 +25,25 @@ export function IdiomasClient({
   async function handleAcquire(lang: Lang) {
     setPendingLang(lang);
     setError(null);
-    try {
-      await acquireLanguage(lang);
-      router.refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível adquirir esse idioma.");
-    } finally {
-      setPendingLang(null);
+    const result = await acquireLanguage(lang);
+    setPendingLang(null);
+    if (!result.ok) {
+      setError(result.error);
+      return;
     }
+    router.refresh();
   }
 
   async function handleRefresh(lang: Lang) {
     setPendingLang(lang);
     setError(null);
-    try {
-      await refreshTranslations(lang);
-      router.refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível atualizar as traduções.");
-    } finally {
-      setPendingLang(null);
+    const result = await refreshTranslations(lang);
+    setPendingLang(null);
+    if (!result.ok) {
+      setError(result.error);
+      return;
     }
+    router.refresh();
   }
 
   async function handleRemove(lang: Lang) {
@@ -64,6 +64,10 @@ export function IdiomasClient({
           idioma a qualquer momento sem perder as traduções já feitas.
         </p>
       </div>
+
+      <p className="text-xs text-neutral-400">
+        {usage.used}/{usage.limit} atualizações de idioma usadas este mês (adquirir ou atualizar traduções).
+      </p>
 
       {!apiConfigured && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">

@@ -11,7 +11,8 @@ export default async function CardapioTakeawayPage() {
 
   const takeaway = await getOrCreateSystemMenu(restaurantId, "TAKEAWAY");
 
-  const [categories, environments, featuredGroups] = await Promise.all([
+  const [restaurant, categories, environments, featuredGroups] = await Promise.all([
+    prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { cakeBuilderEnabled: true } }),
     prisma.menuCategory.findMany({
       where: { restaurantId },
       orderBy: { order: "asc" },
@@ -41,6 +42,8 @@ export default async function CardapioTakeawayPage() {
     description: category.description,
     startTime: category.startTime,
     endTime: category.endTime,
+    isCakeCategory: category.isCakeCategory,
+    minAdvanceNoticeMinutes: category.minAdvanceNoticeMinutes,
     items: category.items.map((item) => ({
       id: item.id,
       name: item.name,
@@ -57,6 +60,8 @@ export default async function CardapioTakeawayPage() {
       discountType: item.discountType,
       discountValue: item.discountValue,
       modifierGroupCount: item._count.modifierGroups,
+      categoryId: item.categoryId,
+      isCakeBuilder: item.isCakeBuilder,
     })),
   }));
 
@@ -74,6 +79,7 @@ export default async function CardapioTakeawayPage() {
         environments={environments}
         featuredGroups={featuredGroups}
         menuId={takeaway.id}
+        allowCakeCategorySettings={!!restaurant?.cakeBuilderEnabled}
       />
     </div>
   );

@@ -46,13 +46,25 @@ type MenuThemeView = {
   filterTextColor: string | null;
 };
 
-export type ModifierOptionView = { id: string; name: string; priceCents: number };
+export type ModifierOptionView = {
+  id: string;
+  name: string;
+  priceCents: number;
+  // Preenchidos só quando o grupo pai é uma dimensão de bolo personalizado
+  // (ver ModifierGroupView.cakeDimension) — alimentam o CakeBuilderPreview.
+  colorHex?: string | null;
+  imageUrl?: string | null;
+  tierCount?: number | null;
+};
 export type ModifierGroupView = {
   id: string;
   name: string;
   isRequired: boolean;
   allowMultiple: boolean;
   pricingMode: "ADDITIVE" | "ABSOLUTE";
+  // "MASSA" | "RECHEIO" | "ANDARES" | "TAMANHO" | "SABOR" | null — ver
+  // CakeBuilderScreen/CakeBuilderPreview em TakeawayView.tsx.
+  cakeDimension?: string | null;
   options: ModifierOptionView[];
 };
 
@@ -83,6 +95,9 @@ export type MenuItemView = {
   // entrada. Produto pago à parte (ex. bebida) dentro do mesmo cardápio
   // continua mostrando o preço normalmente (ver /api/rodizio/menu).
   isRodizioIncluded?: boolean;
+  // true = ao tocar no produto, abre o construtor visual de bolo em vez do
+  // modal normal de modificadores (ver CakeBuilderScreen em TakeawayView.tsx).
+  isCakeBuilder?: boolean;
 };
 
 export type Category = {
@@ -91,6 +106,10 @@ export type Category = {
   description: string | null;
   isActiveNow: boolean;
   items: MenuItemView[];
+  // Antecedência mínima (minutos) pra retirada de produtos desta categoria
+  // — só vem preenchido no takeaway (ver buildMenuViewCategories); nulo em
+  // qualquer outro contexto, inclusive dine-in.
+  minAdvanceNoticeMinutes?: number | null;
 };
 
 export type FeaturedGroupView = { id: string; name: string; description: string | null };
