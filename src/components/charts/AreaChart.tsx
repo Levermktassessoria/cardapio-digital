@@ -49,10 +49,16 @@ export function AreaChart({
   const plotHeight = height - PAD_TOP - PAD_BOTTOM;
   const xStep = points.length > 1 ? (WIDTH - PAD_X * 2) / (points.length - 1) : 0;
 
-  const coords = points.map((p, i) => ({
-    x: PAD_X + i * xStep,
-    y: PAD_TOP + (1 - p.value / max) * plotHeight,
-  }));
+  // Com um ponto só (ex.: período "Hoje"), não tem pra onde desenhar uma
+  // linha — centraliza o ponto/rótulo em vez de grudar na borda esquerda
+  // (senão o texto do rótulo fica cortado, colado no x=0).
+  const coords =
+    points.length === 1
+      ? [{ x: WIDTH / 2, y: PAD_TOP + (1 - points[0].value / max) * plotHeight }]
+      : points.map((p, i) => ({
+          x: PAD_X + i * xStep,
+          y: PAD_TOP + (1 - p.value / max) * plotHeight,
+        }));
 
   const linePath = buildSmoothPath(coords);
   const areaPath = `${linePath} L ${coords[coords.length - 1].x},${PAD_TOP + plotHeight} L ${coords[0].x},${PAD_TOP + plotHeight} Z`;
@@ -106,6 +112,9 @@ export function AreaChart({
           strokeWidth={3}
           vectorEffect="non-scaling-stroke"
         />
+        {/* Um ponto só (ex.: período "Hoje") não forma linha nenhuma — sem
+            isso o card fica vazio, só com as linhas de grade. */}
+        {coords.length === 1 && <circle cx={coords[0].x} cy={coords[0].y} r={6} fill="var(--color-accent-end)" />}
         <linearGradient id="area-chart-line-gradient" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0%" stopColor="var(--color-accent-start)" />
           <stop offset="100%" stopColor="var(--color-accent-end)" />
