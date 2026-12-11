@@ -77,6 +77,8 @@ export default async function LevarPage({ params }: { params: { slug: string } }
         timezone={restaurant.timezone}
         whatsappNumber={restaurant.whatsappNumber}
         initialCustomer={customer}
+        waitingBackgroundColor={restaurant.waitingBackgroundColor}
+        waitingButtonColor={restaurant.waitingButtonColor}
       />
     </>
   );

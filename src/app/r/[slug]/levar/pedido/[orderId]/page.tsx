@@ -11,7 +11,7 @@ export default async function PedidoTrackingPage({
 }) {
   const restaurant = await prisma.restaurant.findUnique({
     where: { slug: params.slug },
-    select: { id: true, slug: true, name: true, brandColor: true },
+    select: { id: true, slug: true, name: true, brandColor: true, waitingBackgroundColor: true, waitingButtonColor: true },
   });
   if (!restaurant) notFound();
 
@@ -26,6 +26,8 @@ export default async function PedidoTrackingPage({
       restaurantSlug={restaurant.slug}
       restaurantName={restaurant.name}
       brandColor={restaurant.brandColor}
+      waitingBackgroundColor={restaurant.waitingBackgroundColor}
+      waitingButtonColor={restaurant.waitingButtonColor}
       initialOrder={{
         id: order.id,
         status: order.status,

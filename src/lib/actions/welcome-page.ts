@@ -32,6 +32,8 @@ export async function updateWelcomePage(data: {
   welcomeWifiPassword: string;
   welcomeOrderEnabled: boolean;
   welcomeOrderButtonText: string;
+  waitingBackgroundColor: string;
+  waitingButtonColor: string;
 }) {
   const session = await requireFeatureAction("cardapio", "edit");
   await prisma.restaurant.update({
@@ -53,6 +55,8 @@ export async function updateWelcomePage(data: {
       welcomeWifiPassword: data.welcomeWifiPassword.trim() || null,
       welcomeOrderEnabled: data.welcomeOrderEnabled,
       welcomeOrderButtonText: data.welcomeOrderButtonText.trim() || "Pedir aqui",
+      waitingBackgroundColor: data.waitingBackgroundColor || null,
+      waitingButtonColor: data.waitingButtonColor || "#ffffff",
     },
   });
   await logAudit({

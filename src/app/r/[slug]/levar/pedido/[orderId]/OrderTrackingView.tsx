@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatCents } from "@/lib/money";
+import { resolveWaitingScreenStyle } from "@/lib/waiting-screen-style";
 
 type OrderItemView = {
   id: string;
@@ -47,13 +48,18 @@ export function OrderTrackingView({
   restaurantSlug,
   restaurantName,
   brandColor,
+  waitingBackgroundColor,
+  waitingButtonColor,
   initialOrder,
 }: {
   restaurantSlug: string;
   restaurantName: string;
   brandColor: string;
+  waitingBackgroundColor: string | null;
+  waitingButtonColor: string;
   initialOrder: TrackedOrder;
 }) {
+  const waitingStyle = resolveWaitingScreenStyle({ waitingBackgroundColor, waitingButtonColor, brandColor });
   const [order, setOrder] = useState(initialOrder);
   const isFinal = order.status === "DELIVERED" || order.status === "CANCELLED";
   const orderIdRef = useRef(order.id);
@@ -73,9 +79,12 @@ export function OrderTrackingView({
   }, [isFinal, restaurantSlug]);
 
   return (
-    <div className="mx-auto min-h-screen max-w-md p-6">
-      <p className="text-xs text-neutral-500">{restaurantName}</p>
-      <h1 className="mt-1 text-lg font-semibold text-neutral-900">Acompanhar pedido</h1>
+    <div
+      className="mx-auto min-h-screen max-w-md p-6"
+      style={{ backgroundColor: waitingStyle.backgroundColor, color: waitingStyle.textColor }}
+    >
+      <p className="text-xs opacity-70">{restaurantName}</p>
+      <h1 className="mt-1 text-lg font-semibold">Acompanhar pedido</h1>
 
       <div
         className={`mt-4 rounded-xl px-4 py-3 text-center text-sm font-medium ${
@@ -115,8 +124,8 @@ export function OrderTrackingView({
 
       <a
         href={`/r/${restaurantSlug}/levar`}
-        className="mt-4 block w-full touch-manipulation rounded-lg border px-4 py-2.5 text-center text-sm font-medium"
-        style={{ color: brandColor, borderColor: brandColor }}
+        className="mt-4 block w-full touch-manipulation rounded-lg px-4 py-2.5 text-center text-sm font-medium"
+        style={{ backgroundColor: waitingStyle.buttonColor, color: waitingStyle.buttonTextColor }}
       >
         Fazer outro pedido
       </a>
