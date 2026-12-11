@@ -237,17 +237,22 @@ export async function addRestaurantToClient(
 
 // Lista leve (sem contagens pesadas) pra busca/seletor de cliente — usada no
 // topo do painel, não na página de gestão.
+// Cliente ou restaurante pausado nunca aparece aqui — entrar num restaurante
+// pausado é um beco sem saída (requireRestaurantSession manda pra
+// /admin/suspenso, que só tem botão de sair). Filtrar na origem evita esse
+// clique; o switch_restaurant em auth.ts também revalida isso no servidor.
 export async function listClientsForPicker() {
   await requireSuperAdmin();
   const clients = await prisma.client.findMany({
+    where: { isActive: true },
     orderBy: { name: "asc" },
     select: {
       id: true,
       name: true,
-      restaurants: { orderBy: { name: "asc" }, select: { id: true, name: true } },
+      restaurants: { where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } },
     },
   });
-  return clients;
+  return clients.filter((c) => c.restaurants.length > 0);
 }
 
 export async function listAuditLog(cursor?: string) {

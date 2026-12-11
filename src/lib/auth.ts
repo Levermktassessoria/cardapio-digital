@@ -83,9 +83,17 @@ export const authOptions: AuthOptions = {
             token.restaurantName = null;
           }
         } else {
-          const restaurant = await prisma.restaurant.findUnique({ where: { id: targetId } });
+          const restaurant = await prisma.restaurant.findUnique({
+            where: { id: targetId },
+            include: { client: { select: { isActive: true } } },
+          });
+          // Pausado (restaurante ou cliente) nunca pode virar o restaurante
+          // ativo da sessão — sem isso, entrar manualmente num pausado leva
+          // a um beco sem saída (requireRestaurantSession redireciona pra
+          // /admin/suspenso a cada página seguinte).
+          const isUsable = !!restaurant && restaurant.isActive && restaurant.client.isActive;
           const allowed =
-            restaurant &&
+            isUsable &&
             (token.role === "SUPER_ADMIN" ||
               (token.role === "OWNER" && restaurant.clientId === token.clientId));
           if (restaurant && allowed) {

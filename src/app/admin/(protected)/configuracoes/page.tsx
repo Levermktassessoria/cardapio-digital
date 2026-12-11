@@ -7,6 +7,7 @@ import { ClientesForm } from "./ClientesForm";
 import { ToggleActiveButton } from "./ToggleActiveButton";
 import { AddRestaurantForm } from "./AddRestaurantForm";
 import { ResetOwnerPasswordButton } from "./ResetOwnerPasswordButton";
+import { CopyLinkRow } from "@/components/CopyLinkRow";
 
 export default async function ConfiguracoesPage() {
   const { session, restaurantId } = await getRestaurantFilter();
@@ -67,6 +68,9 @@ async function RestaurantSettings({ restaurantId }: { restaurantId: string }) {
             {siteUrl}/r/{restaurant.slug}/balcao
           </a>
         </p>
+        <div className="mt-2 border-t pt-2">
+          <CopyLinkRow label="Cardápio de takeaway (pra divulgar)" url={`${siteUrl}/r/${restaurant.slug}/levar`} />
+        </div>
       </div>
       <SettingsForm restaurant={restaurant} />
     </div>
