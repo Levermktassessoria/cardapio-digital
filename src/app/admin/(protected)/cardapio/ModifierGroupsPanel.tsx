@@ -14,6 +14,9 @@ import {
   setItemModifierGroup,
   setCategoryModifierGroup,
 } from "@/lib/actions/modifiers";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 type OptionRow = {
   id: string;
@@ -110,25 +113,24 @@ function OptionEditor({
   }
 
   async function remove() {
-    setConfirmingRemove(false);
     await deleteModifierOption(option.id);
     onChanged();
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1.5">
-      <input
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-2 py-1.5">
+      <Input
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="Nome do modificador"
-        className="min-w-[120px] flex-1 rounded border px-2 py-1 text-sm"
+        className="min-w-[120px] flex-1"
       />
       <input
         value={priceEuros}
         onChange={(e) => setPriceEuros(e.target.value)}
         placeholder="0.00"
         title={pricingMode === "ABSOLUTE" ? "Preço final desta opção" : "Quanto soma ao preço do prato"}
-        className="w-20 rounded border px-2 py-1 text-sm"
+        className="w-20 rounded border border-border-input bg-surface px-2 py-1 text-sm text-text"
       />
       {cakeDimension && (
         <>
@@ -137,9 +139,9 @@ function OptionEditor({
             value={colorHex}
             onChange={(e) => setColorHex(e.target.value)}
             title="Cor no desenho do bolo"
-            className="h-8 w-8 rounded border"
+            className="h-8 w-8 rounded border border-border-input"
           />
-          <label className="cursor-pointer rounded border px-2 py-1 text-xs text-neutral-600">
+          <label className="cursor-pointer rounded border border-border px-2 py-1 text-xs text-text-muted">
             {uploadPending ? "Enviando..." : imageUrl ? "Textura ✓" : "+ Textura"}
             <input type="file" accept="image/*" onChange={uploadImage} className="hidden" disabled={uploadPending} />
           </label>
@@ -151,62 +153,36 @@ function OptionEditor({
               value={tierCount}
               onChange={(e) => setTierCount(e.target.value)}
               title="Quantos andares esta opção representa"
-              className="w-14 rounded border px-2 py-1 text-sm"
+              className="w-14 rounded border border-border-input bg-surface px-2 py-1 text-sm text-text"
             />
           )}
         </>
       )}
-      <button
-        onClick={() => save()}
-        disabled={saving}
-        className="rounded-lg bg-neutral-900 px-2.5 py-1 text-xs font-medium text-white disabled:opacity-60"
-      >
+      <Button size="sm" onClick={() => save()} loading={saving}>
         {saving ? "Salvando..." : "Salvar"}
-      </button>
+      </Button>
       <button
         onClick={toggleAvailable}
         className={`rounded-full border px-2 py-0.5 text-xs font-medium ${
-          available ? "border-green-300 text-green-700" : "border-neutral-300 text-neutral-500"
+          available
+            ? "border-green-300 text-green-700 dark:border-green-700 dark:text-green-300"
+            : "border-border text-text-muted"
         }`}
       >
         {available ? "Disponível" : "Indisponível"}
       </button>
-      <button onClick={() => setConfirmingRemove(true)} className="text-xs text-red-600">
+      <button onClick={() => setConfirmingRemove(true)} className="text-xs text-danger">
         Remover
       </button>
 
-      {confirmingRemove && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={(e) => {
-            e.stopPropagation();
-            setConfirmingRemove(false);
-          }}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl bg-white p-6 text-center"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-sm text-neutral-900">
-              Remover a opção <strong>{name}</strong>?
-            </p>
-            <div className="mt-5 flex gap-2">
-              <button
-                onClick={() => setConfirmingRemove(false)}
-                className="flex-1 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={remove}
-                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white"
-              >
-                Remover
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        request={
+          confirmingRemove
+            ? { message: `Remover a opção "${name}"?`, confirmLabel: "Remover", danger: true, onConfirm: remove }
+            : null
+        }
+        onClose={() => setConfirmingRemove(false)}
+      />
     </div>
   );
 }
@@ -238,15 +214,15 @@ function CategoryLinkRow({
   }
 
   return (
-    <div className="rounded-lg border">
+    <div className="rounded-lg border border-border">
       <div className="flex items-center justify-between gap-2 px-2.5 py-2">
         <button
           onClick={() => setExpanded((v) => !v)}
-          className="flex flex-1 items-center gap-2 text-left text-sm text-neutral-900"
+          className="flex flex-1 items-center gap-2 text-left text-sm text-text"
         >
-          <span className="text-neutral-400">{expanded ? "▾" : "▸"}</span>
+          <span className="text-text-muted">{expanded ? "▾" : "▸"}</span>
           {category.name}
-          <span className="text-xs text-neutral-400">
+          <span className="text-xs text-text-muted">
             ({attachedCount}/{category.items.length})
           </span>
         </button>
@@ -254,7 +230,7 @@ function CategoryLinkRow({
           <button
             onClick={toggleCategory}
             className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${
-              allAttached ? "border-red-200 text-red-700" : "border-neutral-300 text-neutral-700"
+              allAttached ? "border-danger/40 text-danger" : "border-border text-text"
             }`}
           >
             {allAttached ? "Desvincular todos" : "Vincular categoria inteira"}
@@ -262,9 +238,9 @@ function CategoryLinkRow({
         )}
       </div>
       {expanded && (
-        <div className="space-y-1 border-t p-2">
+        <div className="space-y-1 border-t border-border p-2">
           {category.items.map((item) => (
-            <label key={item.id} className="flex items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-neutral-50">
+            <label key={item.id} className="flex items-center gap-2 rounded px-1.5 py-1 text-sm text-text hover:bg-bg">
               <input
                 type="checkbox"
                 checked={attachedSet.has(item.id)}
@@ -274,7 +250,7 @@ function CategoryLinkRow({
             </label>
           ))}
           {category.items.length === 0 && (
-            <p className="px-1.5 py-1 text-xs text-neutral-400">Sem pratos nesta categoria.</p>
+            <p className="px-1.5 py-1 text-xs text-text-muted">Sem pratos nesta categoria.</p>
           )}
         </div>
       )}
@@ -350,36 +326,27 @@ function GroupEditor({
   }
 
   return (
-    <div className="space-y-3 border-t bg-neutral-50 p-3">
+    <div className="space-y-3 border-t border-border bg-bg p-3">
       <div className="flex items-center gap-2">
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="flex-1 rounded-lg border px-3 py-2 text-sm font-medium"
-        />
-        <button
-          onClick={saveName}
-          disabled={savingName}
-          className="shrink-0 rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
-        >
+        <Input value={name} onChange={(e) => setName(e.target.value)} className="flex-1 font-medium" />
+        <Button size="sm" onClick={saveName} loading={savingName} className="shrink-0">
           {savingName ? "Salvando..." : "Salvar"}
-        </button>
+        </Button>
       </div>
 
       {menuItemId && (
-        <button
+        <Button
           onClick={toggleAttach}
-          className={`w-full rounded-lg py-2 text-sm font-medium text-white ${
-            group.attached ? "bg-red-600" : "bg-neutral-900"
-          }`}
+          variant={group.attached ? "danger" : "primary"}
+          className="w-full"
         >
           {group.attached ? "Desassociar deste prato" : "Associar a este prato"}
-        </button>
+        </Button>
       )}
 
       {!menuItemId && categories && (
         <div>
-          <p className="mb-1.5 text-xs font-medium text-neutral-500">
+          <p className="mb-1.5 text-xs font-medium text-text-muted">
             Vincular a (categoria inteira ou prato por prato)
           </p>
           <div className="space-y-1.5">
@@ -393,15 +360,15 @@ function GroupEditor({
               />
             ))}
             {categories.length === 0 && (
-              <p className="text-xs text-neutral-400">Crie uma categoria no Cardápio primeiro.</p>
+              <p className="text-xs text-text-muted">Crie uma categoria no Cardápio primeiro.</p>
             )}
           </div>
         </div>
       )}
 
       <div>
-        <p className="mb-1 text-xs font-medium text-neutral-500">Selecionar condição</p>
-        <div className="flex gap-4 text-sm">
+        <p className="mb-1 text-xs font-medium text-text-muted">Selecionar condição</p>
+        <div className="flex gap-4 text-sm text-text">
           <label className="flex items-center gap-1.5">
             <input
               type="radio"
@@ -428,8 +395,8 @@ function GroupEditor({
       </div>
 
       <div>
-        <p className="mb-1 text-xs font-medium text-neutral-500">Nessa categoria, o cliente pode escolher</p>
-        <div className="flex gap-4 text-sm">
+        <p className="mb-1 text-xs font-medium text-text-muted">Nessa categoria, o cliente pode escolher</p>
+        <div className="flex gap-4 text-sm text-text">
           <label className="flex items-center gap-1.5">
             <input
               type="radio"
@@ -456,8 +423,8 @@ function GroupEditor({
       </div>
 
       <div>
-        <p className="mb-1 text-xs font-medium text-neutral-500">Como o preço das opções funciona</p>
-        <div className="space-y-1.5 text-sm">
+        <p className="mb-1 text-xs font-medium text-text-muted">Como o preço das opções funciona</p>
+        <div className="space-y-1.5 text-sm text-text">
           <label className="flex items-start gap-1.5">
             <input
               type="radio"
@@ -470,8 +437,8 @@ function GroupEditor({
             />
             <span>
               Soma ao preço do prato
-              <span className="block text-xs text-neutral-400">
-                Pra extras/upsell (ex.: “+ bacon”, “+ borda recheada”). Preço 0 = não cobra nada a mais.
+              <span className="block text-xs text-text-muted">
+                Pra extras/upsell (ex.: &quot;+ bacon&quot;, &quot;+ borda recheada&quot;). Preço 0 = não cobra nada a mais.
               </span>
             </span>
           </label>
@@ -487,7 +454,7 @@ function GroupEditor({
             />
             <span>
               Substitui o preço do prato
-              <span className="block text-xs text-neutral-400">
+              <span className="block text-xs text-text-muted">
                 Pra tamanho/variante (ex.: Pequeno 7€, Grande 9€) — cada opção já é o preço final,
                 não soma com o preço cadastrado no prato.
               </span>
@@ -498,7 +465,7 @@ function GroupEditor({
 
       {cakeBuilderEnabled && (
         <div>
-          <p className="mb-1 text-xs font-medium text-neutral-500">
+          <p className="mb-1 text-xs font-medium text-text-muted">
             Dimensão do bolo (Bolos personalizados)
           </p>
           <select
@@ -507,7 +474,7 @@ function GroupEditor({
               setCakeDimension(e.target.value);
               save({ cakeDimension: e.target.value });
             }}
-            className="w-full rounded-lg border px-3 py-2 text-sm"
+            className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text"
           >
             {CAKE_DIMENSIONS.map((d) => (
               <option key={d.value} value={d.value}>
@@ -516,12 +483,12 @@ function GroupEditor({
             ))}
           </select>
           {cakeDimension === "TAMANHO" && (
-            <p className="mt-1 text-xs text-neutral-400">
+            <p className="mt-1 text-xs text-text-muted">
               A ordem das opções abaixo também define a escala do desenho, da menor pra maior.
             </p>
           )}
           {cakeDimension === "ANDARES" && (
-            <p className="mt-1 text-xs text-neutral-400">
+            <p className="mt-1 text-xs text-text-muted">
               Preencha &quot;andares&quot; em cada opção abaixo (ex.: 1, 2, 3).
             </p>
           )}
@@ -529,7 +496,7 @@ function GroupEditor({
       )}
 
       <div className="space-y-1.5">
-        <p className="text-xs font-medium text-neutral-500">Opções ({group.options.length})</p>
+        <p className="text-xs font-medium text-text-muted">Opções ({group.options.length})</p>
         {group.options.map((option) => (
           <OptionEditor
             key={option.id}
@@ -540,28 +507,28 @@ function GroupEditor({
           />
         ))}
         {group.options.length === 0 && (
-          <p className="text-xs text-neutral-400">Nenhuma opção ainda — adicione abaixo.</p>
+          <p className="text-xs text-text-muted">Nenhuma opção ainda — adicione abaixo.</p>
         )}
       </div>
 
       <form onSubmit={addOption} className="flex flex-wrap items-center gap-2">
-        <input
+        <Input
           value={newOptionName}
           onChange={(e) => setNewOptionName(e.target.value)}
           placeholder="Nome (ex: Coca-cola, Grande)"
-          className="min-w-[140px] flex-1 rounded-lg border px-3 py-1.5 text-sm"
+          className="min-w-[140px] flex-1"
         />
         <input
           value={newOptionPrice}
           onChange={(e) => setNewOptionPrice(e.target.value)}
           placeholder="0.00"
-          className="w-20 rounded-lg border px-3 py-1.5 text-sm"
+          className="w-20 rounded-lg border border-border-input bg-surface px-3 py-1.5 text-sm text-text"
         />
-        <button className="rounded-lg bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white">
+        <Button size="sm" type="submit">
           + Adicionar
-        </button>
+        </Button>
       </form>
-      <p className="text-xs text-neutral-400">
+      <p className="text-xs text-text-muted">
         {pricingMode === "ADDITIVE"
           ? "Preço 0 = não cobra nada a mais (ex.: escolher o sabor)."
           : "Preço = valor final do prato com essa opção escolhida (não soma com o preço do prato)."}
@@ -607,7 +574,6 @@ export function ModifierGroupsPanel({
   }
 
   async function removeGroup(groupId: string) {
-    setConfirmingRemoveGroupId(null);
     await deleteModifierGroup(groupId);
     await load();
   }
@@ -619,53 +585,48 @@ export function ModifierGroupsPanel({
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4"
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl bg-white">
-        <div className="flex items-center justify-between border-b p-4">
-          <h2 className="text-lg font-semibold text-neutral-900">Editar modificadores</h2>
-          <button onClick={onClose} className="text-neutral-500">
+      <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl bg-surface">
+        <div className="flex items-center justify-between border-b border-border p-4">
+          <h2 className="text-lg font-semibold text-text">Editar modificadores</h2>
+          <button onClick={onClose} className="text-text-muted">
             ✕
           </button>
         </div>
-        <div className="flex items-center gap-2 border-b p-4">
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Pesquisa de categoria"
-            className="flex-1 rounded-lg border px-3 py-2 text-sm"
-          />
+        <div className="flex items-center gap-2 border-b border-border p-4">
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Pesquisa de categoria" className="flex-1" />
         </div>
-        <form onSubmit={createGroup} className="flex items-center gap-2 border-b p-4">
-          <input
+        <form onSubmit={createGroup} className="flex items-center gap-2 border-b border-border p-4">
+          <Input
             value={newGroupName}
             onChange={(e) => setNewGroupName(e.target.value)}
             placeholder="Nome do novo grupo (ex: Tamanho, Acompanhamento)"
-            className="flex-1 rounded-lg border px-3 py-2 text-sm"
+            className="flex-1"
           />
-          <button className="shrink-0 rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white">
+          <Button type="submit" className="shrink-0">
             + Criar categoria
-          </button>
+          </Button>
         </form>
         <div className="flex-1 overflow-y-auto p-4">
-          {groups === null && <p className="text-sm text-neutral-400">Carregando...</p>}
+          {groups === null && <p className="text-sm text-text-muted">Carregando...</p>}
           {groups !== null && filtered.length === 0 && (
-            <p className="text-sm text-neutral-400">Nenhum grupo de modificador ainda.</p>
+            <p className="text-sm text-text-muted">Nenhum grupo de modificador ainda.</p>
           )}
           <div className="space-y-2">
             {filtered.map((group) => (
-              <div key={group.id} className="rounded-xl border">
+              <div key={group.id} className="rounded-xl border border-border">
                 <button
                   onClick={() => setExpandedId(expandedId === group.id ? null : group.id)}
                   className="flex w-full items-center justify-between px-3 py-2.5 text-left"
                 >
-                  <span className="flex items-center gap-2 text-sm font-medium text-neutral-900">
+                  <span className="flex items-center gap-2 text-sm font-medium text-text">
                     {group.name}
                     {group.attached && (
-                      <span className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] text-green-700">
+                      <span className="rounded-full bg-success/15 px-2 py-0.5 text-[11px] text-success">
                         Associado
                       </span>
                     )}
                     {!menuItemId && group._count && (
-                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-500">
+                      <span className="rounded-full bg-bg px-2 py-0.5 text-[11px] text-text-muted">
                         {group._count.menuItems} prato(s)
                       </span>
                     )}
@@ -676,11 +637,11 @@ export function ModifierGroupsPanel({
                         e.stopPropagation();
                         setConfirmingRemoveGroupId(group.id);
                       }}
-                      className="text-xs text-red-600"
+                      className="text-xs text-danger"
                     >
                       Excluir
                     </button>
-                    <span className="text-neutral-400">{expandedId === group.id ? "▴" : "▾"}</span>
+                    <span className="text-text-muted">{expandedId === group.id ? "▴" : "▾"}</span>
                   </span>
                 </button>
                 {expandedId === group.id && (
@@ -698,42 +659,19 @@ export function ModifierGroupsPanel({
         </div>
       </div>
 
-      {confirmingRemoveGroupId && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={(e) => {
-            e.stopPropagation();
-            setConfirmingRemoveGroupId(null);
-          }}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl bg-white p-6 text-center"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-sm text-neutral-900">
-              Remover o grupo de modificador{" "}
-              <strong>{filtered.find((g) => g.id === confirmingRemoveGroupId)?.name}</strong>?
-            </p>
-            <p className="mt-2 text-xs text-neutral-500">
-              Ele sai de todos os pratos ligados.
-            </p>
-            <div className="mt-5 flex gap-2">
-              <button
-                onClick={() => setConfirmingRemoveGroupId(null)}
-                className="flex-1 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={() => removeGroup(confirmingRemoveGroupId)}
-                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white"
-              >
-                Remover
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        request={
+          confirmingRemoveGroupId
+            ? {
+                message: `Remover o grupo de modificador "${filtered.find((g) => g.id === confirmingRemoveGroupId)?.name}"? Ele sai de todos os pratos ligados.`,
+                confirmLabel: "Remover",
+                danger: true,
+                onConfirm: () => removeGroup(confirmingRemoveGroupId),
+              }
+            : null
+        }
+        onClose={() => setConfirmingRemoveGroupId(null)}
+      />
     </div>
   );
 }
