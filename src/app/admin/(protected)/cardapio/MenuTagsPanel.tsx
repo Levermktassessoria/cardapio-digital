@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { listMenuTagsForItem, createMenuTag, setItemTag, deleteMenuTag } from "@/lib/actions/menu-tags";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 type TagRow = { id: string; name: string; description: string | null; attached: boolean };
 
@@ -43,7 +46,6 @@ export function MenuTagsPanel({ menuItemId, onClose }: { menuItemId: string; onC
   }
 
   async function removeTag(tagId: string) {
-    setConfirmingRemoveId(null);
     await deleteMenuTag(tagId);
     load();
   }
@@ -53,22 +55,22 @@ export function MenuTagsPanel({ menuItemId, onClose }: { menuItemId: string; onC
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl bg-white">
-        <div className="flex items-center justify-between border-b p-4">
-          <h2 className="text-lg font-semibold text-neutral-900">Tags do prato</h2>
-          <button onClick={onClose} className="text-neutral-500">
+      <div className="flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl bg-surface">
+        <div className="flex items-center justify-between border-b border-border p-4">
+          <h2 className="text-lg font-semibold text-text">Tags do prato</h2>
+          <button onClick={onClose} className="text-text-muted">
             ✕
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-4">
-          <p className="mb-3 text-xs text-neutral-500">
+          <p className="mb-3 text-xs text-text-muted">
             Tags funcionam em qualquer prato, de qualquer categoria (ex.: &quot;Picante&quot;, &quot;Sugestão do
             chef&quot;) — a descrição aparece pro cliente no cardápio.
           </p>
-          {tags === null && <p className="text-sm text-neutral-400">Carregando...</p>}
+          {tags === null && <p className="text-sm text-text-muted">Carregando...</p>}
           <div className="space-y-2">
             {tags?.map((tag) => (
-              <div key={tag.id} className="flex items-start gap-2 rounded-lg border p-2.5">
+              <div key={tag.id} className="flex items-start gap-2 rounded-lg border border-border p-2.5">
                 <input
                   type="checkbox"
                   checked={tag.attached}
@@ -76,71 +78,49 @@ export function MenuTagsPanel({ menuItemId, onClose }: { menuItemId: string; onC
                   className="mt-1"
                 />
                 <div className="flex-1">
-                  <p className="text-sm font-medium text-neutral-900">{tag.name}</p>
-                  {tag.description && <p className="text-xs text-neutral-500">{tag.description}</p>}
+                  <p className="text-sm font-medium text-text">{tag.name}</p>
+                  {tag.description && <p className="text-xs text-text-muted">{tag.description}</p>}
                 </div>
-                <button onClick={() => setConfirmingRemoveId(tag.id)} className="shrink-0 text-xs text-red-600">
+                <button onClick={() => setConfirmingRemoveId(tag.id)} className="shrink-0 text-xs text-danger">
                   Excluir
                 </button>
               </div>
             ))}
             {tags?.length === 0 && (
-              <p className="text-sm text-neutral-400">Nenhuma tag ainda — crie a primeira abaixo.</p>
+              <p className="text-sm text-text-muted">Nenhuma tag ainda — crie a primeira abaixo.</p>
             )}
           </div>
         </div>
-        <form onSubmit={createAndAttach} className="space-y-2 border-t p-4">
-          <input
+        <form onSubmit={createAndAttach} className="space-y-2 border-t border-border p-4">
+          <Input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Nome (ex: Picante, Sugestão do chef)"
-            className="w-full rounded-lg border px-3 py-2 text-sm"
           />
-          <input
+          <Input
             value={newDescription}
             onChange={(e) => setNewDescription(e.target.value)}
             placeholder="Descrição curta (opcional)"
-            className="w-full rounded-lg border px-3 py-2 text-sm"
           />
-          <button
-            disabled={creating || !newName.trim()}
-            className="w-full rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
-          >
+          <Button type="submit" disabled={!newName.trim()} loading={creating} className="w-full">
             {creating ? "Criando..." : "+ Criar e atrelar a este prato"}
-          </button>
+          </Button>
         </form>
       </div>
 
-      {confirmingRemoveId && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
-          onClick={(e) => {
-            e.stopPropagation();
-            setConfirmingRemoveId(null);
-          }}
-        >
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center" onClick={(e) => e.stopPropagation()}>
-            <p className="text-sm text-neutral-900">
-              Excluir a tag <strong>{tags?.find((t) => t.id === confirmingRemoveId)?.name}</strong>? Ela sai de todos
-              os pratos que a usam.
-            </p>
-            <div className="mt-5 flex gap-2">
-              <button
-                onClick={() => setConfirmingRemoveId(null)}
-                className="flex-1 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={() => removeTag(confirmingRemoveId)}
-                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white"
-              >
-                Excluir
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        request={
+          confirmingRemoveId
+            ? {
+                message: `Excluir a tag "${tags?.find((t) => t.id === confirmingRemoveId)?.name}"? Ela sai de todos os pratos que a usam.`,
+                confirmLabel: "Excluir",
+                danger: true,
+                onConfirm: () => removeTag(confirmingRemoveId),
+              }
+            : null
+        }
+        onClose={() => setConfirmingRemoveId(null)}
+      />
     </div>
   );
 }

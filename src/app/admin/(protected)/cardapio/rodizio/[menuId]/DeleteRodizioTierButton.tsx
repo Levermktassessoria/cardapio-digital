@@ -37,11 +37,11 @@ export function DeleteRodizioTierButton({ menuId, menuName }: { menuId: string; 
           })
         }
         disabled={pending}
-        className="rounded-lg border border-red-200 px-3 py-1.5 text-sm font-medium text-red-600 disabled:opacity-60"
+        className="rounded-lg border border-danger/40 px-3 py-1.5 text-sm font-medium text-danger disabled:opacity-60"
       >
         {pending ? "Apagando..." : "Apagar este nível"}
       </button>
-      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-sm text-danger">{error}</p>}
       <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
     </>
   );

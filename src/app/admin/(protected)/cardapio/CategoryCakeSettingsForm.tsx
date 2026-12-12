@@ -38,13 +38,13 @@ export function CategoryCakeSettingsForm({
   }
 
   return (
-    <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs">
-      <label className="flex items-center gap-2 text-sm text-neutral-800">
+    <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950">
+      <label className="flex items-center gap-2 text-sm text-amber-900 dark:text-amber-200">
         <input type="checkbox" checked={checked} onChange={onToggle} disabled={pending} />
         Esta é a categoria de Bolos personalizados
       </label>
       {checked && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-neutral-600">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-amber-800 dark:text-amber-300">
           <span>Antecedência mínima de retirada:</span>
           <input
             type="number"
@@ -53,14 +53,14 @@ export function CategoryCakeSettingsForm({
             value={hours}
             onChange={(e) => setHours(e.target.value)}
             onBlur={() => save(checked, hours)}
-            className="w-20 rounded border px-2 py-1"
+            className="w-20 rounded border border-border-input bg-surface px-2 py-1 text-text"
           />
           <span>horas</span>
         </div>
       )}
-      {error && <p className="mt-1 text-red-600">{error}</p>}
-      {saved && !error && <span className="mt-1 block text-green-700">Salvo!</span>}
-      <p className="mt-1 text-neutral-400">
+      {error && <p className="mt-1 text-danger">{error}</p>}
+      {saved && !error && <span className="mt-1 block text-success">Salvo!</span>}
+      <p className="mt-1 text-amber-700 dark:text-amber-400">
         Só existe uma categoria de bolos por restaurante — marcar aqui desmarca automaticamente de
         qualquer outra.
       </p>

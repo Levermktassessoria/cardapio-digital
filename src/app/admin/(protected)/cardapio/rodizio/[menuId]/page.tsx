@@ -73,17 +73,17 @@ export default async function RodizioTierPage({ params }: { params: { menuId: st
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold">Rodízio — {menu.name}</h1>
+          <h1 className="text-xl font-semibold text-text">Rodízio — {menu.name}</h1>
           {entryItem ? (
-            <p className="mt-1 text-sm text-neutral-500">
+            <p className="mt-1 text-sm text-text-muted">
               Produto de entrada: <strong>{entryItem.name}</strong> ({(entryItem.priceCents / 100).toFixed(2)}€)
             </p>
           ) : (
-            <p className="mt-1 text-sm text-amber-600">
+            <p className="mt-1 text-sm text-warning">
               Ainda sem produto de entrada — crie ou edite um produto no Salão e vincule-o aqui.
             </p>
           )}
-          <p className="mt-1 text-xs text-neutral-400">
+          <p className="mt-1 text-xs text-text-muted">
             As peças cadastradas aqui aparecem pro cliente de graça (ou com preço próprio, se marcar) —
             configure o vínculo em cada prato, botão &quot;Cardápios&quot;.
           </p>

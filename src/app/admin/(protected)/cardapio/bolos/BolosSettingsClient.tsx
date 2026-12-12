@@ -32,16 +32,16 @@ export function BolosSettingsClient({ initialEnabled }: { initialEnabled: boolea
 
   return (
     <div className="max-w-lg space-y-4">
-      <div className="rounded-xl border bg-white p-4">
+      <div className="rounded-xl border border-border bg-surface p-4">
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
             checked={enabled}
             onChange={(e) => (e.target.checked ? askEnable() : disable())}
           />
-          <span className="text-sm font-medium text-neutral-900">Ativar Bolos personalizados</span>
+          <span className="text-sm font-medium text-text">Ativar Bolos personalizados</span>
         </label>
-        <p className="mt-1 text-xs text-neutral-500">
+        <p className="mt-1 text-xs text-text-muted">
           Desligar não apaga nada — só esconde a categoria de bolos personalizados inteira do cardápio
           de takeaway (produtos simples dela incluídos) e some com os campos de configuração aqui no admin.
         </p>
