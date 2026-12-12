@@ -26,7 +26,7 @@ export function DeleteTableButton({ tableId }: { tableId: string }) {
       <button
         onClick={remove}
         disabled={pending}
-        className="mt-2 w-full rounded-lg border px-3 py-1.5 text-xs text-red-600 disabled:opacity-50"
+        className="mt-2 w-full rounded-lg border border-border px-3 py-1.5 text-xs text-danger disabled:opacity-50"
       >
         Remover mesa
       </button>

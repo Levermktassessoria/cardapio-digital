@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { createFloorArea } from "@/lib/actions/floor-areas";
+import { FilterPill } from "@/components/ui/FilterPill";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
 
 export type FloorAreaView = { id: string; name: string };
 
@@ -39,58 +42,48 @@ export function FloorAreaTabs({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b pb-2">
-      <button
-        onClick={() => onSelect(null)}
-        className={`rounded-full px-3 py-1.5 text-sm font-medium ${
-          activeAreaId === null ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-600"
-        }`}
-      >
+    <div className="flex flex-wrap items-center gap-2 border-b border-border pb-2">
+      <FilterPill selected={activeAreaId === null} onClick={() => onSelect(null)}>
         Sem área
-      </button>
+      </FilterPill>
       {areas.map((area) => (
-        <button
-          key={area.id}
-          onClick={() => onSelect(area.id)}
-          className={`rounded-full px-3 py-1.5 text-sm font-medium ${
-            activeAreaId === area.id ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-600"
-          }`}
-        >
+        <FilterPill key={area.id} selected={activeAreaId === area.id} onClick={() => onSelect(area.id)}>
           {area.name}
-        </button>
+        </FilterPill>
       ))}
       {adding ? (
         <form onSubmit={submit} className="flex items-center gap-1">
-          <input
+          <Input
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Nome da área (ex: Terraço)"
-            className="rounded-full border px-3 py-1.5 text-sm"
+            className="rounded-full"
           />
-          <button disabled={pending} className="rounded-full bg-neutral-900 px-3 py-1.5 text-sm text-white disabled:opacity-60">
+          <Button type="submit" size="sm" loading={pending}>
             Criar
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               setAdding(false);
               setError(null);
             }}
-            className="rounded-full px-2 py-1.5 text-sm text-neutral-500"
           >
             Cancelar
-          </button>
+          </Button>
         </form>
       ) : (
         <button
           onClick={() => setAdding(true)}
-          className="rounded-full border border-dashed px-3 py-1.5 text-sm text-neutral-500 hover:bg-neutral-50"
+          className="rounded-full border border-dashed border-border px-3 py-1.5 text-sm text-text-muted hover:bg-bg"
         >
           + Nova área
         </button>
       )}
-      {error && <p className="w-full text-xs text-red-600">{error}</p>}
+      {error && <p className="w-full text-xs text-danger">{error}</p>}
     </div>
   );
 }

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { createTable } from "@/lib/actions/tables";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
 
 export function AddTableForm() {
   const [label, setLabel] = useState("");
@@ -17,19 +19,16 @@ export function AddTableForm() {
   }
 
   return (
-    <form onSubmit={submit} className="flex gap-2 rounded-xl border bg-white p-4">
-      <input
+    <form onSubmit={submit} className="flex gap-2 rounded-xl border border-border bg-surface p-4">
+      <Input
         value={label}
         onChange={(e) => setLabel(e.target.value)}
         placeholder="Nome da mesa (ex: Mesa 7, Balcão)"
-        className="flex-1 rounded-lg border px-3 py-2 text-sm"
+        className="flex-1"
       />
-      <button
-        disabled={pending}
-        className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-      >
+      <Button type="submit" loading={pending}>
         Gerar QR code
-      </button>
+      </Button>
     </form>
   );
 }

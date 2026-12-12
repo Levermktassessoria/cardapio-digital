@@ -14,6 +14,7 @@ import { FloorAreaTabs, type FloorAreaView } from "./FloorAreaTabs";
 import { TableMarker } from "./TableMarker";
 import { TableListPanel } from "./TableListPanel";
 import { TableDetailModal } from "./TableDetailModal";
+import { Button } from "@/components/ui/Button";
 
 const CANVAS_WIDTH = 2400;
 const CANVAS_HEIGHT = 1600;
@@ -59,20 +60,20 @@ function CanvasToolbar({
 
   return (
     <div className="mb-2 flex flex-wrap items-center gap-2">
-      <button
-        onClick={handleNewTable}
-        className="rounded-lg bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white"
-      >
+      <Button size="sm" onClick={handleNewTable}>
         + Nova mesa
-      </button>
+      </Button>
       <div className="ml-auto flex items-center gap-1">
-        <button onClick={() => zoomOut()} className="rounded-lg border px-2.5 py-1 text-sm">
+        <button onClick={() => zoomOut()} className="rounded-lg border border-border bg-surface px-2.5 py-1 text-sm text-text">
           −
         </button>
-        <button onClick={() => resetTransform()} className="rounded-lg border px-2.5 py-1 text-xs text-neutral-500">
+        <button
+          onClick={() => resetTransform()}
+          className="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs text-text-muted"
+        >
           100%
         </button>
-        <button onClick={() => zoomIn()} className="rounded-lg border px-2.5 py-1 text-sm">
+        <button onClick={() => zoomIn()} className="rounded-lg border border-border bg-surface px-2.5 py-1 text-sm text-text">
           +
         </button>
       </div>
@@ -292,26 +293,29 @@ export function FloorPlanCanvas({
           />
           <div className="mt-3">
           {activeAreaId === null ? (
-            <div className="rounded-xl border bg-white p-4">
-              <p className="mb-3 text-sm text-neutral-500">
+            <div className="rounded-xl border border-border bg-surface p-4">
+              <p className="mb-3 text-sm text-text-muted">
                 Mesas sem posição ainda — escolha uma área pra colocar cada uma no mapa.
               </p>
               {unpositioned.length === 0 && (
-                <p className="text-sm text-neutral-400">Nenhuma mesa sem área no momento.</p>
+                <p className="text-sm text-text-muted">Nenhuma mesa sem área no momento.</p>
               )}
               <div className="space-y-2">
                 {unpositioned.map((t) => (
-                  <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5">
-                    <span className="text-sm font-medium">{t.label}</span>
+                  <div
+                    key={t.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-2.5"
+                  >
+                    <span className="text-sm font-medium text-text">{t.label}</span>
                     {areas.length === 0 ? (
-                      <span className="text-xs text-neutral-400">Crie uma área primeiro</span>
+                      <span className="text-xs text-text-muted">Crie uma área primeiro</span>
                     ) : (
                       <div className="flex flex-wrap gap-1">
                         {areas.map((area) => (
                           <button
                             key={area.id}
                             onClick={() => handlePlaceUnpositioned(t.id, area.id, unpositioned.indexOf(t))}
-                            className="rounded-full border px-2.5 py-1 text-xs text-neutral-600 hover:bg-neutral-50"
+                            className="rounded-full border border-border px-2.5 py-1 text-xs text-text-muted hover:bg-bg"
                           >
                             + {area.name}
                           </button>
@@ -323,7 +327,7 @@ export function FloorPlanCanvas({
               </div>
             </div>
           ) : (
-            <div ref={wrapperRef} className="relative h-[600px] overflow-hidden rounded-xl border bg-neutral-50">
+            <div ref={wrapperRef} className="relative h-[600px] overflow-hidden rounded-xl border border-border bg-bg">
               <TransformWrapper
                 minScale={0.3}
                 maxScale={3}
@@ -341,7 +345,7 @@ export function FloorPlanCanvas({
                     style={{
                       width: CANVAS_WIDTH,
                       height: CANVAS_HEIGHT,
-                      backgroundImage: "radial-gradient(circle, #e5e5e5 1px, transparent 1px)",
+                      backgroundImage: "radial-gradient(circle, var(--color-border) 1px, transparent 1px)",
                       backgroundSize: "24px 24px",
                     }}
                   >
