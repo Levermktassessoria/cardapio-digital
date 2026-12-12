@@ -120,14 +120,32 @@ export function AreaChart({
           <stop offset="100%" stopColor="var(--color-accent-end)" />
         </linearGradient>
 
+        {/* Marquinha vertical ligando cada rótulo de data ao ponto exato da
+            curva acima dele — sem isso, numa linha contínua, fica difícil
+            saber com certeza qual dia cada rótulo representa. */}
+        {points.map((p, i) =>
+          i % labelEvery === 0 ? (
+            <line
+              key={`tick-${p.label}-${i}`}
+              x1={coords[i].x}
+              x2={coords[i].x}
+              y1={PAD_TOP + plotHeight}
+              y2={PAD_TOP + plotHeight + 4}
+              stroke="var(--color-border-input)"
+              strokeWidth={1}
+              vectorEffect="non-scaling-stroke"
+            />
+          ) : null
+        )}
+
         {hoveredCoord && (
           <>
             <line
               x1={hoveredCoord.x}
               x2={hoveredCoord.x}
               y1={PAD_TOP}
-              y2={PAD_TOP + plotHeight}
-              stroke="var(--color-border-input)"
+              y2={height - 8}
+              stroke="var(--color-accent-end)"
               strokeWidth={1}
               strokeDasharray="4 4"
               vectorEffect="non-scaling-stroke"
@@ -144,7 +162,8 @@ export function AreaChart({
               y={height - 8}
               fontSize={11}
               textAnchor="middle"
-              fill="var(--color-text-muted)"
+              fontWeight={hoverIndex === i ? 700 : 400}
+              fill={hoverIndex === i ? "var(--color-accent-end)" : "var(--color-text-muted)"}
             >
               {p.label}
             </text>

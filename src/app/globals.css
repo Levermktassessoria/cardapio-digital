@@ -40,6 +40,13 @@
      em cima do nosso fundo escuro — mesmo problema de legibilidade que o
      resto do modo escuro, só que no nível do navegador, não do CSS nosso. */
   color-scheme: dark;
+  /* Muito texto solto pelo sistema (título, subtítulo, descrição, célula
+     de tabela) não tem classe de cor nenhuma — herda a cor do body
+     (--foreground), que sem isso continuava fixa em #171717 (quase preto)
+     mesmo no escuro. Era a maior causa do "não dá pra ler" relatado,
+     maior que as classes bg/text específicas cobertas abaixo. */
+  --foreground: #ffffff;
+  --background: #141110;
   --color-bg: #141110;
   --color-surface: #211b17;
   --color-sidebar: #0a0806;
