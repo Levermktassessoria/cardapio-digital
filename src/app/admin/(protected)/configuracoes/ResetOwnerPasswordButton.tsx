@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { resetOwnerPassword } from "@/lib/actions/super-admin";
+import { Button } from "@/components/ui/Button";
 
 export function ResetOwnerPasswordButton({
   restaurantId,
@@ -46,7 +47,7 @@ export function ResetOwnerPasswordButton({
     <>
       <button
         onClick={() => setOpen(true)}
-        className="rounded-lg border px-2 py-1 text-xs font-medium text-neutral-600 hover:bg-neutral-50"
+        className="rounded-lg border border-border px-2 py-1 text-xs font-medium text-text hover:bg-bg"
       >
         Redefinir senha
       </button>
@@ -56,11 +57,11 @@ export function ResetOwnerPasswordButton({
           className="fixed inset-0 z-30 flex items-center justify-center bg-black/50 p-4"
           onClick={reset}
         >
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6" onClick={(e) => e.stopPropagation()}>
-            <p className="text-sm text-neutral-900">
+          <div className="w-full max-w-sm rounded-2xl bg-surface p-6" onClick={(e) => e.stopPropagation()}>
+            <p className="text-sm text-text">
               Nova senha pro dono de <strong>{restaurantName}</strong> ({ownerEmail})
             </p>
-            <p className="mt-1 text-xs text-neutral-500">
+            <p className="mt-1 text-xs text-text-muted">
               Isso troca a senha de login dele direto — não precisa que ele lembre a senha antiga.
             </p>
             <div className="mt-3 flex gap-2">
@@ -70,32 +71,25 @@ export function ResetOwnerPasswordButton({
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Nova senha (mín. 6 caracteres)"
-                className="w-full rounded-lg border px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text"
                 autoFocus
               />
               <button
                 type="button"
                 onClick={() => setVisible((v) => !v)}
-                className="shrink-0 rounded-lg border px-3 text-sm text-neutral-600"
+                className="shrink-0 rounded-lg border border-border px-3 text-sm text-text-muted"
               >
                 {visible ? "Ocultar" : "Ver"}
               </button>
             </div>
-            {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+            {error && <p className="mt-2 text-sm text-danger">{error}</p>}
             <div className="mt-5 flex gap-2">
-              <button
-                onClick={reset}
-                className="flex-1 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700"
-              >
+              <Button variant="ghost" onClick={reset} className="flex-1">
                 Cancelar
-              </button>
-              <button
-                onClick={submit}
-                disabled={pending || newPassword.trim().length < 6}
-                className="flex-1 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-              >
+              </Button>
+              <Button onClick={submit} disabled={newPassword.trim().length < 6} loading={pending} className="flex-1">
                 {pending ? "Salvando..." : "Salvar nova senha"}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { setRestaurantLimits } from "@/lib/actions/super-admin";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
 
 export function RestaurantLimitsForm({
   restaurantId,
@@ -35,7 +37,7 @@ export function RestaurantLimitsForm({
     <>
       <button
         onClick={() => setOpen(true)}
-        className="rounded-lg border px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+        className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text hover:bg-bg"
       >
         Limites de IA
       </button>
@@ -45,51 +47,38 @@ export function RestaurantLimitsForm({
           className="fixed inset-0 z-30 flex items-center justify-center bg-black/50 p-4"
           onClick={() => setOpen(false)}
         >
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6" onClick={(e) => e.stopPropagation()}>
-            <p className="text-sm font-semibold text-neutral-900">Limites de IA — {restaurantName}</p>
-            <p className="mt-1 text-xs text-neutral-500">
+          <div className="w-full max-w-sm rounded-2xl bg-surface p-6" onClick={(e) => e.stopPropagation()}>
+            <p className="text-sm font-semibold text-text">Limites de IA — {restaurantName}</p>
+            <p className="mt-1 text-xs text-text-muted">
               Protege o custo da chave de IA compartilhada — sobrescreve só este restaurante.
             </p>
 
             <div className="mt-4 space-y-3">
-              <div>
-                <label className="mb-1 block text-xs text-neutral-600">Importações de PDF por mês</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={pdfLimit}
-                  onChange={(e) => setPdfLimit(e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-neutral-600">Atualizações de idioma por mês</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={langLimit}
-                  onChange={(e) => setLangLimit(e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </div>
+              <Input
+                label="Importações de PDF por mês"
+                type="number"
+                min={0}
+                value={pdfLimit}
+                onChange={(e) => setPdfLimit(e.target.value)}
+              />
+              <Input
+                label="Atualizações de idioma por mês"
+                type="number"
+                min={0}
+                value={langLimit}
+                onChange={(e) => setLangLimit(e.target.value)}
+              />
             </div>
 
-            {saved && <p className="mt-2 text-xs text-green-700">Salvo!</p>}
+            {saved && <p className="mt-2 text-xs text-success">Salvo!</p>}
 
             <div className="mt-5 flex gap-2">
-              <button
-                onClick={() => setOpen(false)}
-                className="flex-1 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700"
-              >
+              <Button variant="ghost" onClick={() => setOpen(false)} className="flex-1">
                 Fechar
-              </button>
-              <button
-                onClick={save}
-                disabled={pending}
-                className="flex-1 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-              >
+              </Button>
+              <Button onClick={save} loading={pending} className="flex-1">
                 {pending ? "Salvando..." : "Salvar"}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
