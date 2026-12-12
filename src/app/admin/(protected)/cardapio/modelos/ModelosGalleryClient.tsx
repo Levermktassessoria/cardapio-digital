@@ -9,6 +9,8 @@ import { headingFontClassName } from "@/lib/fonts";
 import { PhoneMockup } from "@/components/PhoneMockup";
 import { MenuView, type Category, type FeaturedGroupView } from "@/app/r/[slug]/m/[tableCode]/MenuView";
 import { resolveTheme } from "@/lib/theme-resolve";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
 
 // resolveTheme() é puro (sem Prisma), por isso dá pra importar aqui direto
 // — sem precisar duplicar a conversão como antes. Sem tema sazonal ainda
@@ -47,7 +49,7 @@ function ThemeCard({
   pending: boolean;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border bg-white">
+    <div className="overflow-hidden rounded-xl border border-border bg-surface">
       <button
         onClick={onPreview}
         className="flex h-28 w-full items-center justify-center p-3"
@@ -62,30 +64,26 @@ function ThemeCard({
       </button>
       <div className="flex items-center justify-between gap-2 p-3">
         <div>
-          <p className="text-sm font-medium text-neutral-900">{theme.name}</p>
-          {isActive && <p className="text-xs text-green-700">Ativo no cardápio agora</p>}
+          <p className="text-sm font-medium text-text">{theme.name}</p>
+          {isActive && <p className="text-xs text-success">Ativo no cardápio agora</p>}
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-          <button onClick={onPreview} className="text-xs text-neutral-500 underline">
+          <button onClick={onPreview} className="text-xs text-text-muted underline">
             Ver modelo
           </button>
           {editHref && (
-            <Link href={editHref} className="text-xs text-neutral-500 underline">
+            <Link href={editHref} className="text-xs text-text-muted underline">
               Editar
             </Link>
           )}
           {onDelete && (
-            <button onClick={onDelete} disabled={pending} className="text-xs text-red-600 disabled:opacity-60">
+            <button onClick={onDelete} disabled={pending} className="text-xs text-danger disabled:opacity-60">
               Excluir
             </button>
           )}
-          <button
-            onClick={onUse}
-            disabled={pending || isActive}
-            className="rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60"
-          >
+          <Button size="sm" onClick={onUse} disabled={pending || isActive}>
             {isActive ? "Em uso" : "Usar este modelo"}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -160,13 +158,13 @@ export function ModelosGalleryClient({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface p-4">
         <div>
-          <p className="text-sm font-medium text-neutral-900">
+          <p className="text-sm font-medium text-text">
             {activeMenuThemeId ? "Um modelo está ativo no seu cardápio." : "Nenhum modelo ativo — cardápio no visual padrão."}
           </p>
-          <p className="text-xs text-neutral-500">
-            Clique na imagem do modelo pra ver como fica antes de usar. Escolher “Usar este modelo” substitui o visual
+          <p className="text-xs text-text-muted">
+            Clique na imagem do modelo pra ver como fica antes de usar. Escolher &quot;Usar este modelo&quot; substitui o visual
             sem mexer nos pratos, preços ou categorias.
           </p>
         </div>
@@ -174,7 +172,7 @@ export function ModelosGalleryClient({
           <button
             onClick={handleDeactivate}
             disabled={pendingId === "deactivate"}
-            className="shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium text-neutral-700 disabled:opacity-60"
+            className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text disabled:opacity-60"
           >
             Voltar pro padrão (sem tema)
           </button>
@@ -182,7 +180,7 @@ export function ModelosGalleryClient({
       </div>
 
       <div>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-500">Modelos de layout</h2>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-text-muted">Modelos de layout</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {layoutPresets.map((theme) => (
             <ThemeCard
@@ -198,7 +196,7 @@ export function ModelosGalleryClient({
       </div>
 
       <div>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-text-muted">
           Modelos prontos (sazonais)
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -216,7 +214,7 @@ export function ModelosGalleryClient({
       </div>
 
       <div>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-500">Meus modelos</h2>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-text-muted">Meus modelos</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {own.map((theme) => (
             <ThemeCard
@@ -230,24 +228,19 @@ export function ModelosGalleryClient({
               editHref={`/admin/cardapio/modelos/${theme.id}`}
             />
           ))}
-          <div className="flex flex-col justify-center gap-2 rounded-xl border border-dashed bg-white p-4">
-            <p className="text-sm font-medium text-neutral-700">+ Criar modelo do zero</p>
-            <input
+          <div className="flex flex-col justify-center gap-2 rounded-xl border border-dashed border-border bg-surface p-4">
+            <p className="text-sm font-medium text-text">+ Criar modelo do zero</p>
+            <Input
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Nome do modelo (ex: Verão, Dia dos Namorados)"
-              className="w-full rounded-lg border px-3 py-2 text-sm"
             />
-            <button
-              onClick={handleCreateBlank}
-              disabled={creating || !newName.trim()}
-              className="rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
-            >
+            <Button onClick={handleCreateBlank} disabled={!newName.trim()} loading={creating}>
               {creating ? "Criando..." : "Criar e editar"}
-            </button>
+            </Button>
           </div>
           {own.length === 0 && (
-            <p className="text-xs text-neutral-400 sm:col-span-2 lg:col-span-1">
+            <p className="text-xs text-text-muted sm:col-span-2 lg:col-span-1">
               Ainda sem modelos próprios — use um modelo pronto acima (ele vira uma cópia sua, editável) ou crie um do
               zero.
             </p>
@@ -260,10 +253,10 @@ export function ModelosGalleryClient({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
           onClick={() => setPreviewTheme(null)}
         >
-          <div className="max-h-[95vh] overflow-y-auto rounded-2xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[95vh] overflow-y-auto rounded-2xl bg-surface p-5" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between gap-3">
-              <p className="font-medium text-neutral-900">{previewTheme.name}</p>
-              <button onClick={() => setPreviewTheme(null)} className="text-neutral-500">
+              <p className="font-medium text-text">{previewTheme.name}</p>
+              <button onClick={() => setPreviewTheme(null)} className="text-text-muted">
                 ✕
               </button>
             </div>
@@ -285,17 +278,17 @@ export function ModelosGalleryClient({
                 openingHoursText={restaurant.openingHoursText}
               />
             </PhoneMockup>
-            <button
+            <Button
               onClick={() => handleUse(previewTheme.id)}
               disabled={pendingId === previewTheme.id || previewTheme.id === activeMenuThemeId}
-              className="mt-4 w-full rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+              className="mt-4 w-full"
             >
               {previewTheme.id === activeMenuThemeId ? "Já em uso" : "Usar este modelo"}
-            </button>
+            </Button>
             {!previewTheme.isPreset && (
               <Link
                 href={`/admin/cardapio/modelos/${previewTheme.id}`}
-                className="mt-2 block w-full rounded-lg border px-4 py-2 text-center text-sm font-medium text-neutral-700"
+                className="mt-2 block w-full rounded-lg border border-border px-4 py-2 text-center text-sm font-medium text-text"
               >
                 Editar este modelo
               </Link>
