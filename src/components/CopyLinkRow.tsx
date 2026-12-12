@@ -27,7 +27,7 @@ export function CopyLinkRow({ label, url }: { label: string; url: string }) {
       <button
         type="button"
         onClick={copy}
-        className="shrink-0 rounded-lg border px-2 py-0.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+        className="shrink-0 rounded-lg border border-border px-2 py-0.5 text-xs font-medium text-text hover:bg-bg"
       >
         {copied ? "Copiado!" : "Copiar"}
       </button>

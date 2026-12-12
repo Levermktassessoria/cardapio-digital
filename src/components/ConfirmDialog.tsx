@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/Button";
+
 // Substitui window.confirm()/alert() — o diálogo nativo do navegador tem
 // cara de permissão do sistema, não de parte do produto. Uso: const
 // [confirming, setConfirming] = useState<{message, onConfirm} | null>(null);
@@ -28,29 +30,25 @@ export function ConfirmDialog({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl"
+        className="w-full max-w-sm rounded-xl bg-surface p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {request.title && <h3 className="mb-1.5 text-sm font-semibold text-neutral-900">{request.title}</h3>}
-        <p className="text-sm text-neutral-600">{request.message}</p>
+        {request.title && <h3 className="mb-1.5 text-sm font-semibold text-text">{request.title}</h3>}
+        <p className="text-sm text-text-muted">{request.message}</p>
         <div className="mt-4 flex justify-end gap-2">
-          <button
-            onClick={onClose}
-            className="touch-manipulation rounded-lg border px-3 py-1.5 text-sm text-neutral-600 hover:bg-neutral-50"
-          >
+          <Button variant="ghost" size="sm" onClick={onClose}>
             Cancelar
-          </button>
-          <button
+          </Button>
+          <Button
+            variant={request.danger ? "danger" : "primary"}
+            size="sm"
             onClick={async () => {
               await request.onConfirm();
               onClose();
             }}
-            className={`touch-manipulation rounded-lg px-3 py-1.5 text-sm font-medium text-white ${
-              request.danger ? "bg-red-600 hover:bg-red-700" : "bg-neutral-900 hover:bg-neutral-800"
-            }`}
           >
             {request.confirmLabel ?? "Confirmar"}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
