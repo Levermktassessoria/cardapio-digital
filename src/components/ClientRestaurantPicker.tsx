@@ -48,31 +48,31 @@ export function ClientRestaurantPicker({ currentRestaurantName }: { currentResta
       <button
         onClick={() => setOpen((v) => !v)}
         disabled={pending}
-        className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm text-neutral-700 hover:bg-neutral-50 disabled:opacity-60"
+        className="flex items-center gap-1.5 rounded-full border border-border-input bg-surface px-3 py-1.5 text-sm text-text hover:bg-bg disabled:opacity-60"
       >
         🔍 {currentRestaurantName ?? "Todos os clientes"}
-        <span className="text-neutral-400">▾</span>
+        <span className="text-text-muted">▾</span>
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-20 mt-1 w-72 rounded-xl border bg-white p-2 shadow-lg">
+        <div className="absolute left-0 top-full z-20 mt-1 w-72 rounded-xl border border-border bg-surface p-2 shadow-pop">
           <input
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar cliente..."
-            className="mb-2 w-full rounded-lg border px-2 py-1.5 text-sm text-neutral-900"
+            className="mb-2 w-full rounded-full border border-border-input bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-accent-end"
           />
           <button
             onClick={() => select(null)}
-            className="mb-1 block w-full rounded-lg px-2 py-1.5 text-left text-sm font-medium text-neutral-700 hover:bg-neutral-100"
+            className="mb-1 block w-full rounded-lg px-2 py-1.5 text-left text-sm font-medium text-text hover:bg-bg"
           >
             Todos os clientes
           </button>
           <div className="max-h-72 overflow-y-auto">
-            {clients === null && <p className="px-2 py-1.5 text-xs text-neutral-400">Carregando...</p>}
+            {clients === null && <p className="px-2 py-1.5 text-xs text-text-muted">Carregando...</p>}
             {clients !== null && filtered.length === 0 && (
-              <p className="px-2 py-1.5 text-xs text-neutral-400">Nenhum cliente encontrado.</p>
+              <p className="px-2 py-1.5 text-xs text-text-muted">Nenhum cliente encontrado.</p>
             )}
             {filtered.map((client) => {
               const hasMultiple = client.restaurants.length > 1;
@@ -85,18 +85,18 @@ export function ClientRestaurantPicker({ currentRestaurantName }: { currentResta
                         ? setExpandedClientId(expanded ? null : client.id)
                         : select(client.restaurants[0]?.id ?? null)
                     }
-                    className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm text-neutral-900 hover:bg-neutral-100"
+                    className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm text-text hover:bg-bg"
                   >
                     <span>{client.name}</span>
-                    {hasMultiple && <span className="text-xs text-neutral-400">{expanded ? "▴" : "▸"}</span>}
+                    {hasMultiple && <span className="text-xs text-text-muted">{expanded ? "▴" : "▸"}</span>}
                   </button>
                   {hasMultiple && expanded && (
-                    <div className="ml-3 border-l pl-2">
+                    <div className="ml-3 border-l border-border pl-2">
                       {client.restaurants.map((r) => (
                         <button
                           key={r.id}
                           onClick={() => select(r.id)}
-                          className="block w-full rounded-lg px-2 py-1.5 text-left text-xs text-neutral-700 hover:bg-neutral-100"
+                          className="block w-full rounded-lg px-2 py-1.5 text-left text-xs text-text-muted hover:bg-bg"
                         >
                           {r.name}
                         </button>

@@ -79,7 +79,7 @@ export default async function PedidosPage({
           Visão agregada de todos os clientes — busque um cliente no topo pra ver só o dele.
         </p>
       )}
-      <DateRangeFilter brandColor={brandColor} />
+      <DateRangeFilter />
       <StatusFilterChips brandColor={brandColor} />
 
       <div className="space-y-2">

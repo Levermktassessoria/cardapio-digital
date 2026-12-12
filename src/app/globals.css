@@ -6,12 +6,126 @@
   --background: #ffffff;
   --foreground: #171717;
   color-scheme: light;
+
+  /* Design system do admin — ver replica/design/tokens.json. Papéis, não
+     cores soltas: cada um sempre quer dizer a mesma coisa em qualquer tela
+     (bg = fundo da página, surface = fundo de card, etc.), só o VALOR troca
+     entre claro/escuro abaixo. */
+  --color-bg: #fafafa;
+  --color-surface: #ffffff;
+  --color-sidebar: #171717;
+  --color-sidebar-text: #ffffff;
+  --color-sidebar-text-muted: #a3a3a3;
+  --color-border: #e5e5e5;
+  --color-border-input: #8c8c8c;
+  --color-text: #171717;
+  --color-text-muted: #737373;
+  --color-accent-start: #964812;
+  --color-accent-end: #ff9843;
+  --color-on-accent: #ffffff;
+  --color-danger: #c92a2a;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+}
+
+/* Modo escuro — mesmos papéis, valores diferentes. A sidebar fica sempre
+   escura nos dois modos de propósito (pedido explícito); o resto do admin
+   segue o toggle. Todo texto aqui é branco/quase-branco, então toda
+   superfície que recebe texto (surface, busca, inputs) também precisa ficar
+   escura — uma barra de busca clara com texto branco digitado dentro dela
+   ficaria ilegível. */
+.dark {
+  /* Sem isso, inputs nativos (ícone/popup do seletor de data, scrollbar)
+     continuam assumindo fundo claro e ficam com ícones escuros invisíveis
+     em cima do nosso fundo escuro — mesmo problema de legibilidade que o
+     resto do modo escuro, só que no nível do navegador, não do CSS nosso. */
+  color-scheme: dark;
+  /* Muito texto solto pelo sistema (título, subtítulo, descrição, célula
+     de tabela) não tem classe de cor nenhuma — herda a cor do body
+     (--foreground), que sem isso continuava fixa em #171717 (quase preto)
+     mesmo no escuro. Era a maior causa do "não dá pra ler" relatado,
+     maior que as classes bg/text específicas cobertas abaixo. */
+  --foreground: #ffffff;
+  --background: #141110;
+  --color-bg: #141110;
+  --color-surface: #211b17;
+  --color-sidebar: #0a0806;
+  --color-sidebar-text: #ffffff;
+  --color-sidebar-text-muted: #b8b2ac;
+  --color-border: #35302b;
+  --color-border-input: #6b6259;
+  --color-text: #ffffff;
+  --color-text-muted: #c7c0b8;
+  --color-accent-start: #964812;
+  --color-accent-end: #ff9843;
+  --color-on-accent: #ffffff;
+  --color-danger: #ff6b6b;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Camada de segurança do modo escuro — várias telas do admin (Mesas,
+   Cardápio, Pedidos, Configurações, Equipe...) ainda não foram migradas
+   pro design system de tokens (ver replica/design/) e usam classes claras
+   fixas do Tailwind (bg-white, text-neutral-900, a `border` padrão...).
+   Sem isso, qualquer card dessas telas aparece branco com texto escuro
+   quase invisível em cima do fundo escuro assim que o usuário troca de
+   tema — exatamente o bug relatado. Resolve na raiz pra NENHUMA tela
+   quebrar, sem precisar reescrever as ~75 telas agora; conforme cada uma
+   for migrada pros tokens de verdade, essas regras simplesmente deixam de
+   bater nela (nenhuma classe antiga = nenhum override aplicado). */
+.dark .bg-white,
+.dark .hover\:bg-white:hover {
+  background-color: var(--color-surface) !important;
+}
+.dark .bg-neutral-50,
+.dark .hover\:bg-neutral-50:hover,
+.dark .bg-neutral-100,
+.dark .hover\:bg-neutral-100:hover {
+  background-color: var(--color-bg) !important;
+}
+.dark .bg-neutral-200 {
+  background-color: var(--color-border) !important;
+}
+.dark .text-black,
+.dark .text-neutral-900,
+.dark .text-neutral-800,
+.dark .text-neutral-700,
+.dark .text-neutral-600,
+.dark .hover\:text-neutral-900:hover,
+.dark .hover\:text-neutral-600:hover {
+  color: var(--color-text) !important;
+}
+.dark .text-neutral-500 {
+  color: var(--color-text-muted) !important;
+}
+.dark .border,
+.dark .border-neutral-100,
+.dark .border-neutral-200,
+.dark .border-neutral-300,
+.dark .divide-y > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--color-border) !important;
+}
+.dark .border-neutral-900 {
+  border-color: var(--color-border-input) !important;
+}
+
+/* Botão/pill primário sempre usa o gradiente de marca — nunca uma cor
+   sólida. A ponta clara (#ff9843) sozinha não dá contraste suficiente pra
+   texto branco (medido: 2.14:1, abaixo do mínimo de 3:1); como o hex da
+   marca é fixo, a saída é reforçar o texto em vez de mudar a cor — peso
+   700 + uma sombra escura sutil, nunca remover isso de um botão primário. */
+.bg-accent-gradient {
+  background-image: linear-gradient(135deg, var(--color-accent-start), var(--color-accent-end));
+}
+.text-shadow-accent {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* Sem isso, arrastar o dedo numa área sem nada pra rolar (ex.: um card de

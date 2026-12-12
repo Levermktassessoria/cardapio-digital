@@ -29,12 +29,10 @@ export function StatusFilterChips({ brandColor }: { brandColor: string }) {
         <button
           key={opt.value}
           onClick={() => setStatus(opt.value)}
-          className="rounded-full border px-3 py-1.5 text-sm font-medium"
-          style={
-            current === opt.value
-              ? { backgroundColor: brandColor, borderColor: brandColor, color: "white" }
-              : { borderColor: "#e5e5e5", color: "#525252" }
-          }
+          className={`rounded-full border px-3 py-1.5 text-sm font-medium ${
+            current === opt.value ? "" : "border-border text-text-muted"
+          }`}
+          style={current === opt.value ? { backgroundColor: brandColor, borderColor: brandColor, color: "white" } : undefined}
         >
           {opt.label}
         </button>
