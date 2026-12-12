@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { getCustomerWithOrders } from "@/lib/actions/customers";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
+import { Card } from "@/components/ui/Card";
 import { formatCents } from "@/lib/money";
 
 export default async function ClienteDetailPage({ params }: { params: { id: string } }) {
@@ -15,28 +16,28 @@ export default async function ClienteDetailPage({ params }: { params: { id: stri
 
   return (
     <div className="max-w-2xl space-y-4">
-      <Link href="/admin/encomendas/clientes" className="text-sm text-neutral-500 hover:underline">
+      <Link href="/admin/encomendas/clientes" className="text-sm text-text-muted hover:underline">
         ← Base de clientes
       </Link>
 
-      <div className="rounded-xl border bg-white p-4">
-        <h1 className="text-lg font-semibold text-neutral-900">{customer.name}</h1>
-        <p className="text-sm text-neutral-600">{customer.phone}</p>
-        <p className="text-sm text-neutral-600">{customer.email}</p>
-      </div>
+      <Card>
+        <h1 className="text-lg font-semibold text-text">{customer.name}</h1>
+        <p className="text-sm text-text-muted">{customer.phone}</p>
+        <p className="text-sm text-text-muted">{customer.email}</p>
+      </Card>
 
       <div>
-        <h2 className="mb-2 text-sm font-medium text-neutral-700">Histórico de pedidos</h2>
+        <h2 className="mb-2 text-sm font-medium text-text">Histórico de pedidos</h2>
         {customer.orders.length === 0 ? (
-          <p className="rounded-xl border bg-white px-4 py-6 text-center text-sm text-neutral-400">
+          <p className="rounded-xl border border-border bg-surface px-4 py-6 text-center text-sm text-text-muted">
             Sem pedidos ainda.
           </p>
         ) : (
           <div className="space-y-2">
             {customer.orders.map((order) => (
-              <div key={order.id} className="rounded-xl border bg-white p-3">
+              <Card key={order.id} padding="sm">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm text-neutral-500">
+                  <span className="text-sm text-text-muted">
                     {order.createdAt.toLocaleString("pt-PT", {
                       day: "2-digit",
                       month: "2-digit",
@@ -45,16 +46,16 @@ export default async function ClienteDetailPage({ params }: { params: { id: stri
                       minute: "2-digit",
                     })}
                   </span>
-                  <span className="text-sm font-medium text-neutral-900">{formatCents(order.totalCents)}</span>
+                  <span className="text-sm font-medium text-text">{formatCents(order.totalCents)}</span>
                 </div>
-                <ul className="mt-1 text-sm text-neutral-700">
+                <ul className="mt-1 text-sm text-text">
                   {order.items.map((item) => (
                     <li key={item.id}>
                       {item.quantity}x {item.nameSnapshot}
                     </li>
                   ))}
                 </ul>
-              </div>
+              </Card>
             ))}
           </div>
         )}
