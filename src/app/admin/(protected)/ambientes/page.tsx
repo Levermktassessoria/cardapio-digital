@@ -15,16 +15,16 @@ export default async function AmbientesPage() {
 
   return (
     <div className="max-w-2xl space-y-4">
-      <p className="text-sm text-neutral-500">
+      <p className="text-sm text-text-muted">
         Cada ambiente ganha sua própria tela de pedidos (cozinha, balcão, bar...) e aparece no menu
         lateral. Ao criar um prato no cardápio, você escolhe pra qual ambiente ele vai.
       </p>
       <AmbientesForm />
-      <div className="divide-y rounded-xl border bg-white">
+      <div className="divide-y divide-border rounded-lg border border-border bg-surface">
         {environments.map((env) => (
           <div key={env.id} className="flex items-center justify-between gap-2 p-4">
             <div>
-              <p className="font-medium text-neutral-900">{env.name}</p>
+              <p className="font-medium text-text">{env.name}</p>
               <a
                 href={`/r/${restaurantSlug}/${env.slug}`}
                 target="_blank"
@@ -33,7 +33,7 @@ export default async function AmbientesPage() {
               >
                 {siteUrl}/r/{restaurantSlug}/{env.slug}
               </a>
-              <p className="text-xs text-neutral-400">{env._count.items} prato(s) usando este ambiente</p>
+              <p className="text-xs text-text-muted">{env._count.items} prato(s) usando este ambiente</p>
             </div>
             <DeleteEnvironmentButton environmentId={env.id} />
           </div>

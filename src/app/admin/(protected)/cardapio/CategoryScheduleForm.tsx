@@ -33,30 +33,30 @@ export function CategoryScheduleForm({
   }
 
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+    <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-text-muted">
       <span>Mostrar primeiro das</span>
       <input
         type="time"
         value={start}
         onChange={(e) => setStart(e.target.value)}
-        className="rounded border px-2 py-1"
+        className="rounded border border-border-input bg-surface px-2 py-1 text-text"
       />
       <span>às</span>
       <input
         type="time"
         value={end}
         onChange={(e) => setEnd(e.target.value)}
-        className="rounded border px-2 py-1"
+        className="rounded border border-border-input bg-surface px-2 py-1 text-text"
       />
-      <button onClick={save} disabled={pending} className="rounded border px-2 py-1 font-medium text-neutral-700 disabled:opacity-50">
+      <button onClick={save} disabled={pending} className="rounded border border-border px-2 py-1 font-medium text-text disabled:opacity-50">
         Salvar horário
       </button>
       {(start || end) && (
-        <button onClick={clear} disabled={pending} className="text-neutral-400 underline disabled:opacity-50">
+        <button onClick={clear} disabled={pending} className="text-text-muted underline disabled:opacity-50">
           Limpar
         </button>
       )}
-      {saved && <span className="text-green-700">Salvo!</span>}
+      {saved && <span className="text-success">Salvo!</span>}
     </div>
   );
 }

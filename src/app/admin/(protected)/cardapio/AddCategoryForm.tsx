@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import { createCategory } from "@/lib/actions/menu";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
 
 export function AddCategoryForm() {
   const [name, setName] = useState("");
@@ -19,20 +21,17 @@ export function AddCategoryForm() {
   }
 
   return (
-    <form onSubmit={submit} className="flex gap-2 rounded-xl border bg-white p-4">
-      <input
+    <form onSubmit={submit} className="flex gap-2 rounded-xl border border-border bg-surface p-4">
+      <Input
         ref={inputRef}
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="Nova categoria (ex: Petiscos)"
-        className="flex-1 rounded-lg border px-3 py-2 text-sm"
+        className="flex-1"
       />
-      <button
-        disabled={pending}
-        className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-      >
+      <Button type="submit" loading={pending}>
         Adicionar
-      </button>
+      </Button>
     </form>
   );
 }

@@ -8,6 +8,8 @@ import {
   deleteRodizioTier,
 } from "@/lib/actions/menus";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
 
 type TierRow = { id: string; name: string };
 
@@ -86,16 +88,16 @@ export function RodizioSettingsClient({
 
   return (
     <div className="max-w-lg space-y-6">
-      <div className="rounded-xl border bg-white p-4">
+      <div className="rounded-xl border border-border bg-surface p-4">
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
             checked={enabled}
             onChange={(e) => (e.target.checked ? askEnable() : disable())}
           />
-          <span className="text-sm font-medium text-neutral-900">Ativar Rodízio Japonês</span>
+          <span className="text-sm font-medium text-text">Ativar Rodízio Japonês</span>
         </label>
-        <p className="mt-1 text-xs text-neutral-500">
+        <p className="mt-1 text-xs text-text-muted">
           Desligar não apaga nada — só esconde a criação de novos níveis e impede que o produto de
           entrada libere o cardápio de peças.
         </p>
@@ -104,19 +106,19 @@ export function RodizioSettingsClient({
       {enabled && (
         <>
           <div className="space-y-2">
-            <h2 className="text-sm font-semibold text-neutral-900">Níveis de rodízio</h2>
+            <h2 className="text-sm font-semibold text-text">Níveis de rodízio</h2>
             {tiers.length === 0 && (
-              <p className="text-sm text-neutral-500">Nenhum nível criado ainda.</p>
+              <p className="text-sm text-text-muted">Nenhum nível criado ainda.</p>
             )}
             {tiers.map((tier) => (
-              <div key={tier.id} className="flex items-center justify-between rounded-lg border bg-white p-3">
-                <a href={`/admin/cardapio/rodizio/${tier.id}`} className="text-sm font-medium text-neutral-900 hover:underline">
+              <div key={tier.id} className="flex items-center justify-between rounded-lg border border-border bg-surface p-3">
+                <a href={`/admin/cardapio/rodizio/${tier.id}`} className="text-sm font-medium text-text hover:underline">
                   {tier.name}
                 </a>
                 <button
                   onClick={() => removeTier(tier.id)}
                   disabled={deletingId === tier.id}
-                  className="text-xs text-red-600 hover:underline disabled:opacity-60"
+                  className="text-xs text-danger hover:underline disabled:opacity-60"
                 >
                   {deletingId === tier.id ? "Apagando..." : "Apagar"}
                 </button>
@@ -124,27 +126,21 @@ export function RodizioSettingsClient({
             ))}
           </div>
 
-          <form onSubmit={askCreateTier} className="space-y-3 rounded-xl border bg-white p-4">
-            <div>
-              <label className="mb-1 block text-sm text-neutral-600">Novo nível</label>
-              <input
-                value={newTierName}
-                onChange={(e) => setNewTierName(e.target.value)}
-                placeholder="ex: Rodízio Premium"
-                className="w-full rounded-lg border px-3 py-2 text-sm"
-              />
-            </div>
-            <button
-              disabled={pending}
-              className="w-full rounded-lg bg-neutral-900 py-2.5 text-sm font-medium text-white disabled:opacity-60"
-            >
+          <form onSubmit={askCreateTier} className="space-y-3 rounded-xl border border-border bg-surface p-4">
+            <Input
+              label="Novo nível"
+              value={newTierName}
+              onChange={(e) => setNewTierName(e.target.value)}
+              placeholder="ex: Rodízio Premium"
+            />
+            <Button type="submit" loading={pending} className="w-full">
               {pending ? "Criando..." : "Criar nível"}
-            </button>
+            </Button>
           </form>
         </>
       )}
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
       <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
     </div>
   );

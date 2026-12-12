@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { deleteTable, updateTableShape, getTableSessionOrders, type TableSessionOrderView } from "@/lib/actions/tables";
 import { formatCents } from "@/lib/money";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
+import { FilterPill } from "@/components/ui/FilterPill";
 import { tableVisualState } from "./TableMarker";
 import type { TableRow } from "./FloorPlanCanvas";
 
@@ -132,43 +133,43 @@ export function TableDetailModal({
     <>
       <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
         <div
-          className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl"
+          className="w-full max-w-sm rounded-xl bg-surface p-5 shadow-xl"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-start justify-between">
             <div>
-              <h3 className="text-base font-semibold text-neutral-900">{table.label}</h3>
+              <h3 className="text-base font-semibold text-text">{table.label}</h3>
               <p className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${visual.cardClass}`}>
                 {visual.label}
               </p>
             </div>
-            <button onClick={onClose} className="touch-manipulation text-neutral-400 hover:text-neutral-600">
+            <button onClick={onClose} className="touch-manipulation text-text-muted hover:text-text">
               ✕
             </button>
           </div>
 
           {table.sessionStatus === "ABERTA" && (
-            <div className="mt-3 rounded-lg border bg-neutral-50 p-3">
-              <p className="mb-1.5 text-xs font-medium text-neutral-500">Pedidos desta sessão</p>
-              {sessionOrders === null && <p className="text-xs text-neutral-400">Carregando...</p>}
+            <div className="mt-3 rounded-lg border border-border bg-bg p-3">
+              <p className="mb-1.5 text-xs font-medium text-text-muted">Pedidos desta sessão</p>
+              {sessionOrders === null && <p className="text-xs text-text-muted">Carregando...</p>}
               {sessionOrders !== null && sessionOrders.length === 0 && (
-                <p className="text-xs text-neutral-400">Nenhum pedido ainda.</p>
+                <p className="text-xs text-text-muted">Nenhum pedido ainda.</p>
               )}
               {sessionOrders !== null && sessionOrders.length > 0 && (
                 <>
                   <ul className="space-y-1">
                     {sessionOrders.flatMap((order) =>
                       order.items.map((item) => (
-                        <li key={item.id} className="flex items-center justify-between text-sm text-neutral-700">
+                        <li key={item.id} className="flex items-center justify-between text-sm text-text">
                           <span>
                             {item.quantity}x {item.nameSnapshot}
                           </span>
-                          <span className="text-xs text-neutral-400">{ORDER_STATUS_LABEL[order.status] ?? order.status}</span>
+                          <span className="text-xs text-text-muted">{ORDER_STATUS_LABEL[order.status] ?? order.status}</span>
                         </li>
                       ))
                     )}
                   </ul>
-                  <div className="mt-2 flex items-center justify-between border-t pt-2 text-sm font-semibold text-neutral-900">
+                  <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-sm font-semibold text-text">
                     <span>Total</span>
                     <span>{formatCents(sessionTotalCents)}</span>
                   </div>
@@ -178,7 +179,7 @@ export function TableDetailModal({
           )}
 
           {releaseError && (
-            <p className="mt-3 rounded-lg bg-red-50 p-2 text-xs text-red-700">{releaseError}</p>
+            <p className="mt-3 rounded-lg bg-danger/10 p-2 text-xs text-danger">{releaseError}</p>
           )}
 
           {isPending && (
@@ -188,7 +189,7 @@ export function TableDetailModal({
                   onApproveSession(table.id);
                   onClose();
                 }}
-                className="touch-manipulation flex-1 rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700"
+                className="touch-manipulation flex-1 rounded-lg bg-success px-3 py-2 text-sm font-medium text-on-accent hover:brightness-110"
               >
                 ✓ Aprovar acesso
               </button>
@@ -197,7 +198,7 @@ export function TableDetailModal({
                   onDeclineSession(table.id);
                   onClose();
                 }}
-                className="touch-manipulation flex-1 rounded-lg border px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50"
+                className="touch-manipulation flex-1 rounded-lg border border-border px-3 py-2 text-sm font-medium text-text-muted hover:bg-bg"
               >
                 Recusar
               </button>
@@ -205,21 +206,21 @@ export function TableDetailModal({
           )}
 
           {table.pendingRodizioOrderId && (
-            <div className="mt-4 rounded-lg bg-purple-50 p-3">
-              <p className="mb-2 text-sm text-purple-800">🍣 Mesa pediu Rodízio — aceitar e liberar?</p>
-              {rodizioError && <p className="mb-2 text-xs text-red-600">{rodizioError}</p>}
+            <div className="mt-4 rounded-lg bg-purple-50 p-3 dark:bg-purple-950">
+              <p className="mb-2 text-sm text-purple-800 dark:text-purple-300">🍣 Mesa pediu Rodízio — aceitar e liberar?</p>
+              {rodizioError && <p className="mb-2 text-xs text-danger">{rodizioError}</p>}
               <div className="flex gap-2">
                 <button
                   onClick={handleAcceptRodizio}
                   disabled={rodizioPending}
-                  className="touch-manipulation flex-1 rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-60"
+                  className="touch-manipulation flex-1 rounded-lg bg-success px-3 py-2 text-sm font-medium text-on-accent hover:brightness-110 disabled:opacity-60"
                 >
                   ✓ Aceitar
                 </button>
                 <button
                   onClick={handleDeclineRodizio}
                   disabled={rodizioPending}
-                  className="touch-manipulation flex-1 rounded-lg border px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50 disabled:opacity-60"
+                  className="touch-manipulation flex-1 rounded-lg border border-border px-3 py-2 text-sm font-medium text-text-muted hover:bg-bg disabled:opacity-60"
                 >
                   Recusar
                 </button>
@@ -233,10 +234,10 @@ export function TableDetailModal({
                 onResolveCall(table.code, "WAITER");
                 onClose();
               }}
-              className="touch-manipulation mt-3 flex w-full items-center justify-between rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800"
+              className="touch-manipulation mt-3 flex w-full items-center justify-between rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300"
             >
               <span>🔔 Chamando o funcionário</span>
-              <span className="font-semibold text-green-600">✓ Resolver</span>
+              <span className="font-semibold text-success">✓ Resolver</span>
             </button>
           )}
           {table.requestBillAt && (
@@ -245,44 +246,38 @@ export function TableDetailModal({
                 onResolveCall(table.code, "BILL");
                 onClose();
               }}
-              className="touch-manipulation mt-3 flex w-full items-center justify-between rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800"
+              className="touch-manipulation mt-3 flex w-full items-center justify-between rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300"
             >
               <span>🧾 Pedindo a conta</span>
-              <span className="font-semibold text-green-600">✓ Resolver</span>
+              <span className="font-semibold text-success">✓ Resolver</span>
             </button>
           )}
 
-          <div className="mt-4 space-y-2 border-t pt-4">
+          <div className="mt-4 space-y-2 border-t border-border pt-4">
             <button
               onClick={() => {
                 onStartRename(table.id);
                 onClose();
               }}
-              className="touch-manipulation block w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-neutral-100"
+              className="touch-manipulation block w-full rounded-lg px-2 py-1.5 text-left text-sm text-text hover:bg-bg"
             >
               ✏️ Renomear
             </button>
 
             <div className="flex gap-1 px-2 py-1">
-              <button
-                onClick={() => handleSetShape("ROUND")}
-                className={`touch-manipulation flex-1 rounded-lg border py-1 text-xs ${table.shape === "ROUND" ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"}`}
-              >
+              <FilterPill selected={table.shape === "ROUND"} onClick={() => handleSetShape("ROUND")} className="flex-1">
                 ⭕ Redonda
-              </button>
-              <button
-                onClick={() => handleSetShape("SQUARE")}
-                className={`touch-manipulation flex-1 rounded-lg border py-1 text-xs ${table.shape === "SQUARE" ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"}`}
-              >
+              </FilterPill>
+              <FilterPill selected={table.shape === "SQUARE"} onClick={() => handleSetShape("SQUARE")} className="flex-1">
                 ⬜ Quadrada
-              </button>
+              </FilterPill>
             </div>
 
             <a
               href={`/admin/mesas-imprimir?tableId=${table.id}`}
               target="_blank"
               rel="noreferrer"
-              className="touch-manipulation block w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-neutral-100"
+              className="touch-manipulation block w-full rounded-lg px-2 py-1.5 text-left text-sm text-text hover:bg-bg"
             >
               🖨️ Imprimir QR code
             </a>
@@ -290,7 +285,7 @@ export function TableDetailModal({
             {table.sessionStatus === "ABERTA" && (
               <button
                 onClick={handleRelease}
-                className="touch-manipulation block w-full rounded-lg px-2 py-1.5 text-left text-sm text-sky-700 hover:bg-sky-50"
+                className="touch-manipulation block w-full rounded-lg px-2 py-1.5 text-left text-sm text-sky-700 hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-sky-950"
               >
                 🔓 Liberar mesa
               </button>
@@ -298,7 +293,7 @@ export function TableDetailModal({
 
             <button
               onClick={handleDelete}
-              className="touch-manipulation block w-full rounded-lg px-2 py-1.5 text-left text-sm text-red-600 hover:bg-red-50"
+              className="touch-manipulation block w-full rounded-lg px-2 py-1.5 text-left text-sm text-danger hover:bg-danger/10"
             >
               🗑️ Remover mesa
             </button>

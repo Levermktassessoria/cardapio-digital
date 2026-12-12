@@ -22,6 +22,10 @@ import { setItemCakeBuilder } from "@/lib/actions/cake-builder";
 import { ModifierGroupsPanel } from "./ModifierGroupsPanel";
 import { MenuTagsPanel } from "./MenuTagsPanel";
 import { ItemMenusPanel } from "./ItemMenusPanel";
+import { Input } from "@/components/ui/Input";
+import { Textarea } from "@/components/ui/Textarea";
+import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 export type ProductItem = {
   id: string;
@@ -294,7 +298,6 @@ export function ProductEditDrawer({
 
   async function remove() {
     if (!current) return;
-    setConfirmingRemove(false);
     await deleteMenuItem(current.id);
     refreshAndMaybeClose(true);
   }
@@ -302,14 +305,14 @@ export function ProductEditDrawer({
   return (
     <div className="fixed inset-0 z-30 flex justify-end bg-black/40" onClick={onClose}>
       <div
-        className="flex h-full w-full max-w-md flex-col overflow-y-auto bg-white p-5"
+        className="flex h-full w-full max-w-md flex-col overflow-y-auto bg-surface p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-neutral-900">
+          <h2 className="text-lg font-semibold text-text">
             {isCreate ? "Novo prato" : "Editar produto"}
           </h2>
-          <button onClick={onClose} className="text-neutral-500">
+          <button onClick={onClose} className="text-text-muted">
             ✕
           </button>
         </div>
@@ -318,7 +321,7 @@ export function ProductEditDrawer({
           <div className="mb-4">
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-xl bg-neutral-100 text-sm font-medium text-neutral-600"
+              className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-xl bg-bg text-sm font-medium text-text-muted"
             >
               {imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -334,19 +337,19 @@ export function ProductEditDrawer({
               className="hidden"
               onChange={onFileSelected}
             />
-            {uploadError && <p className="mt-1 text-xs text-red-600">{uploadError}</p>}
+            {uploadError && <p className="mt-1 text-xs text-danger">{uploadError}</p>}
 
             <div className="mt-3 space-y-2">
               <div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => glbInputRef.current?.click()}
-                    className="rounded-lg border px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text hover:bg-bg"
                   >
                     {modelGlbUrl ? "Trocar modelo 3D (.glb)" : "Carregar modelo 3D (.glb)"}
                   </button>
                   {modelGlbUrl && (
-                    <button onClick={() => removeModel("glb")} className="text-xs text-red-600 hover:underline">
+                    <button onClick={() => removeModel("glb")} className="text-xs text-danger hover:underline">
                       Remover
                     </button>
                   )}
@@ -358,19 +361,19 @@ export function ProductEditDrawer({
                   className="hidden"
                   onChange={(e) => onModelFileSelected(e, "glb")}
                 />
-                {modelGlbError && <p className="mt-1 text-xs text-red-600">{modelGlbError}</p>}
+                {modelGlbError && <p className="mt-1 text-xs text-danger">{modelGlbError}</p>}
               </div>
 
               <div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => usdzInputRef.current?.click()}
-                    className="rounded-lg border px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text hover:bg-bg"
                   >
                     {modelUsdzUrl ? "Trocar modelo pro iPhone (.usdz)" : "Carregar modelo pro iPhone (.usdz) — opcional"}
                   </button>
                   {modelUsdzUrl && (
-                    <button onClick={() => removeModel("usdz")} className="text-xs text-red-600 hover:underline">
+                    <button onClick={() => removeModel("usdz")} className="text-xs text-danger hover:underline">
                       Remover
                     </button>
                   )}
@@ -382,61 +385,39 @@ export function ProductEditDrawer({
                   className="hidden"
                   onChange={(e) => onModelFileSelected(e, "usdz")}
                 />
-                {modelUsdzError && <p className="mt-1 text-xs text-red-600">{modelUsdzError}</p>}
+                {modelUsdzError && <p className="mt-1 text-xs text-danger">{modelUsdzError}</p>}
               </div>
             </div>
           </div>
         )}
 
         <div className="space-y-3">
+          <Input label="Nome" value={name} onChange={(e) => setName(e.target.value)} onBlur={saveBasics} />
           <div>
-            <label className="mb-1 block text-sm text-neutral-600">Nome</label>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onBlur={saveBasics}
-              className="w-full rounded-lg border px-3 py-2 text-sm"
-            />
+            <label className="mb-1 block text-sm text-text-muted">Descrição</label>
+            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} onBlur={saveBasics} rows={2} />
           </div>
-          <div>
-            <label className="mb-1 block text-sm text-neutral-600">Descrição</label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              onBlur={saveBasics}
-              rows={2}
-              className="w-full rounded-lg border px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-sm text-neutral-600">Preço (€)</label>
-            <input
-              value={priceEuros}
-              onChange={(e) => setPriceEuros(e.target.value)}
-              onBlur={saveBasics}
-              className="w-full rounded-lg border px-3 py-2 text-sm"
-            />
-          </div>
+          <Input label="Preço (€)" value={priceEuros} onChange={(e) => setPriceEuros(e.target.value)} onBlur={saveBasics} />
 
           {!isCreate && (
-            <div className="rounded-lg border p-3">
+            <div className="rounded-lg border border-border p-3">
               {!hasDiscount ? (
                 <button
                   onClick={() => setHasDiscount(true)}
-                  className="text-sm font-medium text-neutral-700"
+                  className="text-sm font-medium text-text"
                 >
                   + Desconto
                 </button>
               ) : (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-neutral-700">Desconto</span>
+                    <span className="text-sm font-medium text-text">Desconto</span>
                     <button
                       onClick={() => {
                         setHasDiscount(false);
                         saveDiscount(false, discountType, discountValue);
                       }}
-                      className="text-xs text-red-600"
+                      className="text-xs text-danger"
                     >
                       Remover desconto
                     </button>
@@ -449,17 +430,17 @@ export function ProductEditDrawer({
                         setDiscountType(t);
                         saveDiscount(true, t, discountValue);
                       }}
-                      className="rounded-lg border px-2 py-1.5 text-sm"
+                      className="rounded-lg border border-border-input bg-surface px-2 py-1.5 text-sm text-text"
                     >
                       <option value="PERCENT">%</option>
                       <option value="FIXED">€</option>
                     </select>
-                    <input
+                    <Input
                       value={discountValue}
                       onChange={(e) => setDiscountValue(e.target.value)}
                       onBlur={() => saveDiscount(true, discountType, discountValue)}
                       placeholder={discountType === "PERCENT" ? "ex: 10" : "ex: 2.00"}
-                      className="flex-1 rounded-lg border px-3 py-1.5 text-sm"
+                      className="flex-1"
                     />
                   </div>
                 </div>
@@ -468,11 +449,11 @@ export function ProductEditDrawer({
           )}
 
           <div>
-            <label className="mb-1 block text-sm text-neutral-600">Ambiente</label>
+            <label className="mb-1 block text-sm text-text-muted">Ambiente</label>
             <select
               value={environmentId}
               onChange={(e) => changeEnvironment(e.target.value)}
-              className="w-full rounded-lg border px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text"
             >
               {environments.map((env) => (
                 <option key={env.id} value={env.id}>
@@ -482,40 +463,34 @@ export function ProductEditDrawer({
             </select>
           </div>
 
-          <div>
-            <label className="mb-1 block text-sm text-neutral-600">
-              Tempo de preparo (min, 0 = bebida)
-            </label>
-            <input
-              type="number"
-              min={0}
-              value={prepTime}
-              onChange={(e) => setPrepTime(e.target.value)}
-              onBlur={savePrepTime}
-              className="w-full rounded-lg border px-3 py-2 text-sm"
-            />
-          </div>
+          <Input
+            label="Tempo de preparo (min, 0 = bebida)"
+            type="number"
+            min={0}
+            value={prepTime}
+            onChange={(e) => setPrepTime(e.target.value)}
+            onBlur={savePrepTime}
+          />
 
-          <div>
-            <label className="mb-1 block text-sm text-neutral-600">Tags (separadas por vírgula)</label>
-            <input
-              value={tags}
-              onChange={(e) => setTags(e.target.value)}
-              onBlur={saveTags}
-              placeholder="vegetariano, sem lactose..."
-              className="w-full rounded-lg border px-3 py-2 text-sm"
-            />
-          </div>
+          <Input
+            label="Tags (separadas por vírgula)"
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+            onBlur={saveTags}
+            placeholder="vegetariano, sem lactose..."
+          />
 
           {!isCreate && current && (
             <>
               <div>
-                <label className="mb-1 block text-sm text-neutral-600">Grupo de destaque</label>
+                <label className="mb-1 block text-sm text-text-muted">Grupo de destaque</label>
                 <select
                   value={current.featuredGroupId ?? ""}
                   onChange={(e) => changeFeaturedGroup(e.target.value || null)}
-                  className={`w-full rounded-lg border px-3 py-2 text-sm ${
-                    current.featuredGroupId ? "border-amber-500 text-amber-700" : "text-neutral-600"
+                  className={`w-full rounded-lg border bg-surface px-3 py-2 text-sm ${
+                    current.featuredGroupId
+                      ? "border-amber-500 text-amber-700 dark:text-amber-400"
+                      : "border-border-input text-text"
                   }`}
                 >
                   <option value="">Nenhum (não fica em destaque)</option>
@@ -529,14 +504,16 @@ export function ProductEditDrawer({
 
               {rodizioTiers.length > 0 && (
                 <div>
-                  <label className="mb-1 block text-sm text-neutral-600">
+                  <label className="mb-1 block text-sm text-text-muted">
                     Produto de entrada de um nível de rodízio
                   </label>
                   <select
                     value={rodizioTierMenuId ?? ""}
                     onChange={(e) => changeRodizioTier(e.target.value)}
-                    className={`w-full rounded-lg border px-3 py-2 text-sm ${
-                      rodizioTierMenuId ? "border-amber-500 text-amber-700" : "text-neutral-600"
+                    className={`w-full rounded-lg border bg-surface px-3 py-2 text-sm ${
+                      rodizioTierMenuId
+                        ? "border-amber-500 text-amber-700 dark:text-amber-400"
+                        : "border-border-input text-text"
                     }`}
                   >
                     <option value="">Nenhum (produto normal)</option>
@@ -546,9 +523,9 @@ export function ProductEditDrawer({
                       </option>
                     ))}
                   </select>
-                  {rodizioTierError && <p className="mt-1 text-xs text-red-600">{rodizioTierError}</p>}
+                  {rodizioTierError && <p className="mt-1 text-xs text-danger">{rodizioTierError}</p>}
                   {rodizioTierMenuId && (
-                    <p className="mt-1 text-xs text-neutral-500">
+                    <p className="mt-1 text-xs text-text-muted">
                       Ao ser pedido, libera o cardápio de peças desse nível pra mesa (depois do balcão aceitar).
                     </p>
                   )}
@@ -556,8 +533,8 @@ export function ProductEditDrawer({
               )}
 
               {allowCakeBuilderToggle && current.categoryId === cakeCategoryId && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-                  <label className="flex items-center gap-2 text-sm text-neutral-800">
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950">
+                  <label className="flex items-center gap-2 text-sm text-amber-900 dark:text-amber-200">
                     <input
                       type="checkbox"
                       checked={isCakeBuilder}
@@ -565,9 +542,9 @@ export function ProductEditDrawer({
                     />
                     Bolo personalizável (abre o construtor visual)
                   </label>
-                  {cakeBuilderError && <p className="mt-1 text-xs text-red-600">{cakeBuilderError}</p>}
+                  {cakeBuilderError && <p className="mt-1 text-xs text-danger">{cakeBuilderError}</p>}
                   {isCakeBuilder && (
-                    <p className="mt-1 text-xs text-neutral-500">
+                    <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
                       Ao tocar neste produto, o cliente abre a tela de montar o bolo (massa, recheio,
                       andares, tamanho, sabor) em vez do modal normal — configure os 5 grupos de
                       modificador em &quot;Gerir modificadores&quot;.
@@ -578,43 +555,43 @@ export function ProductEditDrawer({
 
               <button
                 onClick={toggleAvailable}
-                className="w-full rounded-lg border py-2 text-sm font-medium text-neutral-600"
+                className="w-full rounded-lg border border-border py-2 text-sm font-medium text-text"
               >
                 {current.isAvailable ? "Disponível" : "Esgotado"}
               </button>
 
               <button
                 onClick={() => setShowModifiers(true)}
-                className="flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-sm"
+                className="flex w-full items-center justify-between rounded-lg border border-border px-3 py-2.5 text-sm"
               >
-                <span className="font-medium text-neutral-700">Adicionar modificador</span>
+                <span className="font-medium text-text">Adicionar modificador</span>
                 <span className="flex items-center gap-2">
-                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-600">
+                  <span className="rounded-full bg-bg px-2 py-0.5 text-xs text-text-muted">
                     {current.modifierGroupCount}
                   </span>
-                  <span className="text-neutral-400">+</span>
+                  <span className="text-text-muted">+</span>
                 </span>
               </button>
 
               <button
                 onClick={() => setShowTags(true)}
-                className="flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-sm"
+                className="flex w-full items-center justify-between rounded-lg border border-border px-3 py-2.5 text-sm"
               >
-                <span className="font-medium text-neutral-700">Tags do prato (ex: Picante, Sugestão)</span>
-                <span className="text-neutral-400">+</span>
+                <span className="font-medium text-text">Tags do prato (ex: Picante, Sugestão)</span>
+                <span className="text-text-muted">+</span>
               </button>
 
               <button
                 onClick={() => setShowMenus(true)}
-                className="flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-sm"
+                className="flex w-full items-center justify-between rounded-lg border border-border px-3 py-2.5 text-sm"
               >
-                <span className="font-medium text-neutral-700">Cardápios (onde esse prato aparece)</span>
-                <span className="text-neutral-400">+</span>
+                <span className="font-medium text-text">Cardápios (onde esse prato aparece)</span>
+                <span className="text-text-muted">+</span>
               </button>
 
               <button
                 onClick={() => setConfirmingRemove(true)}
-                className="w-full rounded-lg border border-red-200 py-2 text-sm font-medium text-red-600"
+                className="w-full rounded-lg border border-danger/40 py-2 text-sm font-medium text-danger"
               >
                 Remover prato
               </button>
@@ -622,22 +599,18 @@ export function ProductEditDrawer({
           )}
         </div>
 
-        {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+        {error && <p className="mt-3 text-sm text-danger">{error}</p>}
 
         {isCreate && (
-          <button
-            onClick={handleCreate}
-            disabled={pending}
-            className="mt-4 w-full rounded-lg bg-neutral-900 py-2.5 text-sm font-medium text-white disabled:opacity-60"
-          >
+          <Button onClick={handleCreate} loading={pending} className="mt-4 w-full">
             {pending ? "Criando..." : "Criar prato"}
-          </button>
+          </Button>
         )}
 
         {!isCreate && (
-          <button onClick={onClose} className="mt-4 w-full rounded-lg bg-neutral-900 py-2.5 text-sm font-medium text-white">
+          <Button onClick={onClose} className="mt-4 w-full">
             Concluído
-          </button>
+          </Button>
         )}
       </div>
 
@@ -672,38 +645,14 @@ export function ProductEditDrawer({
         />
       )}
 
-      {confirmingRemove && current && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={(e) => {
-            e.stopPropagation();
-            setConfirmingRemove(false);
-          }}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl bg-white p-6 text-center"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-sm text-neutral-900">
-              Remover <strong>{current.name}</strong> do cardápio?
-            </p>
-            <div className="mt-5 flex gap-2">
-              <button
-                onClick={() => setConfirmingRemove(false)}
-                className="flex-1 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={remove}
-                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white"
-              >
-                Remover
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        request={
+          confirmingRemove && current
+            ? { message: `Remover "${current.name}" do cardápio?`, confirmLabel: "Remover", danger: true, onConfirm: remove }
+            : null
+        }
+        onClose={() => setConfirmingRemove(false)}
+      />
     </div>
   );
 }

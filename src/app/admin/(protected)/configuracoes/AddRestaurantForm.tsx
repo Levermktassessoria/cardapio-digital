@@ -15,7 +15,7 @@ export function AddRestaurantForm({ clientId }: { clientId: string }) {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="text-xs font-medium text-neutral-500 hover:text-neutral-900"
+        className="text-xs font-medium text-text-muted hover:text-text"
       >
         + Adicionar restaurante a este cliente
       </button>
@@ -45,22 +45,22 @@ export function AddRestaurantForm({ clientId }: { clientId: string }) {
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="Nome do novo restaurante"
-        className="rounded-lg border px-3 py-1.5 text-xs text-neutral-900"
+        className="rounded-lg border border-border-input bg-surface px-3 py-1.5 text-xs text-text"
       />
       <button
         disabled={pending}
-        className="rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60"
+        className="rounded-lg bg-accent-gradient px-3 py-1.5 text-xs font-bold text-on-accent text-shadow-accent disabled:opacity-60"
       >
         {pending ? "..." : "Adicionar"}
       </button>
       <button
         type="button"
         onClick={() => setOpen(false)}
-        className="text-xs text-neutral-500"
+        className="text-xs text-text-muted"
       >
         Cancelar
       </button>
-      {error && <span className="text-xs text-red-600">{error}</span>}
+      {error && <span className="text-xs text-danger">{error}</span>}
     </form>
   );
 }

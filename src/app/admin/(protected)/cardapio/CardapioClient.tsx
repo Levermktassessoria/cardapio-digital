@@ -60,7 +60,7 @@ export function CardapioClient({
         </div>
         <button
           onClick={() => setShowLibrary(true)}
-          className="shrink-0 rounded-xl border bg-white px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+          className="shrink-0 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-bg"
         >
           Gerir modificadores
         </button>
@@ -69,11 +69,11 @@ export function CardapioClient({
       <FeaturedGroupsPanel groups={featuredGroups} />
 
       {categories.length === 0 && (
-        <p className="text-sm text-neutral-500">Crie uma categoria pra começar a adicionar pratos.</p>
+        <p className="text-sm text-text-muted">Crie uma categoria pra começar a adicionar pratos.</p>
       )}
 
       {categories.map((category, index) => (
-        <div key={category.id} className="rounded-xl border bg-white p-4">
+        <div key={category.id} className="rounded-xl border border-border bg-surface p-4">
           <CategoryEditForm
             categoryId={category.id}
             name={category.name}
@@ -99,41 +99,41 @@ export function CardapioClient({
               <button
                 key={item.id}
                 onClick={() => setEditingItem(item)}
-                className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left hover:bg-neutral-50 ${
+                className={`flex w-full items-center gap-3 rounded-lg border border-border px-3 py-2 text-left hover:bg-bg ${
                   !item.isAvailable ? "opacity-60" : ""
                 }`}
               >
-                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-neutral-100">
+                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-bg">
                   {item.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
                   ) : (
-                    <span className="flex h-full w-full items-center justify-center text-lg text-neutral-300">
+                    <span className="flex h-full w-full items-center justify-center text-lg text-text-muted">
                       📷
                     </span>
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-neutral-900">
+                  <p className="truncate text-sm font-medium text-text">
                     {item.name}
                     {item.featuredGroupId && <span className="ml-1 text-amber-500">★</span>}
                   </p>
                   {item.description && (
-                    <p className="truncate text-xs text-neutral-500">{item.description}</p>
+                    <p className="truncate text-xs text-text-muted">{item.description}</p>
                   )}
                 </div>
-                <span className="shrink-0 text-sm font-medium text-neutral-700">
+                <span className="shrink-0 text-sm font-medium text-text">
                   {formatCents(item.priceCents)}
                 </span>
               </button>
             ))}
             {category.items.length === 0 && (
-              <p className="text-sm text-neutral-400">Sem pratos nesta categoria ainda.</p>
+              <p className="text-sm text-text-muted">Sem pratos nesta categoria ainda.</p>
             )}
           </div>
           <button
             onClick={() => setCreatingCategoryId(category.id)}
-            className="mt-3 w-full rounded-lg border border-dashed py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50"
+            className="mt-3 w-full rounded-lg border border-dashed border-border py-2 text-sm font-medium text-text-muted hover:bg-bg"
           >
             + Novo prato
           </button>

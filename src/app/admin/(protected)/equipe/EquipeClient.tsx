@@ -14,6 +14,9 @@ import {
   updateEmployeeCargo,
 } from "@/lib/actions/team";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
 import type { Feature } from "@/lib/session";
 
 const FEATURE_LABELS: Record<Feature, string> = {
@@ -50,8 +53,8 @@ export function EquipeClient({ cargos, employees }: { cargos: CargoView[]; emplo
   return (
     <div className="max-w-4xl space-y-8">
       <div>
-        <h1 className="text-xl font-semibold">Equipe</h1>
-        <p className="mt-1 text-sm text-neutral-500">
+        <h1 className="text-xl font-semibold text-text">Equipe</h1>
+        <p className="mt-1 text-sm text-text-muted">
           Crie cargos com permissões por funcionalidade e contas de funcionário ligadas a cada cargo.
         </p>
       </div>
@@ -110,7 +113,7 @@ function CargosSection({
 
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-semibold text-neutral-900">Cargos</h2>
+      <h2 className="text-lg font-semibold text-text">Cargos</h2>
 
       {cargos.map((cargo) => (
         <CargoCard
@@ -123,41 +126,42 @@ function CargosSection({
       ))}
 
       {cargos.length === 0 && (
-        <p className="rounded-xl border bg-white px-4 py-6 text-center text-sm text-neutral-400">
+        <p className="rounded-xl border border-border bg-surface px-4 py-6 text-center text-sm text-text-muted">
           Nenhum cargo criado ainda.
         </p>
       )}
 
       {creating ? (
-        <form onSubmit={submitCreate} className="flex items-center gap-2 rounded-xl border bg-white p-3">
-          <input
+        <form onSubmit={submitCreate} className="flex items-center gap-2 rounded-xl border border-border bg-surface p-3">
+          <Input
             autoFocus
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Nome do cargo (ex: Garçom, Gerente)"
-            className="flex-1 rounded-lg border px-3 py-1.5 text-sm"
+            className="flex-1"
           />
-          <button className="rounded-lg bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white">Criar</button>
-          <button
+          <Button size="sm">Criar</Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               setCreating(false);
               setError(null);
             }}
-            className="rounded-lg border px-3 py-1.5 text-sm text-neutral-500"
           >
             Cancelar
-          </button>
+          </Button>
         </form>
       ) : (
         <button
           onClick={() => setCreating(true)}
-          className="w-full rounded-xl border border-dashed px-3 py-2 text-sm text-neutral-500 hover:bg-neutral-50"
+          className="w-full rounded-xl border border-dashed border-border px-3 py-2 text-sm text-text-muted hover:bg-bg"
         >
           + Novo cargo
         </button>
       )}
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-danger">{error}</p>}
     </section>
   );
 }
@@ -239,36 +243,29 @@ function CargoCard({
   }
 
   return (
-    <div className="rounded-xl border bg-white">
+    <div className="rounded-xl border border-border bg-surface">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
         className="flex w-full touch-manipulation items-center justify-between gap-2 px-4 py-3 text-left"
       >
-        <span className="text-sm font-semibold text-neutral-900">{savedName}</span>
+        <span className="text-sm font-semibold text-text">{savedName}</span>
         <span className="flex items-center gap-3">
-          <span className="text-xs text-neutral-400">
+          <span className="text-xs text-text-muted">
             {cargo.employeeCount} funcionário{cargo.employeeCount !== 1 ? "s" : ""}
           </span>
-          <span className={`text-neutral-400 transition-transform ${expanded ? "rotate-180" : ""}`}>▾</span>
+          <span className={`text-text-muted transition-transform ${expanded ? "rotate-180" : ""}`}>▾</span>
         </span>
       </button>
 
       {expanded && (
-        <div className="space-y-3 border-t px-4 py-3">
-          <div>
-            <label className="mb-1 block text-xs text-neutral-500">Nome do cargo</label>
-            <input
-              value={nameValue}
-              onChange={(e) => setNameValue(e.target.value)}
-              className="w-full rounded-lg border px-2.5 py-1.5 text-sm"
-            />
-          </div>
+        <div className="space-y-3 border-t border-border px-4 py-3">
+          <Input label="Nome do cargo" value={nameValue} onChange={(e) => setNameValue(e.target.value)} />
 
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b text-left text-neutral-500">
+                <tr className="border-b border-border text-left text-text-muted">
                   <th className="py-1.5 font-medium">Funcionalidade</th>
                   <th className="w-20 py-1.5 text-center font-medium">Ver</th>
                   <th className="w-20 py-1.5 text-center font-medium">Editar</th>
@@ -276,8 +273,8 @@ function CargoCard({
               </thead>
               <tbody>
                 {draftPermissions.map((perm) => (
-                  <tr key={perm.feature} className="border-b last:border-0">
-                    <td className="py-1.5 text-neutral-700">{FEATURE_LABELS[perm.feature]}</td>
+                  <tr key={perm.feature} className="border-b border-border last:border-0">
+                    <td className="py-1.5 text-text">{FEATURE_LABELS[perm.feature]}</td>
                     <td className="py-1.5 text-center">
                       <input
                         type="checkbox"
@@ -300,27 +297,17 @@ function CargoCard({
             </table>
           </div>
 
-          <div className="flex items-center justify-between gap-2 border-t pt-3">
-            <button onClick={onDelete} className="touch-manipulation text-xs text-red-600 hover:underline">
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+            <button onClick={onDelete} className="touch-manipulation text-xs text-danger hover:underline">
               Excluir cargo
             </button>
             <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={cancelEdits}
-                disabled={!isDirty}
-                className="touch-manipulation rounded-lg border px-3 py-1.5 text-sm text-neutral-500 disabled:opacity-50"
-              >
+              <Button type="button" variant="ghost" size="sm" onClick={cancelEdits} disabled={!isDirty}>
                 Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={confirmSave}
-                disabled={!isDirty || saving}
-                className="touch-manipulation rounded-lg bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-              >
+              </Button>
+              <Button type="button" size="sm" onClick={confirmSave} disabled={!isDirty || saving} loading={saving}>
                 {saving ? "Salvando..." : "Salvar"}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -356,18 +343,18 @@ function EmployeeRow({
   }
 
   return (
-    <div className="rounded-xl border bg-white p-3">
+    <div className="rounded-xl border border-border bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-[160px] flex-1">
-          <p className="text-sm font-medium text-neutral-900">{employee.name}</p>
-          <p className="text-xs text-neutral-500">{employee.email}</p>
+          <p className="text-sm font-medium text-text">{employee.name}</p>
+          <p className="text-xs text-text-muted">{employee.email}</p>
         </div>
         <select
           value={employee.cargoId ?? ""}
           onChange={(e) => {
             updateEmployeeCargo(employee.id, e.target.value).then(() => onChanged());
           }}
-          className="rounded-lg border px-2 py-1.5 text-sm"
+          className="rounded-lg border border-border-input bg-surface px-2 py-1.5 text-sm text-text"
         >
           <option value="" disabled>
             Sem cargo (sem acesso)
@@ -378,52 +365,45 @@ function EmployeeRow({
             </option>
           ))}
         </select>
-        <button
-          onClick={() => toggleEmployeeActive(employee.id, !employee.isActive).then(() => onChanged())}
-          className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-            employee.isActive ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
-          }`}
-        >
-          {employee.isActive ? "Ativo" : "Desativado"}
+        <button onClick={() => toggleEmployeeActive(employee.id, !employee.isActive).then(() => onChanged())}>
+          <Badge status={employee.isActive ? "success" : "danger"}>{employee.isActive ? "Ativo" : "Desativado"}</Badge>
         </button>
         <button
           onClick={() => setResetting((v) => !v)}
-          className="rounded-lg border px-2.5 py-1 text-xs text-neutral-600 hover:bg-neutral-50"
+          className="rounded-lg border border-border px-2.5 py-1 text-xs text-text hover:bg-bg"
         >
           Resetar senha
         </button>
-        <button onClick={onDeleteClick} className="text-xs text-red-600 hover:underline">
+        <button onClick={onDeleteClick} className="text-xs text-danger hover:underline">
           Excluir
         </button>
       </div>
 
       {resetting && (
-        <div className="mt-2 flex items-center gap-2 border-t pt-2">
-          <input
+        <div className="mt-2 flex items-center gap-2 border-t border-border pt-2">
+          <Input
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             placeholder="Nova senha (mínimo 6 caracteres)"
-            className="flex-1 rounded-lg border px-2.5 py-1.5 text-sm"
+            className="flex-1"
           />
-          <button
-            onClick={submitReset}
-            className="rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white"
-          >
+          <Button size="sm" onClick={submitReset}>
             Salvar
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => {
               setResetting(false);
               setResetError(null);
               setNewPassword("");
             }}
-            className="rounded-lg border px-3 py-1.5 text-xs text-neutral-500"
           >
             Cancelar
-          </button>
+          </Button>
         </div>
       )}
-      {resetError && <p className="mt-1 text-xs text-red-600">{resetError}</p>}
+      {resetError && <p className="mt-1 text-xs text-danger">{resetError}</p>}
     </div>
   );
 }
@@ -491,7 +471,7 @@ function EmployeesSection({
 
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-semibold text-neutral-900">Funcionários</h2>
+      <h2 className="text-lg font-semibold text-text">Funcionários</h2>
 
       <div className="space-y-2">
         {employees.map((employee) => (
@@ -505,41 +485,36 @@ function EmployeesSection({
         ))}
 
         {employees.length === 0 && (
-          <p className="rounded-xl border bg-white px-4 py-6 text-center text-sm text-neutral-400">
+          <p className="rounded-xl border border-border bg-surface px-4 py-6 text-center text-sm text-text-muted">
             Nenhum funcionário cadastrado ainda.
           </p>
         )}
       </div>
 
       {creating ? (
-        <form onSubmit={submitCreate} className="space-y-2 rounded-xl border bg-white p-3">
+        <form onSubmit={submitCreate} className="space-y-2 rounded-xl border border-border bg-surface p-3">
           <div className="flex gap-2">
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Nome"
-              className="flex-1 rounded-lg border px-3 py-1.5 text-sm"
-            />
-            <input
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome" className="flex-1" />
+            <Input
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               type="email"
               placeholder="Email"
-              className="flex-1 rounded-lg border px-3 py-1.5 text-sm"
+              className="flex-1"
             />
           </div>
           <div className="flex gap-2">
-            <input
+            <Input
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               type="text"
               placeholder="Senha (mínimo 6 caracteres)"
-              className="flex-1 rounded-lg border px-3 py-1.5 text-sm"
+              className="flex-1"
             />
             <select
               value={cargoId}
               onChange={(e) => setCargoId(e.target.value)}
-              className="flex-1 rounded-lg border px-3 py-1.5 text-sm"
+              className="flex-1 rounded-lg border border-border-input bg-surface px-3 py-1.5 text-sm text-text"
             >
               {cargos.length === 0 && <option value="">Crie um cargo primeiro</option>}
               {cargos.map((c) => (
@@ -550,29 +525,26 @@ function EmployeesSection({
             </select>
           </div>
           <div className="flex gap-2">
-            <button
-              disabled={pending}
-              className="flex-1 rounded-lg bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
-            >
+            <Button type="submit" loading={pending} className="flex-1">
               {pending ? "Criando..." : "Criar funcionário"}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => {
                 setCreating(false);
                 setError(null);
               }}
-              className="rounded-lg border px-3 py-1.5 text-sm text-neutral-500"
             >
               Cancelar
-            </button>
+            </Button>
           </div>
-          {error && <p className="text-xs text-red-600">{error}</p>}
+          {error && <p className="text-xs text-danger">{error}</p>}
         </form>
       ) : (
         <button
           onClick={() => setCreating(true)}
-          className="w-full rounded-xl border border-dashed px-3 py-2 text-sm text-neutral-500 hover:bg-neutral-50"
+          className="w-full rounded-xl border border-dashed border-border px-3 py-2 text-sm text-text-muted hover:bg-bg"
         >
           + Novo funcionário
         </button>

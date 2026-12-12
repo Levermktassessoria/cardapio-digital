@@ -2,6 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { createPromotion } from "@/lib/actions/promotions";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import { FilterPill } from "@/components/ui/FilterPill";
 
 type MenuItemView = { id: string; name: string; menus: { menuId: string }[] };
 type MenuView = { id: string; name: string; kind: string };
@@ -79,7 +82,7 @@ export function AddPromotionForm({
     return (
       <button
         onClick={() => setOpen(true)}
-        className="w-full rounded-xl border border-dashed bg-white px-4 py-3 text-sm font-medium text-neutral-600 hover:bg-neutral-50"
+        className="w-full rounded-xl border border-dashed border-border bg-surface px-4 py-3 text-sm font-medium text-text-muted hover:bg-bg"
       >
         + Nova promoção
       </button>
@@ -87,67 +90,60 @@ export function AddPromotionForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-xl border bg-white p-4">
+    <form onSubmit={submit} className="space-y-3 rounded-xl border border-border bg-surface p-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-medium">Nova promoção</h2>
-        <button type="button" onClick={reset} className="text-sm text-neutral-500">
+        <h2 className="font-medium text-text">Nova promoção</h2>
+        <button type="button" onClick={reset} className="text-sm text-text-muted">
           Cancelar
         </button>
       </div>
       <div className="flex flex-wrap gap-2">
-        <input
+        <Input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Título (ex: Happy Hour)"
-          className="min-w-[160px] flex-1 rounded-lg border px-3 py-2 text-sm"
+          className="min-w-[160px] flex-1"
         />
-        <input
+        <Input
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Descrição (opcional)"
-          className="min-w-[160px] flex-1 rounded-lg border px-3 py-2 text-sm"
+          className="min-w-[160px] flex-1"
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <select
           value={discountType}
           onChange={(e) => setDiscountType(e.target.value as "PERCENT" | "FIXED_AMOUNT")}
-          className="rounded-lg border px-3 py-2 text-sm"
+          className="rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text"
         >
           <option value="PERCENT">% de desconto</option>
           <option value="FIXED_AMOUNT">€ de desconto</option>
         </select>
-        <input
+        <Input
           value={discountValue}
           onChange={(e) => setDiscountValue(e.target.value)}
           placeholder={discountType === "PERCENT" ? "10" : "1,50"}
-          className="w-28 rounded-lg border px-3 py-2 text-sm"
+          className="w-28"
         />
-        <label className="flex items-center gap-2 text-sm text-neutral-600">
+        <label className="flex items-center gap-2 text-sm text-text-muted">
           Cor do selo
           <input
             type="color"
             value={badgeColor}
             onChange={(e) => setBadgeColor(e.target.value)}
-            className="h-9 w-12 rounded-lg border"
+            className="h-9 w-12 rounded-lg border border-border-input"
           />
         </label>
       </div>
 
       <div>
-        <p className="mb-1.5 text-sm text-neutral-600">Cardápio</p>
+        <p className="mb-1.5 text-sm text-text-muted">Cardápio</p>
         <div className="flex flex-wrap gap-2">
           {menus.map((menu) => (
-            <button
-              key={menu.id}
-              type="button"
-              onClick={() => chooseMenu(menu.id)}
-              className={`rounded-full border px-3 py-1.5 text-sm ${
-                menuId === menu.id ? "border-neutral-900 bg-neutral-900 text-white" : "text-neutral-600"
-              }`}
-            >
+            <FilterPill key={menu.id} selected={menuId === menu.id} onClick={() => chooseMenu(menu.id)}>
               {KIND_LABEL[menu.kind] ?? menu.name}
-            </button>
+            </FilterPill>
           ))}
         </div>
       </div>
@@ -155,20 +151,23 @@ export function AddPromotionForm({
       {menuId && (
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <p className="text-sm text-neutral-600">Produtos desse cardápio</p>
+            <p className="text-sm text-text-muted">Produtos desse cardápio</p>
             {availableItems.length > 0 && (
-              <label className="flex items-center gap-1.5 text-xs text-neutral-500">
+              <label className="flex items-center gap-1.5 text-xs text-text-muted">
                 <input type="checkbox" checked={allSelected} onChange={toggleAll} />
                 Selecionar todos
               </label>
             )}
           </div>
           {availableItems.length === 0 ? (
-            <p className="text-sm text-neutral-400">Esse cardápio ainda não tem produtos.</p>
+            <p className="text-sm text-text-muted">Esse cardápio ainda não tem produtos.</p>
           ) : (
-            <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border p-2">
+            <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
               {availableItems.map((item) => (
-                <label key={item.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-neutral-50">
+                <label
+                  key={item.id}
+                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-text hover:bg-bg"
+                >
                   <input type="checkbox" checked={selected.includes(item.id)} onChange={() => toggleItem(item.id)} />
                   {item.name}
                 </label>
@@ -178,12 +177,9 @@ export function AddPromotionForm({
         </div>
       )}
 
-      <button
-        disabled={pending || selected.length === 0}
-        className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-      >
+      <Button type="submit" disabled={pending || selected.length === 0} loading={pending}>
         {pending ? "Criando..." : "Criar promoção"}
-      </button>
+      </Button>
     </form>
   );
 }

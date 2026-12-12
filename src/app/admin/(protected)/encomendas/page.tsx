@@ -2,6 +2,8 @@ import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { formatCents } from "@/lib/money";
 import { SearchClientPlaceholder } from "@/components/SearchClientPlaceholder";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
 import { EncomendasClient } from "./EncomendasClient";
 
 const ORDER_STATUS_LABEL: Record<string, string> = {
@@ -30,14 +32,14 @@ export default async function EncomendasPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">Encomendas</h1>
-        <p className="mt-1 text-sm text-neutral-500">
+        <h1 className="text-xl font-semibold text-text">Encomendas</h1>
+        <p className="mt-1 text-sm text-text-muted">
           Pedidos pra levar — aguardando aprovação e já em andamento.
         </p>
       </div>
 
       <div>
-        <h2 className="mb-2 text-sm font-semibold text-neutral-700">Aguardando aprovação</h2>
+        <h2 className="mb-2 text-sm font-semibold text-text">Aguardando aprovação</h2>
         <EncomendasClient
           orders={awaiting.map((o) => ({
             id: o.id,
@@ -56,19 +58,19 @@ export default async function EncomendasPage() {
       </div>
 
       <div>
-        <h2 className="mb-2 text-sm font-semibold text-neutral-700">Em andamento / histórico</h2>
+        <h2 className="mb-2 text-sm font-semibold text-text">Em andamento / histórico</h2>
         <div className="space-y-2">
           {inProgress.length === 0 ? (
-            <p className="rounded-xl border bg-white px-4 py-6 text-center text-sm text-neutral-400">
-              Nenhum pedido de takeaway aprovado ainda.
-            </p>
+            <Card className="text-center">
+              <p className="text-sm text-text-muted">Nenhum pedido de takeaway aprovado ainda.</p>
+            </Card>
           ) : (
             inProgress.map((order) => (
-              <div key={order.id} className="rounded-xl border bg-white p-4">
+              <Card key={order.id}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className="font-medium">{order.customer?.name ?? "Cliente"}</span>
-                    <span className="ml-2 text-xs text-neutral-400">
+                    <span className="font-medium text-text">{order.customer?.name ?? "Cliente"}</span>
+                    <span className="ml-2 text-xs text-text-muted">
                       Levantamento:{" "}
                       {order.pickupAt?.toLocaleString("pt-PT", {
                         day: "2-digit",
@@ -78,16 +80,14 @@ export default async function EncomendasPage() {
                       })}
                     </span>
                   </div>
-                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
-                    {ORDER_STATUS_LABEL[order.status] ?? order.status}
-                  </span>
+                  <Badge status="neutral">{ORDER_STATUS_LABEL[order.status] ?? order.status}</Badge>
                 </div>
-                <ul className="mt-2 space-y-1 text-sm text-neutral-600">
+                <ul className="mt-2 space-y-1 text-sm text-text-muted">
                   {order.items.map((item) => (
                     <li key={item.id}>
                       {item.quantity}x {item.nameSnapshot}
                       {item.modifiers.length > 0 && (
-                        <span className="text-neutral-400">
+                        <span className="text-text-muted">
                           {" "}
                           (+ {item.modifiers.map((m) => m.nameSnapshot).join(", ")})
                         </span>
@@ -95,8 +95,8 @@ export default async function EncomendasPage() {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 text-right text-sm font-semibold">{formatCents(order.totalCents)}</p>
-              </div>
+                <p className="mt-2 text-right text-sm font-semibold text-text">{formatCents(order.totalCents)}</p>
+              </Card>
             ))
           )}
         </div>

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { updateMyAccount } from "@/lib/actions/account";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
 
 export function AccountForm({ initialName, initialEmail }: { initialName: string; initialEmail: string }) {
   const { update } = useSession();
@@ -30,56 +32,34 @@ export function AccountForm({ initialName, initialEmail }: { initialName: string
   }
 
   return (
-    <form onSubmit={submit} className="max-w-md space-y-4 rounded-xl border bg-white p-6">
-      <div>
-        <label className="mb-1 block text-sm text-neutral-600">Nome</label>
-        <input
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="w-full rounded-lg border px-3 py-2 text-sm text-neutral-900"
-        />
-      </div>
-      <div>
-        <label className="mb-1 block text-sm text-neutral-600">Email (login)</label>
-        <input
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="w-full rounded-lg border px-3 py-2 text-sm text-neutral-900"
-        />
-      </div>
-      <div>
-        <label className="mb-1 block text-sm text-neutral-600">Nova password (opcional)</label>
-        <input
-          type="password"
-          minLength={6}
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-          placeholder="Deixe em branco pra não trocar"
-          className="w-full rounded-lg border px-3 py-2 text-sm text-neutral-900"
-        />
-      </div>
-      <div>
-        <label className="mb-1 block text-sm text-neutral-600">Password atual (pra confirmar)</label>
-        <input
-          type="password"
-          required
-          value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
-          className="w-full rounded-lg border px-3 py-2 text-sm text-neutral-900"
-        />
-      </div>
-      {message && (
-        <p className={`text-sm ${message.ok ? "text-green-700" : "text-red-600"}`}>{message.text}</p>
-      )}
-      <button
-        disabled={pending}
-        className="w-full rounded-lg bg-neutral-900 py-2 text-sm font-medium text-white disabled:opacity-60"
-      >
+    <form onSubmit={submit} className="max-w-md space-y-4 rounded-lg border border-border bg-surface p-6 shadow-card">
+      <Input label="Nome" required value={name} onChange={(e) => setName(e.target.value)} />
+      <Input
+        label="Email (login)"
+        type="email"
+        required
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      <Input
+        label="Nova password (opcional)"
+        type="password"
+        minLength={6}
+        value={newPassword}
+        onChange={(e) => setNewPassword(e.target.value)}
+        placeholder="Deixe em branco pra não trocar"
+      />
+      <Input
+        label="Password atual (pra confirmar)"
+        type="password"
+        required
+        value={currentPassword}
+        onChange={(e) => setCurrentPassword(e.target.value)}
+      />
+      {message && <p className={`text-sm ${message.ok ? "text-success" : "text-danger"}`}>{message.text}</p>}
+      <Button type="submit" loading={pending} className="w-full">
         {pending ? "Salvando..." : "Salvar"}
-      </button>
+      </Button>
     </form>
   );
 }

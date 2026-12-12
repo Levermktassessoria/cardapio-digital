@@ -5,6 +5,8 @@ import Link from "next/link";
 import { upload } from "@vercel/blob/client";
 import { importExtractedMenu, type ReviewedCategory } from "@/lib/actions/menu-import";
 import { MAX_PDF_BYTES_FOR_EXTRACTION, MAX_PDF_MB_FOR_EXTRACTION } from "@/lib/menu-import-constants";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
 
 type CategoryOption = { id: string; name: string };
 type EnvironmentOption = { id: string; name: string };
@@ -204,52 +206,48 @@ export function ImportarPdfClient({
   return (
     <div className="max-w-3xl space-y-4">
       <div>
-        <h1 className="text-xl font-semibold">Importar cardápio em PDF</h1>
-        <p className="mt-1 text-sm text-neutral-500">
+        <h1 className="text-xl font-semibold text-text">Importar cardápio em PDF</h1>
+        <p className="mt-1 text-sm text-text-muted">
           Suba o PDF do cardápio (digital ou foto/escaneamento) — a IA extrai categorias, pratos e preços. Nada é
           criado até você revisar e confirmar.
         </p>
       </div>
 
-      <p className="text-xs text-neutral-400">
+      <p className="text-xs text-text-muted">
         {usage.used}/{usage.limit} importações de PDF usadas este mês.
       </p>
 
       {!apiConfigured && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
           A importação por IA ainda não está configurada neste ambiente (falta a chave de API no servidor) — fale
           com a agência antes de tentar importar.
         </p>
       )}
 
-      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {error && <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
 
       {step === "upload" && (
-        <div className="space-y-3 rounded-xl border bg-white p-5">
+        <div className="space-y-3 rounded-xl border border-border bg-surface p-5">
           <input
             type="file"
             accept="application/pdf"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="block w-full text-sm"
+            className="block w-full text-sm text-text"
           />
-          <button
-            onClick={handleExtract}
-            disabled={!file || extracting || !apiConfigured}
-            className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-          >
+          <Button onClick={handleExtract} disabled={!file || !apiConfigured} loading={extracting}>
             {extracting ? "Extraindo… (pode levar até 1 minuto)" : "Extrair cardápio"}
-          </button>
+          </Button>
         </div>
       )}
 
       {step === "review" && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-white p-3">
-            <label className="text-sm font-medium text-neutral-700">Ambiente padrão pros pratos:</label>
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-3">
+            <label className="text-sm font-medium text-text">Ambiente padrão pros pratos:</label>
             <select
               value={defaultEnvironmentId}
               onChange={(e) => applyDefaultEnvironmentToAll(e.target.value)}
-              className="rounded-lg border px-2 py-1.5 text-sm"
+              className="rounded-lg border border-border-input bg-surface px-2 py-1.5 text-sm text-text"
             >
               {environments.map((env) => (
                 <option key={env.id} value={env.id}>
@@ -257,11 +255,11 @@ export function ImportarPdfClient({
                 </option>
               ))}
             </select>
-            <span className="text-xs text-neutral-400">(pode trocar por prato abaixo)</span>
+            <span className="text-xs text-text-muted">(pode trocar por prato abaixo)</span>
           </div>
 
           {draft.map((category) => (
-            <div key={category.key} className="space-y-3 rounded-xl border bg-white p-4">
+            <div key={category.key} className="space-y-3 rounded-xl border border-border bg-surface p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   value={category.mode === "new" ? "__new__" : category.existingCategoryId}
@@ -271,7 +269,7 @@ export function ImportarPdfClient({
                       existingCategoryId: e.target.value === "__new__" ? category.existingCategoryId : e.target.value,
                     })
                   }
-                  className="rounded-lg border px-2 py-1.5 text-sm"
+                  className="rounded-lg border border-border-input bg-surface px-2 py-1.5 text-sm text-text"
                 >
                   <option value="__new__">+ Nova categoria</option>
                   {categories.map((c) => (
@@ -281,15 +279,15 @@ export function ImportarPdfClient({
                   ))}
                 </select>
                 {category.mode === "new" && (
-                  <input
+                  <Input
                     value={category.newName}
                     onChange={(e) => updateCategory(category.key, { newName: e.target.value })}
-                    className="flex-1 rounded-lg border px-2.5 py-1.5 text-sm font-medium"
+                    className="flex-1 font-medium"
                   />
                 )}
                 <button
                   onClick={() => removeCategory(category.key)}
-                  className="ml-auto text-xs text-red-600 hover:underline"
+                  className="ml-auto text-xs text-danger hover:underline"
                 >
                   Remover categoria
                 </button>
@@ -297,31 +295,31 @@ export function ImportarPdfClient({
 
               <div className="space-y-2">
                 {category.items.map((item, index) => (
-                  <div key={index} className="flex flex-wrap items-center gap-2 rounded-lg border p-2">
+                  <div key={index} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2">
                     <input
                       value={item.name}
                       onChange={(e) => updateItem(category.key, index, { name: e.target.value })}
                       placeholder="Nome"
-                      className="min-w-[140px] flex-1 rounded border px-2 py-1 text-sm"
+                      className="min-w-[140px] flex-1 rounded border border-border-input bg-surface px-2 py-1 text-sm text-text"
                     />
                     <input
                       value={item.description}
                       onChange={(e) => updateItem(category.key, index, { description: e.target.value })}
                       placeholder="Descrição (opcional)"
-                      className="min-w-[160px] flex-[2] rounded border px-2 py-1 text-sm"
+                      className="min-w-[160px] flex-[2] rounded border border-border-input bg-surface px-2 py-1 text-sm text-text"
                     />
                     <input
                       value={item.priceEuros}
                       onChange={(e) => updateItem(category.key, index, { priceEuros: e.target.value })}
                       placeholder="Preço"
-                      className={`w-20 rounded border px-2 py-1 text-sm ${
-                        !isValidPriceInput(item.priceEuros) ? "border-red-400 bg-red-50" : ""
+                      className={`w-20 rounded border px-2 py-1 text-sm text-text ${
+                        !isValidPriceInput(item.priceEuros) ? "border-danger bg-danger/10" : "border-border-input bg-surface"
                       }`}
                     />
                     <select
                       value={item.environmentId}
                       onChange={(e) => updateItem(category.key, index, { environmentId: e.target.value })}
-                      className="rounded border px-2 py-1 text-sm"
+                      className="rounded border border-border-input bg-surface px-2 py-1 text-sm text-text"
                     >
                       {environments.map((env) => (
                         <option key={env.id} value={env.id}>
@@ -331,49 +329,42 @@ export function ImportarPdfClient({
                     </select>
                     <button
                       onClick={() => removeItem(category.key, index)}
-                      className="text-xs text-red-600 hover:underline"
+                      className="text-xs text-danger hover:underline"
                     >
                       Remover
                     </button>
                   </div>
                 ))}
                 {category.items.some((it) => !isValidPriceInput(it.priceEuros)) && (
-                  <p className="text-xs text-red-600">Preço não identificado em algum prato — preencha manualmente.</p>
+                  <p className="text-xs text-danger">Preço não identificado em algum prato — preencha manualmente.</p>
                 )}
               </div>
             </div>
           ))}
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={reset}
-              className="rounded-lg border px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50"
-            >
+            <Button variant="ghost" onClick={reset}>
               Cancelar
-            </button>
-            <button
-              onClick={handleImport}
-              disabled={importing || hasInvalidPrice || totalItems === 0}
-              className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-            >
+            </Button>
+            <Button onClick={handleImport} disabled={hasInvalidPrice || totalItems === 0} loading={importing}>
               {importing ? "Importando…" : `Importar ${totalItems} prato(s)`}
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {step === "result" && result && (
-        <div className="space-y-3 rounded-xl border bg-white p-5">
-          <p className="text-sm text-neutral-700">
+        <div className="space-y-3 rounded-xl border border-border bg-surface p-5">
+          <p className="text-sm text-text">
             Importado: {result.categoriesCreated} categoria(s) nova(s) e {result.itemsCreated} prato(s).
           </p>
           <div className="flex gap-2">
-            <Link href="/admin/cardapio" className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white">
+            <Link href="/admin/cardapio" className="rounded-lg bg-accent-gradient px-4 py-2 text-sm font-bold text-on-accent text-shadow-accent">
               Ver cardápio
             </Link>
-            <button onClick={reset} className="rounded-lg border px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50">
+            <Button variant="ghost" onClick={reset}>
               Importar outro PDF
-            </button>
+            </Button>
           </div>
         </div>
       )}

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient, type CreateClientResult } from "@/lib/actions/super-admin";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
 
 export function ClientesForm() {
   const router = useRouter();
@@ -29,69 +31,49 @@ export function ClientesForm() {
 
   if (result?.ok) {
     return (
-      <div className="space-y-3 rounded-xl border bg-white p-6 text-sm text-neutral-900">
-        <p className="font-medium text-green-700">Cliente criado! Mande isto pra ele:</p>
+      <div className="space-y-3 rounded-xl border border-border bg-surface p-6 text-sm text-text">
+        <p className="font-medium text-success">Cliente criado! Mande isto pra ele:</p>
         <div>
-          <p className="text-neutral-600">Link do painel (login que ele já tem):</p>
-          <p className="break-all font-mono text-xs text-neutral-900">{result.loginUrl}</p>
+          <p className="text-text-muted">Link do painel (login que ele já tem):</p>
+          <p className="break-all font-mono text-xs text-text">{result.loginUrl}</p>
         </div>
         <div>
-          <p className="text-neutral-600">Cardápio (mesas são geradas por ele em Mesas/QR codes):</p>
-          <p className="break-all font-mono text-xs text-neutral-900">{result.menuUrl}</p>
+          <p className="text-text-muted">Cardápio (mesas são geradas por ele em Mesas/QR codes):</p>
+          <p className="break-all font-mono text-xs text-text">{result.menuUrl}</p>
         </div>
         <div>
-          <p className="text-neutral-600">Tela da cozinha:</p>
-          <p className="break-all font-mono text-xs text-neutral-900">{result.kitchenUrl}</p>
+          <p className="text-text-muted">Tela da cozinha:</p>
+          <p className="break-all font-mono text-xs text-text">{result.kitchenUrl}</p>
         </div>
-        <button
-          onClick={() => setResult(null)}
-          className="mt-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white"
-        >
+        <Button onClick={() => setResult(null)} className="mt-2">
           Cadastrar outro cliente
-        </button>
+        </Button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-xl border bg-white p-6">
-      <div>
-        <label className="mb-1 block text-sm text-neutral-600">Nome do cliente (restaurante)</label>
-        <input
-          required
-          value={clientName}
-          onChange={(e) => setClientName(e.target.value)}
-          className="w-full rounded-lg border px-3 py-2 text-sm text-neutral-900"
-        />
-      </div>
-      <div>
-        <label className="mb-1 block text-sm text-neutral-600">Email do dono (login dele)</label>
-        <input
-          type="email"
-          required
-          value={ownerEmail}
-          onChange={(e) => setOwnerEmail(e.target.value)}
-          className="w-full rounded-lg border px-3 py-2 text-sm text-neutral-900"
-        />
-      </div>
-      <div>
-        <label className="mb-1 block text-sm text-neutral-600">Password do dono</label>
-        <input
-          type="text"
-          required
-          minLength={6}
-          value={ownerPassword}
-          onChange={(e) => setOwnerPassword(e.target.value)}
-          className="w-full rounded-lg border px-3 py-2 text-sm text-neutral-900"
-        />
-      </div>
-      {result && !result.ok && <p className="text-sm text-red-600">{result.error}</p>}
-      <button
-        disabled={pending}
-        className="w-full rounded-lg bg-neutral-900 py-2 font-medium text-white disabled:opacity-60"
-      >
+    <form onSubmit={submit} className="space-y-4 rounded-xl border border-border bg-surface p-6">
+      <Input label="Nome do cliente (restaurante)" required value={clientName} onChange={(e) => setClientName(e.target.value)} />
+      <Input
+        label="Email do dono (login dele)"
+        type="email"
+        required
+        value={ownerEmail}
+        onChange={(e) => setOwnerEmail(e.target.value)}
+      />
+      <Input
+        label="Password do dono"
+        type="text"
+        required
+        minLength={6}
+        value={ownerPassword}
+        onChange={(e) => setOwnerPassword(e.target.value)}
+      />
+      {result && !result.ok && <p className="text-sm text-danger">{result.error}</p>}
+      <Button type="submit" loading={pending} className="w-full">
         {pending ? "Criando..." : "Criar cliente"}
-      </button>
+      </Button>
     </form>
   );
 }

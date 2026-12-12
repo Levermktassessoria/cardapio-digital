@@ -56,34 +56,34 @@ export function ItemMenusPanel({ menuItemId, onClose }: { menuItemId: string; on
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={(e) => e.stopPropagation()}>
-      <div className="flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl bg-white">
-        <div className="flex items-center justify-between border-b p-4">
-          <h2 className="text-lg font-semibold text-neutral-900">Cardápios</h2>
-          <button onClick={onClose} className="text-neutral-500">
+      <div className="flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl bg-surface">
+        <div className="flex items-center justify-between border-b border-border p-4">
+          <h2 className="text-lg font-semibold text-text">Cardápios</h2>
+          <button onClick={onClose} className="text-text-muted">
             ✕
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-4">
-          <p className="mb-3 text-xs text-neutral-500">
+          <p className="mb-3 text-xs text-text-muted">
             Em quais cardápios esse prato aparece — pode estar em um, vários ou todos.
           </p>
-          {rodizioError && <p className="mb-3 text-sm text-red-600">{rodizioError}</p>}
-          {menus === null && <p className="text-sm text-neutral-400">Carregando...</p>}
+          {rodizioError && <p className="mb-3 text-sm text-danger">{rodizioError}</p>}
+          {menus === null && <p className="text-sm text-text-muted">Carregando...</p>}
           <div className="space-y-2">
             {menus?.map((menu) =>
               menu.kind === "RODIZIO" ? (
-                <div key={menu.id} className="rounded-lg border p-2.5">
+                <div key={menu.id} className="rounded-lg border border-border p-2.5">
                   <label className="flex items-center gap-2">
                     <input
                       type="checkbox"
                       checked={menu.attached}
                       onChange={(e) => toggle(menu.id, e.target.checked)}
                     />
-                    <span className="text-sm font-medium text-neutral-900">{menu.name}</span>
+                    <span className="text-sm font-medium text-text">{menu.name}</span>
                   </label>
                   {menu.attached && (
                     <div className="mt-2 space-y-2 pl-6">
-                      <label className="flex items-center gap-2 text-sm text-neutral-700">
+                      <label className="flex items-center gap-2 text-sm text-text">
                         <input
                           type="checkbox"
                           checked={menu.isIncludedInTier}
@@ -93,7 +93,7 @@ export function ItemMenusPanel({ menuItemId, onClose }: { menuItemId: string; on
                       </label>
                       {!menu.isIncludedInTier && (
                         <div>
-                          <label className="mb-1 block text-xs text-neutral-500">
+                          <label className="mb-1 block text-xs text-text-muted">
                             Preço nesse cardápio (vazio = usa o preço normal do produto)
                           </label>
                           <input
@@ -101,7 +101,7 @@ export function ItemMenusPanel({ menuItemId, onClose }: { menuItemId: string; on
                             onChange={(e) => setPriceDrafts((prev) => ({ ...prev, [menu.id]: e.target.value }))}
                             onBlur={() => updateRodizioLink(menu, {})}
                             placeholder="ex: 3,00"
-                            className="w-28 rounded-lg border px-2 py-1 text-sm"
+                            className="w-28 rounded-lg border border-border-input bg-surface px-2 py-1 text-sm text-text"
                           />
                         </div>
                       )}
@@ -109,13 +109,13 @@ export function ItemMenusPanel({ menuItemId, onClose }: { menuItemId: string; on
                   )}
                 </div>
               ) : (
-                <label key={menu.id} className="flex items-center gap-2 rounded-lg border p-2.5">
+                <label key={menu.id} className="flex items-center gap-2 rounded-lg border border-border p-2.5">
                   <input
                     type="checkbox"
                     checked={menu.attached}
                     onChange={(e) => toggle(menu.id, e.target.checked)}
                   />
-                  <span className="text-sm font-medium text-neutral-900">
+                  <span className="text-sm font-medium text-text">
                     {KIND_LABEL[menu.kind] ?? menu.name}
                   </span>
                 </label>

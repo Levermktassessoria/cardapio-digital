@@ -14,6 +14,8 @@ import {
 import { HEADING_FONTS } from "@/lib/fonts";
 import { PhoneMockup } from "@/components/PhoneMockup";
 import { MenuView, type Category, type FeaturedGroupView } from "@/app/r/[slug]/m/[tableCode]/MenuView";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -36,7 +38,7 @@ function ColorField({
 
   return (
     <div>
-      {label && <label className="mb-1 block text-sm text-neutral-600">{label}</label>}
+      {label && <label className="mb-1 block text-sm text-text-muted">{label}</label>}
       <div className="flex items-center gap-2">
         <input
           type="color"
@@ -45,14 +47,14 @@ function ColorField({
             onChange(e.target.value);
             setHexInput(e.target.value);
           }}
-          className="h-10 w-14 shrink-0 rounded-lg border"
+          className="h-10 w-14 shrink-0 rounded-lg border border-border-input"
         />
         <input
           value={hexInput}
           onChange={(e) => commitHex(e.target.value)}
           placeholder="#RRGGBB"
           maxLength={7}
-          className="w-28 rounded-lg border px-3 py-2 text-sm uppercase"
+          className="w-28 rounded-lg border border-border-input bg-surface px-3 py-2 text-sm uppercase text-text"
         />
       </div>
     </div>
@@ -76,8 +78,8 @@ function OptionalColorField({
   return (
     <div>
       <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="text-sm text-neutral-600">{label}</span>
-        <label className="flex items-center gap-1.5 text-xs font-normal text-neutral-500">
+        <span className="text-sm text-text-muted">{label}</span>
+        <label className="flex items-center gap-1.5 text-xs font-normal text-text-muted">
           <input
             type="checkbox"
             checked={value !== null}
@@ -89,7 +91,7 @@ function OptionalColorField({
       {value !== null ? (
         <ColorField label="" value={value} onChange={onChange} />
       ) : (
-        <p className="text-xs text-neutral-400">{hint}</p>
+        <p className="text-xs text-text-muted">{hint}</p>
       )}
     </div>
   );
@@ -106,8 +108,8 @@ function FontSelect({
 }) {
   return (
     <div>
-      <label className="mb-1 block text-sm text-neutral-600">{label}</label>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-lg border px-3 py-2 text-sm">
+      <label className="mb-1 block text-sm text-text-muted">{label}</label>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text">
         {Object.entries(HEADING_FONTS).map(([key, font]) => (
           <option key={key} value={key}>
             {font.label}
@@ -327,44 +329,33 @@ export function ThemeEditorForm({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <button onClick={() => router.push("/admin/cardapio/modelos")} className="text-sm text-neutral-500">
+        <button onClick={() => router.push("/admin/cardapio/modelos")} className="text-sm text-text-muted">
           ← Voltar pra central de modelos
         </button>
         <Link
           href={`/admin/cardapio/modelos/${theme.id}/preview`}
-          className="rounded-lg border px-3 py-1.5 text-sm font-medium text-neutral-700"
+          className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text"
         >
           Pré-visualizar no cardápio real →
         </Link>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-        <div className="space-y-4 rounded-xl border bg-white p-4">
+        <div className="space-y-4 rounded-xl border border-border bg-surface p-4">
           {isActive ? (
-            <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
+            <p className="rounded-lg bg-success/15 px-3 py-2 text-sm text-success">
               Este é o tema ativo do seu cardápio agora.
             </p>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning">
               <span>Este modelo ainda é só um rascunho — não está sendo usado no seu cardápio.</span>
-              <button
-                onClick={useThisTheme}
-                disabled={applying}
-                className="shrink-0 rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60"
-              >
+              <Button size="sm" onClick={useThisTheme} loading={applying} className="shrink-0">
                 {applying ? "Ativando..." : "Usar este modelo agora"}
-              </button>
+              </Button>
             </div>
           )}
 
-          <div>
-            <label className="mb-1 block text-sm text-neutral-600">Nome do modelo</label>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-lg border px-3 py-2 text-sm"
-            />
-          </div>
+          <Input label="Nome do modelo" value={name} onChange={(e) => setName(e.target.value)} />
 
           <ColorField label="Cor principal (preços, botões, destaques)" value={primaryColor} onChange={setPrimaryColor} />
           <ColorField
@@ -375,25 +366,24 @@ export function ThemeEditorForm({
 
           {theme.layoutKey === "estiloso" && (
             <div>
-              <label className="mb-1 block text-sm text-neutral-600">
+              <label className="mb-1 block text-sm text-text-muted">
                 Textos da faixa rolante do herói (separados por vírgula)
               </label>
-              <input
+              <Input
                 value={marqueeText}
                 onChange={(e) => setMarqueeText(e.target.value)}
                 placeholder="Ex: Carnes nobres, Drinks autorais, Sobremesas da casa"
-                className="w-full rounded-lg border px-3 py-2 text-sm"
               />
-              <p className="mt-1 text-xs text-neutral-400">Em branco, usa os nomes das categorias do cardápio.</p>
+              <p className="mt-1 text-xs text-text-muted">Em branco, usa os nomes das categorias do cardápio.</p>
             </div>
           )}
 
-          <div className="rounded-lg border p-3">
-            <p className="mb-2 text-sm font-medium text-neutral-700">Banner do topo</p>
+          <div className="rounded-lg border border-border p-3">
+            <p className="mb-2 text-sm font-medium text-text">Banner do topo</p>
             <select
               value={bannerType}
               onChange={(e) => setBannerType(e.target.value)}
-              className="mb-2 w-full rounded-lg border px-3 py-2 text-sm"
+              className="mb-2 w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text"
             >
               {BANNER_TYPES.map((b) => (
                 <option key={b.value} value={b.value}>
@@ -410,15 +400,14 @@ export function ThemeEditorForm({
               />
             </div>
             {bannerType === "text" && (
-              <input
+              <Input
                 value={bannerText}
                 onChange={(e) => setBannerText(e.target.value)}
                 placeholder="Ex: Feliz Natal 🎄"
-                className="w-full rounded-lg border px-3 py-2 text-sm"
               />
             )}
             {bannerType === "logo" && (
-              <p className="text-xs text-neutral-400">Usa a logo do restaurante (em Configurações ou Boas-vindas).</p>
+              <p className="text-xs text-text-muted">Usa a logo do restaurante (em Configurações ou Boas-vindas).</p>
             )}
             {bannerType === "carousel" && (
               <div className="space-y-2">
@@ -426,10 +415,10 @@ export function ThemeEditorForm({
                   {bannerImageUrls.map((url) => (
                     <div key={url} className="relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={url} alt="Banner" className="h-14 w-20 rounded-lg border object-cover" />
+                      <img src={url} alt="Banner" className="h-14 w-20 rounded-lg border border-border object-cover" />
                       <button
                         onClick={() => removeBannerImage(url)}
-                        className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white"
+                        className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-danger text-xs text-on-accent"
                       >
                         ✕
                       </button>
@@ -440,7 +429,7 @@ export function ThemeEditorForm({
                   type="button"
                   onClick={() => bannerInputRef.current?.click()}
                   disabled={bannerUploading}
-                  className="rounded-lg border px-3 py-1.5 text-sm font-medium text-neutral-700 disabled:opacity-60"
+                  className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text disabled:opacity-60"
                 >
                   {bannerUploading ? "Enviando..." : "+ Adicionar foto ao carrossel"}
                 </button>
@@ -456,8 +445,8 @@ export function ThemeEditorForm({
           </div>
 
           <div>
-            <p className="mb-1.5 text-sm text-neutral-600">Fundo da página</p>
-            <div className="mb-2 flex gap-4 text-sm">
+            <p className="mb-1.5 text-sm text-text-muted">Fundo da página</p>
+            <div className="mb-2 flex gap-4 text-sm text-text">
               <label className="flex items-center gap-1.5">
                 <input type="radio" checked={backgroundType === "COLOR"} onChange={() => setBackgroundType("COLOR")} />
                 Cor sólida
@@ -479,13 +468,13 @@ export function ThemeEditorForm({
               <div className="flex items-center gap-3">
                 {backgroundImageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={backgroundImageUrl} alt="Fundo" className="h-14 w-20 rounded-lg border object-cover" />
+                  <img src={backgroundImageUrl} alt="Fundo" className="h-14 w-20 rounded-lg border border-border object-cover" />
                 )}
                 <button
                   type="button"
                   onClick={() => bgInputRef.current?.click()}
                   disabled={bgUploading}
-                  className="rounded-lg border px-3 py-1.5 text-sm font-medium text-neutral-700 disabled:opacity-60"
+                  className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text disabled:opacity-60"
                 >
                   {bgUploading ? "Enviando..." : backgroundImageUrl ? "Trocar imagem" : "Carregar imagem"}
                 </button>
@@ -511,7 +500,7 @@ export function ThemeEditorForm({
             )}
           </div>
 
-          {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
+          {uploadError && <p className="text-sm text-danger">{uploadError}</p>}
 
           <div className="grid gap-3 sm:grid-cols-3">
             <FontSelect label="Fonte das categorias" value={categoryTitleFont} onChange={setCategoryTitleFont} />
@@ -519,8 +508,8 @@ export function ThemeEditorForm({
             <FontSelect label="Fonte das descrições" value={descriptionFont} onChange={setDescriptionFont} />
           </div>
 
-          <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
-            <p className="text-sm font-medium text-neutral-700 sm:col-span-2">Cor dos textos</p>
+          <div className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-2">
+            <p className="text-sm font-medium text-text sm:col-span-2">Cor dos textos</p>
             <OptionalColorField
               label="Título das categorias"
               value={categoryTitleColor}
@@ -554,11 +543,11 @@ export function ThemeEditorForm({
           </div>
 
           <div>
-            <label className="mb-1 block text-sm text-neutral-600">Molde dos cards de prato</label>
+            <label className="mb-1 block text-sm text-text-muted">Molde dos cards de prato</label>
             <select
               value={cardStyle}
               onChange={(e) => setCardStyle(e.target.value)}
-              className="w-full rounded-lg border px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text"
             >
               {CARD_STYLES.map((c) => (
                 <option key={c.value} value={c.value}>
@@ -569,11 +558,11 @@ export function ThemeEditorForm({
           </div>
 
           <div>
-            <label className="mb-1 block text-sm text-neutral-600">Efeito na tela</label>
+            <label className="mb-1 block text-sm text-text-muted">Efeito na tela</label>
             <select
               value={decoration}
               onChange={(e) => setDecoration(e.target.value)}
-              className="w-full rounded-lg border px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text"
             >
               {DECORATIONS.map((d) => (
                 <option key={d.value} value={d.value}>
@@ -584,19 +573,15 @@ export function ThemeEditorForm({
           </div>
 
           <div>
-            <button
-              onClick={save}
-              disabled={pending}
-              className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-            >
+            <Button onClick={save} loading={pending}>
               {pending ? "Guardando..." : "Guardar"}
-            </button>
-            {saved && <span className="ml-2 text-sm text-green-700">Guardado!</span>}
+            </Button>
+            {saved && <span className="ml-2 text-sm text-success">Guardado!</span>}
           </div>
         </div>
 
         <div className="lg:sticky lg:top-4 lg:self-start">
-          <p className="mb-2 text-center text-xs font-medium uppercase text-neutral-400">
+          <p className="mb-2 text-center text-xs font-medium uppercase text-text-muted">
             Pré-visualização ao vivo — cardápio de verdade
           </p>
           <PhoneMockup>

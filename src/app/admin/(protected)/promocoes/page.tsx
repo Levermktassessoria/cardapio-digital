@@ -36,7 +36,7 @@ export default async function PromocoesPage() {
           <PromotionRow key={promo.id} promotion={promo} />
         ))}
         {promotions.length === 0 && (
-          <p className="text-sm text-neutral-500">Ainda sem promoções criadas.</p>
+          <p className="text-sm text-text-muted">Ainda sem promoções criadas.</p>
         )}
       </div>
     </div>

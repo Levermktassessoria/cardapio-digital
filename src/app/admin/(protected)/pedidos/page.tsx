@@ -3,6 +3,8 @@ import { getRestaurantFilter, requireFeaturePage } from "@/lib/session";
 import { formatCents } from "@/lib/money";
 import { parseDateRangeParams, isOrderLate, isItemLate, orderLabel } from "@/lib/order-analytics";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
 import { StatusFilterChips } from "./StatusFilterChips";
 
 const ORDER_STATUS_LABEL: Record<string, string> = {
@@ -75,7 +77,7 @@ export default async function PedidosPage({
   return (
     <div className="space-y-4">
       {!restaurantId && (
-        <p className="rounded-xl border border-dashed bg-white px-4 py-2 text-sm text-neutral-500">
+        <p className="rounded-xl border border-dashed border-border bg-surface px-4 py-2 text-sm text-text-muted">
           Visão agregada de todos os clientes — busque um cliente no topo pra ver só o dele.
         </p>
       )}
@@ -84,25 +86,25 @@ export default async function PedidosPage({
 
       <div className="space-y-2">
         {orders.length === 0 && (
-          <p className="rounded-xl border bg-white p-4 text-sm text-neutral-500">
-            Nenhum pedido nesse período/filtro.
-          </p>
+          <Card>
+            <p className="text-sm text-text-muted">Nenhum pedido nesse período/filtro.</p>
+          </Card>
         )}
         {orders.map((order) => {
           const anyLate = isOrderLate(order);
           return (
-            <div key={order.id} className="rounded-xl border bg-white p-4">
+            <Card key={order.id}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="font-medium">
+                  <span className="font-medium text-text">
                     {orderLabel(order)}
                   </span>
                   {!restaurantId && (
-                    <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500">
+                    <span className="ml-2 rounded-full bg-bg px-2 py-0.5 text-xs text-text-muted">
                       {order.restaurant.name}
                     </span>
                   )}
-                  <span className="ml-2 text-xs text-neutral-400">
+                  <span className="ml-2 text-xs text-text-muted">
                     {order.createdAt.toLocaleString("pt-PT", {
                       day: "2-digit",
                       month: "2-digit",
@@ -112,17 +114,11 @@ export default async function PedidosPage({
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  {anyLate && order.status !== "CANCELLED" && (
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
-                      Teve prato atrasado
-                    </span>
-                  )}
-                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
-                    {ORDER_STATUS_LABEL[order.status] ?? order.status}
-                  </span>
+                  {anyLate && order.status !== "CANCELLED" && <Badge status="danger">Teve prato atrasado</Badge>}
+                  <Badge status="neutral">{ORDER_STATUS_LABEL[order.status] ?? order.status}</Badge>
                 </div>
               </div>
-              <ul className="mt-2 space-y-1 text-sm text-neutral-600">
+              <ul className="mt-2 space-y-1 text-sm text-text-muted">
                 {/* peças inclusas no Rodízio não entram na lista — já estão
                     cobertas pelo valor do próprio produto "Rodízio" */}
                 {order.items.filter((item) => !item.isRodizioInclusion).map((item) => {
@@ -133,30 +129,26 @@ export default async function PedidosPage({
                       : null;
                   return (
                     <li key={item.id} className="flex items-center justify-between gap-2">
-                      <span>
+                      <span className="text-text">
                         {item.quantity}x {item.nameSnapshot}
                         {item.modifiers.length > 0 && (
-                          <span className="text-neutral-400">
+                          <span className="text-text-muted">
                             {" "}
                             (+ {item.modifiers.map((m) => m.nameSnapshot).join(", ")})
                           </span>
                         )}
                       </span>
                       <span className="flex shrink-0 items-center gap-1.5 text-xs">
-                        {late && order.status !== "CANCELLED" && (
-                          <span className="rounded-full bg-red-600 px-1.5 py-0.5 font-medium text-white">
-                            Atrasado
-                          </span>
-                        )}
-                        <span className="text-neutral-400">{ITEM_STATUS_LABEL[item.status] ?? item.status}</span>
-                        {prepMinutes !== null && <span className="text-neutral-400">· {prepMinutes} min</span>}
+                        {late && order.status !== "CANCELLED" && <Badge status="danger">Atrasado</Badge>}
+                        <span className="text-text-muted">{ITEM_STATUS_LABEL[item.status] ?? item.status}</span>
+                        {prepMinutes !== null && <span className="text-text-muted">· {prepMinutes} min</span>}
                       </span>
                     </li>
                   );
                 })}
               </ul>
-              <p className="mt-2 text-right text-sm font-semibold">{formatCents(order.totalCents)}</p>
-            </div>
+              <p className="mt-2 text-right text-sm font-semibold text-text">{formatCents(order.totalCents)}</p>
+            </Card>
           );
         })}
       </div>

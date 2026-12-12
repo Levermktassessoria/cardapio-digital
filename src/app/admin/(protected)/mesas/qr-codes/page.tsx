@@ -42,7 +42,7 @@ export default async function MesasQrCodesPage() {
             href="/admin/mesas-imprimir?all=true"
             target="_blank"
             rel="noreferrer"
-            className="shrink-0 rounded-lg border px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
+            className="shrink-0 rounded-lg border border-border px-4 py-2 text-sm font-medium text-text hover:bg-bg"
           >
             Imprimir / Baixar todas em PDF
           </a>
@@ -50,10 +50,14 @@ export default async function MesasQrCodesPage() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {tablesWithQr.map((table) => (
-          <div key={table.id} className="rounded-xl border bg-white p-4 text-center">
-            <p className="mb-2 font-medium">{table.label}</p>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={table.qrDataUrl} alt={`QR code ${table.label}`} className="mx-auto" />
+          <div key={table.id} className="rounded-xl border border-border bg-surface p-4 text-center">
+            <p className="mb-2 font-medium text-text">{table.label}</p>
+            {/* QR precisa de fundo claro pra ler bem em qualquer câmera —
+                deixado assim de propósito, nunca inverter pro modo escuro */}
+            <div className="mx-auto w-fit rounded-lg bg-white p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={table.qrDataUrl} alt={`QR code ${table.label}`} className="mx-auto" />
+            </div>
             <a href={table.url} target="_blank" rel="noreferrer" className="mt-2 block break-all text-xs text-blue-600">
               {table.url}
             </a>
@@ -61,7 +65,7 @@ export default async function MesasQrCodesPage() {
               href={`/admin/mesas-imprimir?tableId=${table.id}`}
               target="_blank"
               rel="noreferrer"
-              className="mt-2 block w-full rounded-lg border px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+              className="mt-2 block w-full rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text hover:bg-bg"
             >
               Imprimir / Baixar PDF
             </a>
@@ -69,7 +73,7 @@ export default async function MesasQrCodesPage() {
           </div>
         ))}
         {tablesWithQr.length === 0 && (
-          <p className="text-sm text-neutral-500">Adicione a sua primeira mesa pra gerar o QR code.</p>
+          <p className="text-sm text-text-muted">Adicione a sua primeira mesa pra gerar o QR code.</p>
         )}
       </div>
     </div>

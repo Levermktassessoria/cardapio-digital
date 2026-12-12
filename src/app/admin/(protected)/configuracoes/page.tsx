@@ -9,6 +9,8 @@ import { AddRestaurantForm } from "./AddRestaurantForm";
 import { ResetOwnerPasswordButton } from "./ResetOwnerPasswordButton";
 import { RestaurantLimitsForm } from "./RestaurantLimitsForm";
 import { CopyLinkRow } from "@/components/CopyLinkRow";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
 
 export default async function ConfiguracoesPage() {
   const { session, restaurantId } = await getRestaurantFilter();
@@ -21,7 +23,7 @@ export default async function ConfiguracoesPage() {
 
       {isSuperAdmin && (
         <section className="max-w-4xl space-y-4">
-          <h2 className="text-lg font-semibold text-neutral-900">Gerir clientes</h2>
+          <h2 className="text-lg font-semibold text-text">Gerir clientes</h2>
           <ClientesForm />
           <ClientsList />
         </section>
@@ -40,20 +42,20 @@ async function RestaurantSettings({ restaurantId }: { restaurantId: string }) {
     <div className="max-w-xl space-y-4">
       <Link
         href="/admin/configuracoes/idiomas"
-        className="block rounded-xl border bg-white p-4 text-sm font-medium text-neutral-900 hover:bg-neutral-50"
+        className="block rounded-xl border border-border bg-surface p-4 text-sm font-medium text-text hover:bg-bg"
       >
         🌐 Idiomas do cardápio — adquirir inglês, espanhol, francês →
       </Link>
       <Link
         href="/admin/configuracoes/motivos-cancelamento"
-        className="block rounded-xl border bg-white p-4 text-sm font-medium text-neutral-900 hover:bg-neutral-50"
+        className="block rounded-xl border border-border bg-surface p-4 text-sm font-medium text-text hover:bg-bg"
       >
         ❌ Formulário de cancelamento — pergunta e motivos de múltipla escolha →
       </Link>
-      <div className="rounded-xl border bg-white p-4 text-sm text-neutral-600">
+      <Card className="text-sm text-text-muted">
         <p>
           Cardápio público em:{" "}
-          <code className="rounded bg-neutral-100 px-1">
+          <code className="rounded bg-bg px-1">
             {siteUrl}/r/{restaurant.slug}/m/[codigo-da-mesa]
           </code>
         </p>
@@ -69,10 +71,10 @@ async function RestaurantSettings({ restaurantId }: { restaurantId: string }) {
             {siteUrl}/r/{restaurant.slug}/balcao
           </a>
         </p>
-        <div className="mt-2 border-t pt-2">
+        <div className="mt-2 border-t border-border pt-2">
           <CopyLinkRow label="Cardápio de takeaway (pra divulgar)" url={`${siteUrl}/r/${restaurant.slug}/levar`} />
         </div>
-      </div>
+      </Card>
       <SettingsForm restaurant={restaurant} />
     </div>
   );
@@ -84,17 +86,11 @@ async function ClientsList() {
   return (
     <div className="space-y-4">
       {clients.map((client) => (
-        <div key={client.id} className="rounded-xl border bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-neutral-50 px-4 py-3">
+        <div key={client.id} className="rounded-xl border border-border bg-surface">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-bg px-4 py-3">
             <div className="flex items-center gap-2">
-              <span className="font-semibold text-neutral-900">{client.name}</span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                  client.isActive ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
-                }`}
-              >
-                {client.isActive ? "Ativo" : "Pausado"}
-              </span>
+              <span className="font-semibold text-text">{client.name}</span>
+              <Badge status={client.isActive ? "success" : "danger"}>{client.isActive ? "Ativo" : "Pausado"}</Badge>
             </div>
             <ToggleActiveButton kind="client" id={client.id} name={client.name} isActive={client.isActive} />
           </div>
@@ -102,7 +98,7 @@ async function ClientsList() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b text-left text-neutral-500">
+                <tr className="border-b border-border text-left text-text-muted">
                   <th className="px-4 py-2 font-medium">Restaurante</th>
                   <th className="px-4 py-2 font-medium">Login do dono</th>
                   <th className="px-4 py-2 font-medium">Pedidos</th>
@@ -112,18 +108,12 @@ async function ClientsList() {
               </thead>
               <tbody>
                 {client.restaurants.map((r) => (
-                  <tr key={r.id} className="border-b last:border-0">
-                    <td className="px-4 py-2 font-medium text-neutral-900">{r.name}</td>
-                    <td className="px-4 py-2 text-neutral-700">{r.ownerEmail ?? "—"}</td>
-                    <td className="px-4 py-2 text-neutral-700">{r.orderCount}</td>
+                  <tr key={r.id} className="border-b border-border last:border-0">
+                    <td className="px-4 py-2 font-medium text-text">{r.name}</td>
+                    <td className="px-4 py-2 text-text">{r.ownerEmail ?? "—"}</td>
+                    <td className="px-4 py-2 text-text">{r.orderCount}</td>
                     <td className="px-4 py-2">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                          r.isActive ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
-                        }`}
-                      >
-                        {r.isActive ? "Ativo" : "Pausado"}
-                      </span>
+                      <Badge status={r.isActive ? "success" : "danger"}>{r.isActive ? "Ativo" : "Pausado"}</Badge>
                     </td>
                     <td className="px-4 py-2">
                       <div className="flex gap-1.5">
@@ -154,7 +144,7 @@ async function ClientsList() {
       ))}
 
       {clients.length === 0 && (
-        <p className="rounded-xl border bg-white px-4 py-6 text-center text-neutral-400">
+        <p className="rounded-xl border border-border bg-surface px-4 py-6 text-center text-text-muted">
           Nenhum cliente cadastrado ainda.
         </p>
       )}

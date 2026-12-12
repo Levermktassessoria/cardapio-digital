@@ -24,16 +24,21 @@ export const ORDER_STATUS_LABEL: Record<TableMarkerView["orderStatus"], string> 
   OCUPADA: "Ocupada",
 };
 
+// Cada status tem o par claro/escuro explícito (dark:) — um fundo pastel
+// fixo (ex. bg-green-50) fica claro demais em cima do fundo escuro do
+// resto do admin, então cada cor de status precisa da sua própria versão
+// escura, não só herdar um token genérico.
 export const ORDER_STATUS_CLASS: Record<TableMarkerView["orderStatus"], string> = {
-  LIVRE: "border-green-300 bg-green-50 text-green-700",
-  A_PEDIR: "border-orange-300 bg-orange-50 text-orange-700",
-  OCUPADA: "border-red-300 bg-red-50 text-red-700",
+  LIVRE: "border-green-300 bg-green-50 text-green-700 dark:border-green-700 dark:bg-green-950 dark:text-green-300",
+  A_PEDIR:
+    "border-orange-300 bg-orange-50 text-orange-700 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-300",
+  OCUPADA: "border-red-300 bg-red-50 text-red-700 dark:border-red-700 dark:bg-red-950 dark:text-red-300",
 };
 
 const ORDER_STATUS_LABEL_CLASS: Record<TableMarkerView["orderStatus"], string> = {
-  LIVRE: "text-green-700",
-  A_PEDIR: "text-orange-700",
-  OCUPADA: "text-red-700",
+  LIVRE: "text-green-700 dark:text-green-300",
+  A_PEDIR: "text-orange-700 dark:text-orange-300",
+  OCUPADA: "text-red-700 dark:text-red-300",
 };
 
 export type TableVisualState = {
@@ -54,10 +59,21 @@ export function tableVisualState(
   >
 ): TableVisualState {
   if (table.sessionStatus === "PENDENTE") {
-    return { label: "Pedindo acesso", cardClass: "border-sky-400 bg-sky-50 text-sky-800", textClass: "text-sky-700", pulse: true };
+    return {
+      label: "Pedindo acesso",
+      cardClass: "border-sky-400 bg-sky-50 text-sky-800 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-300",
+      textClass: "text-sky-700 dark:text-sky-300",
+      pulse: true,
+    };
   }
   if (table.pendingRodizioOrderId) {
-    return { label: "Rodízio aguardando", cardClass: "border-purple-400 bg-purple-50 text-purple-800", textClass: "text-purple-700", pulse: true };
+    return {
+      label: "Rodízio aguardando",
+      cardClass:
+        "border-purple-400 bg-purple-50 text-purple-800 dark:border-purple-700 dark:bg-purple-950 dark:text-purple-300",
+      textClass: "text-purple-700 dark:text-purple-300",
+      pulse: true,
+    };
   }
   if (table.callWaiterAt || table.requestBillAt) {
     const label =
@@ -66,7 +82,12 @@ export function tableVisualState(
         : table.callWaiterAt
           ? "Chamando"
           : "Pedindo conta";
-    return { label, cardClass: "border-amber-400 bg-amber-50 text-amber-800", textClass: "text-amber-800", pulse: false };
+    return {
+      label,
+      cardClass: "border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300",
+      textClass: "text-amber-800 dark:text-amber-300",
+      pulse: false,
+    };
   }
   return {
     label: ORDER_STATUS_LABEL[table.orderStatus],
@@ -209,7 +230,7 @@ export function TableMarker({
               if (e.key === "Enter") confirmRename();
             }}
             onBlur={confirmRename}
-            className="w-14 rounded border px-1 py-0.5 text-center text-xs"
+            className="w-14 rounded border border-border-input bg-surface px-1 py-0.5 text-center text-xs text-text"
           />
         ) : (
           <span className="px-1 leading-tight">{table.label}</span>
@@ -219,7 +240,7 @@ export function TableMarker({
       <span className={`mt-1 text-[10px] font-medium ${visual.textClass}`}>{visual.label}</span>
 
       {hasCall && (
-        <span className="mt-0.5 rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
+        <span className="mt-0.5 rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900 dark:text-amber-200">
           {table.callWaiterAt ? "🔔" : ""} {table.requestBillAt ? "🧾" : ""}
         </span>
       )}

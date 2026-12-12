@@ -27,11 +27,11 @@ export function DeleteEnvironmentButton({ environmentId }: { environmentId: stri
       <button
         onClick={remove}
         disabled={pending}
-        className="rounded-lg border px-2 py-1 text-xs text-red-600 disabled:opacity-50"
+        className="rounded-lg border border-border px-2 py-1 text-xs text-danger disabled:opacity-50"
       >
         Remover
       </button>
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-xs text-danger">{error}</p>}
     </div>
   );
 }
